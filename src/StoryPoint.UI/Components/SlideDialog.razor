@@ -1,0 +1,112 @@
+@inject EditorController Editor
+
+<Modal Title="Slide properties" Close="Close">
+    <ChildContent>
+        <label>Title <input @bind="title" /></label>
+        <fieldset>
+            <legend>Size</legend>
+            <div class="sp-row">
+                @foreach (var preset in SlidePresets.All)
+                {
+                    <button type="button" class="@(preset.Size == new Size(width, height) ? "on" : "")"
+                            @onclick="() => (width, height) = (preset.Size.Width, preset.Size.Height)">@preset.Name</button>
+                }
+                <span class="sp-hint">or type a custom size</span>
+            </div>
+            <div class="sp-row">
+                <NumberField Label="Width" @bind-Value:get="width" @bind-Value:set="v => width = v" />
+                <NumberField Label="Height" @bind-Value:get="height" @bind-Value:set="v => height = v" />
+            </div>
+            @if (Resized)
+            {
+                <div class="sp-choices">
+                    <p>The surface changes. What happens to the content?</p>
+                    <label><input type="radio" name="resize" checked="@(mode == ResizeMode.Keep)" @onchange="() => mode = ResizeMode.Keep" /> Keep it as it is</label>
+                    <label><input type="radio" name="resize" checked="@(mode == ResizeMode.Scale)" @onchange="() => mode = ResizeMode.Scale" /> Scale it proportionally</label>
+                    <label class="sp-disabled"><input type="radio" name="resize" disabled /> Ask the assistant to recompose it (not available yet)</label>
+                </div>
+            }
+            <label><input type="checkbox" @bind="useForNew" /> Use this size for new slides</label>
+        </fieldset>
+        <fieldset>
+            <legend>Background</legend>
+            <ColorField Label="Color" Value="@background" Palette="Editor.Session.Story.Styles.Colors" ValueChanged="v => background = v" />
+        </fieldset>
+        <fieldset>
+            <legend>Border on the page</legend>
+            <label><input type="checkbox" @bind="bordered" /> Show a border around this slide in the page view</label>
+            @if (bordered)
+            {
+                <div class="sp-row">
+                    <label>Style
+                        <select @bind="borderStyle">
+                            <option value="">none</option>
+                            @foreach (var style in Editor.Session.Story.Styles.SlideBorders)
+                            {
+                                <option value="@style.Id">@style.Id</option>
+                            }
+                        </select>
+                    </label>
+                    <ColorField Label="Color" Value="@(border.Stroke)" Palette="Editor.Session.Story.Styles.Colors" ValueChanged="v => border = border with { Stroke = v }" />
+                    <NumberField Label="Width" Value="border.StrokeWidth" ValueChanged="v => border = border with { StrokeWidth = Math.Max(v, 0) }" />
+                    <NumberField Label="Radius" Value="border.CornerRadius" ValueChanged="v => border = border with { CornerRadius = Math.Max(v, 0) }" />
+                    <label>Line
+                        <select value="@(border.Dash?.ToString())" @onchange="e => border = border with { Dash = Enum.TryParse<DashStyle>((string?)e.Value, out var d) ? d : null }">
+                            <option value="">from style</option>
+                            @foreach (var dash in Enum.GetValues<DashStyle>())
+                            {
+                                <option value="@dash">@dash</option>
+                            }
+                        </select>
+                    </label>
+                </div>
+            }
+        </fieldset>
+    </ChildContent>
+    <Buttons>
+        <button type="button" class="primary" @onclick="Apply">Apply</button>
+        <button type="button" @onclick="Close">Cancel</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+
+    private string title = "";
+    private double width, height;
+    private ResizeMode mode = ResizeMode.Scale;
+    private bool useForNew, bordered;
+    private string? background;
+    private string borderStyle = "";
+    private Paint border = Paint.None;
+
+    private bool Resized => new Size(width, height) != Editor.Slide.Size;
+
+    protected override void OnInitialized()
+    {
+        var slide = Editor.Slide;
+        title = slide.Title;
+        (width, height) = (slide.Size.Width, slide.Size.Height);
+        background = slide.Background?.Color ?? "#FFFFFF";
+        bordered = slide.Border is not null;
+        borderStyle = slide.Border?.Style ?? "";
+        border = slide.Border?.Paint ?? Paint.None;
+    }
+
+    private async Task Apply()
+    {
+        var slide = Editor.Slide;
+        var commands = new List<ICommand>();
+        var newBackground = background == "#FFFFFF" && slide.Background is null
+            ? null
+            : (slide.Background ?? new SlideBackground()) with { Color = background };
+        var newBorder = bordered ? new SlideBorder { Style = borderStyle.Length == 0 ? null : borderStyle, Paint = border } : null;
+        if (title != slide.Title || newBackground != slide.Background || newBorder != slide.Border)
+            commands.Add(new SetSlideProperties(slide.Id, title, newBackground, newBorder));
+        var size = new Size(width, height);
+        if (size != slide.Size) commands.Add(new ResizeSlide(slide.Id, size, mode));
+        if (useForNew && size != Editor.Session.Story.Metadata.DefaultSlideSize) commands.Add(new SetDefaultSlideSize(size));
+
+        if (commands.Count == 0 || Editor.Execute("Slide properties", [.. commands])) await Close.InvokeAsync();
+    }
+}

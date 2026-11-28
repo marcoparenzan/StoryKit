@@ -1,0 +1,66 @@
+@using System.Text
+@inject EditorController Editor
+
+<Modal Title="Code block" Wide="true" Close="Close">
+    <ChildContent>
+        <div class="sp-row">
+            <label>Language
+                <input list="sp-languages" @bind="language" />
+                <datalist id="sp-languages">
+                    @foreach (var name in new[] { "csharp", "python", "javascript", "typescript", "json", "xml", "yaml", "html", "css", "sql", "powershell", "fsharp", "cpp", "java" })
+                    {
+                        <option value="@name"></option>
+                    }
+                </datalist>
+            </label>
+            <label>Theme <select @bind="theme"><option value="light">light</option><option value="dark">dark</option></select></label>
+            <label>Overflow
+                <select @bind="overflow">
+                    @foreach (var value in Enum.GetValues<CodeOverflow>())
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </label>
+            <label>Highlight lines <input @bind="highlight" placeholder="2,5-7" size="10" /></label>
+            <label><input type="checkbox" @bind="lineNumbers" /> Line numbers</label>
+        </div>
+        @if (fromResource)
+        {
+            <p class="sp-hint">The code comes from a file in the document. Applying changes stores it inside the block.</p>
+        }
+        <textarea class="sp-code" spellcheck="false" rows="16" @bind="source" aria-label="Source code"></textarea>
+    </ChildContent>
+    <Buttons>
+        <button type="button" class="primary" @onclick="Apply">Apply</button>
+        <button type="button" @onclick="Close">Cancel</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public string ObjectId { get; set; } = "";
+    [Parameter] public EventCallback Close { get; set; }
+
+    private string language = "", theme = "light", highlight = "", source = "", original = "";
+    private CodeOverflow overflow;
+    private bool lineNumbers, fromResource;
+
+    protected override void OnInitialized()
+    {
+        if (Editor.Slide.FindObject(ObjectId) is not CodeObject code) return;
+        (language, theme, highlight, overflow, lineNumbers) = (code.Language, code.Theme, code.Highlight ?? "", code.Overflow, code.LineNumbers);
+        fromResource = code.Resource is not null;
+        original = code.Source
+            ?? (code.Resource is not null && Editor.Session.Content(code.Resource) is { } bytes ? Encoding.UTF8.GetString(bytes.AsSpan()) : "");
+        source = original;
+    }
+
+    private async Task Apply()
+    {
+        var command = new SetCode(ObjectId, language.Trim(), source)
+        {
+            Theme = theme, Highlight = highlight, Overflow = overflow, LineNumbers = lineNumbers,
+        };
+        if (Editor.Execute("Edit code", command)) await Close.InvokeAsync();
+    }
+}

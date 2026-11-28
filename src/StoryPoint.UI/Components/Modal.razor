@@ -1,0 +1,18 @@
+<div class="sp-backdrop">
+    <div class="sp-dialog @(Wide ? "wide" : "")" role="dialog" aria-modal="true" aria-label="@Title">
+        <header>
+            <h2>@Title</h2>
+            <button type="button" title="Close" @onclick="Close">✕</button>
+        </header>
+        <div class="sp-dialog-body">@ChildContent</div>
+        <footer>@Buttons</footer>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public bool Wide { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Buttons { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+}

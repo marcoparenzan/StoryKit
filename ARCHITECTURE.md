@@ -1,10 +1,58 @@
-# StoryPoint — Architecture
+# StoryPoint — Architecture (as implemented, phase 1)
 
-**Not implemented.** The proposed architecture is in [docs/PROPOSAL.md](docs/PROPOSAL.md) and is waiting for approval.
-After approval, this file describes the architecture *as implemented* and records the decisions with their reasons.
+## Projects
 
-## Decisions already fixed
+All under `src/`, prefixed `StoryPoint.`; one test project, `tests/StoryPoint.Tests`.
 
-- All code is C# on `net11.0`; no multi-targeting.
-- Build output goes to `D:\Dev\BuildArtifacts\StoryPoint`.
-- Licence MIT.
+| Project | Role | References |
+|---|---|---|
+| `Model` | Immutable document, ids, tree edits, invariants (`StoryValidator`) | — |
+| `Format` | YAML reader and writer, migrations, folder and ZIP packages | Model; YamlDotNet |
+| `Geometry` | Rotated frames, resize, align, distribute, snapping | Model |
+| `Commands` | Every change to a document; batches; cloning | Model, Geometry |
+| `Application` | `DocumentSession` (undo, versions, files), clipboard, workspace | Commands, Format |
+| `Text` | Bundled fonts, shaping, line breaking | Model, Geometry; HarfBuzzSharp |
+| `Rendering` | Display list, style resolution, SVG writer | Model, Geometry, Text |
+| `Highlighting` | `ICodeHighlighter` with TextMate grammars | Rendering; TextMateSharp |
+| `UI` | `EditorController`, Blazor components, one JavaScript module | Application, Rendering |
+| `Server` | Blazor Server host and composition root | UI, Highlighting |
+
+Only `UI` and `Server` know about Blazor.
+
+## Flow of a change
+
+```text
+browser event ─> EditorController ─> command batch ─> DocumentSession.Execute
+                       │                                  │ applies all or nothing, validates
+                       └─ preview during a gesture        └─> new Story ─> SlideRenderer ─> SVG
+```
+
+- The document is an immutable value. Undo keeps earlier values (200 steps); unchanged parts are shared.
+- A batch applies its commands in order to a local value, then checks every invariant. A failure changes nothing.
+- `BaseVersion` rejects a batch that touches an element changed since that version. Changes are found by comparing
+  object identity; commands do not declare what they read, so only written elements are protected. To be revisited
+  with the AI chat.
+- Dirty means "the current value is not the saved one".
+
+## Decisions
+
+| Decision | Reason |
+|---|---|
+| YAML instead of XML and XSD | Owner decision. Validation is C# code with line and column. |
+| YAML written from parser events and read strictly | Exact round trip of any text; no anchors, aliases or tags. |
+| Line breaks computed in C# from font files | The same layout for editor, presentation and PDF. The SVG fixes each run with `textLength`. |
+| DejaVu fonts (the proposal said Noto) | Static font files with their licence were available locally. |
+| Gestures computed in C# on every pointer move (the proposal said preview in JavaScript) | One implementation of geometry and snapping, testable without a browser. Costs a round trip per move: acceptable on localhost, to revisit for remote use. |
+| One JavaScript module, `editor.js` | Pointer, keyboard and the `contenteditable` surface only. The screen-to-slide mapping is frozen during a gesture. |
+| Text editing: `contenteditable` inside the SVG, read back as runs tagged with their origin | Formatting stays in the C# model; paste is plain text. |
+| Property bar of fixed height | The canvas must not move when the selection changes. |
+| A display list between the model and SVG | A second writer will produce PDF in phase 4. |
+| Images served by content hash from `/_res/` with a sandbox policy | Documents may contain SVG. |
+| Resource bytes kept in memory (the proposal said a working folder) | Simpler; limits very large documents. |
+| xunit.v3 on Microsoft.Testing.Platform (`global.json`) | Required by the .NET 11 `dotnet test`. |
+
+## Security boundaries
+
+Documents are untrusted input: limits and strict parsing in `Format`; safe relative paths; all document text escaped
+in generated markup; workspace names are single path segments; the host listens on localhost, checks the `Host`
+header and refuses non-loopback callers. Nothing in a document is executed.

@@ -1,6 +1,9 @@
 # StoryPoint — Phase 0 proposal
 
-Date: 2026-11-28. Status: **waiting for approval**. No production code has been written.
+Date: 2026-11-28. Status: **approved** on 2026-11-28, with the changes recorded in [DECISIONS.md](DECISIONS.md).
+
+> **Superseded:** the native format is YAML, not XML. Section 2 and every mention of XML or XSD are historical; see
+> [format/FORMAT.md](format/FORMAT.md). The architecture as implemented is in [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 This proposal answers §23 of [Prompt-completo.md](../Prompt-completo.md) ("§n" below refers to that file) and follows [AGENT-PROMPT.md](../AGENT-PROMPT.md). Everything here is **planned**. The only things verified are listed in "What was verified" at the end.
 
@@ -53,7 +56,7 @@ The PySharp adapter is not rewritten: the suite already ships `PySharp.CodeSharp
 
 ## 2. Document model and XML format
 
-Drafts: [format/story-v1.draft.xsd](format/story-v1.draft.xsd) and a sample document in [format/sample/](format/sample/story.xml). The sample covers sections, two slide aspects, mixed text runs, image, shape, line, group, code block with role and relation, description and notes, a rule, an animation, a continuity id and a page layout with a break. It validates against the draft.
+Format as implemented: [format/FORMAT.md](format/FORMAT.md), with a [sample](format/sample/story.yaml). The original XML sample covered sections, two slide aspects, mixed text runs, image, shape, line, group, code block with role and relation, description and notes, a rule, an animation, a continuity id and a page layout with a break.
 
 ### 2.1 Model
 
@@ -370,6 +373,6 @@ Desktop Hybrid joins as soon as D5 is decided, and from then on each phase is ch
 - SDK `11.0.100`; no workload installed.
 - CodeSharp contract sources and documents; PySharp embedding documentation, `PyEngine` and the `PySharp.CodeSharp` adapter source; its package dependencies in the local feed.
 - Package versions and licences in section 9, from nuget.org; licence files of QuestPDF, OllamaSharp and the Speech SDK read from the packages.
-- The sample document validates against the draft XSD; five negative cases are rejected; resource hashes match. Command: see [USAGE.md](../USAGE.md).
+- At approval time a draft XSD and an XML sample validated; both were later replaced by the YAML format and its tests.
 
 **Not verified:** any API of SkiaSharp 4, HarfBuzzSharp, TextMateSharp, Agent Framework or the Speech SDK; no prototype or spike was run.

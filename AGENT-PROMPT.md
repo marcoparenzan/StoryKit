@@ -2,7 +2,7 @@
 
 You are a senior .NET architect and developer. You will design and build **StoryPoint**, an editor for presentations and visual stories (slides, comic-like page layouts, animations, scripting, full control from an AI chat) on .NET 11, C# and Blazor.
 
-Repository: `D:\Dev\MarcoParenzan\StoryPoint`. It contains specifications and the phase 0 proposal (`docs/PROPOSAL.md`), no application code:
+Repository: `D:\Dev\MarcoParenzan\StoryPoint`. Phase 1 is implemented (see `ROADMAP.md`); owner decisions that override the specification are in `docs/DECISIONS.md`. The specifications are:
 
 - `Prompt-completo.md` — the consolidated requirements (Italian, 23 sections, dated 2026-11-28). **This is the authoritative specification.** Read it in full before doing anything. Where this file and `Prompt-completo.md` disagree on a requirement, `Prompt-completo.md` wins; this file adds the working method, the order of work and the owner's rules.
 - `Prompt-completo.txt` — identical content in plain text. Ignore it.
@@ -32,7 +32,7 @@ Below, "§n" refers to section n of `Prompt-completo.md`.
 
 A visual document whose objects have **meaning**, not just geometry:
 
-- **Native format (§2):** a folder with one main XML file plus resources (images, fonts, media, code files). The same structure saved as ZIP is equivalent. XML is the source of truth. Stable ids, relative paths, explicit format version, schema validation, migrations, lossless round trip.
+- **Native format (§2, changed by the owner to YAML, see `docs/DECISIONS.md`):** a folder with one main `story.yaml` plus resources (images, fonts, media, code files). The same structure saved as ZIP is equivalent. YAML is the source of truth. Stable ids, relative paths, explicit format version, validation with line and column, migrations, lossless round trip.
 - **Three independent geometric levels (§4):** slide surface (each slide has its own size and aspect), presentation screen (one slide at a time, letterboxed), page (A3/A4/A5/custom, many slides per page, comic-strip "tavole"). Document units are independent of screen pixels. Resizing a slide on a page never changes its internal coordinates.
 - **One command system (§9):** the editor UI, scripts and the AI agent all modify the document through the same validated, undoable commands. A composite operation (from AI or script) is one undo step and leaves no partial state on failure.
 - **Semantics instead of templates (§7, §8):** every object has visual type, functional role (title, subtitle, body, caption, explanation, code example…), hierarchy level, semantic description, tags and relations ("this text explains that code block"). Reusable rules/prompts apply to objects by role across slides, sections or the whole document. After a rule is applied, the result is stored in the objects: the document renders without calling the AI.
@@ -41,7 +41,7 @@ A visual document whose objects have **meaning**, not just geometry:
 - **Page layout engine (§13–§15):** regular grid or flow layout with per-slide sizes, explicit row/page breaks, per-section behaviour (continue / new row / new page), overflow warnings, never silent reordering. Slide borders on the page are distinct from object borders.
 - **Code (§16):** displayed code (syntax highlighting, line numbers, highlighted ranges, overflow) vs executable code, linked by an explicit run action.
 - **Scripting (§17):** PySharp and C# scripting behind a common contract. Opening a document never runs code. General-purpose execution needs a separate environment with limits; loading a separate assembly is **not** isolation.
-- **Animations (§18):** declarative, stored in XML (targets, properties, keyframes, duration, delay, easing, sequence/parallel, triggers); move, resize, rotate, opacity first. Playback state is separate from persistent state. Continuity ids across consecutive slides. PDF uses a chosen static state (initial, final, instant).
+- **Animations (§18):** declarative, stored in the document (targets, properties, keyframes, duration, delay, easing, sequence/parallel, triggers); move, resize, rotate, opacity first. Playback state is separate from persistent state. Continuity ids across consecutive slides. PDF uses a chosen static state (initial, final, instant).
 - **AI chat (§9):** Microsoft Agent Framework orchestrates; application tools are independent of framework and provider. The agent knows current slide, selection, section, page and layout configuration. Responses are checked against the current document version.
 - **Azure Speech STT (§19):** configurable, no invented account. Partial and final transcripts become an editable draft before sending. In Blazor Server the microphone belongs to the user's browser.
 - **PPTX import/export (§20):** lossy by design, with a report of what was lost/adapted/ignored. Import creates a new native document; export never modifies the open one. No PowerPoint installation required. Never rasterise every slide as the default.
@@ -75,7 +75,7 @@ StoryPoint/
     StoryPoint.Model           document, sections, slides, objects, semantics, styles, animations. No Blazor, no AI, no PPTX.
     StoryPoint.Geometry        units, transforms, text measurement contract, shared by every view and exporter
     StoryPoint.Commands        command bus, validation, undo/redo, transactions (composite = one undo step)
-    StoryPoint.Format          XML read/write, XSD validation, versioning and migrations, folder <-> ZIP packaging
+    StoryPoint.Format          YAML read/write, validation, versioning and migrations, folder <-> ZIP packaging
     StoryPoint.Layout          page layout engine: grid, flow, breaks, per-section rules, overflow detection
     StoryPoint.Rules           semantic rules and queries (by role, type, language, tag, slide, section)
     StoryPoint.Rendering       render model shared by editor, presentation and exporters
@@ -108,7 +108,7 @@ Work in **verifiable increments** (§23). At the end of each phase: build clean 
 Write `docs/PROPOSAL.md` covering exactly the items §23 asks for:
 
 1. Solution structure and dependency graph (refine section 4).
-2. Document model and **XML format**: element/attribute design, a draft XSD, a complete sample document (sections, slides of different aspects, text with mixed runs, image, shape, group, code block with role and relation, description and notes, a rule, an animation with continuity id, page layout with a break). Versioning and migration strategy. Folder vs ZIP equivalence and resource resolution.
+2. Document model and **YAML format**: a complete sample document (sections, slides of different aspects, text with mixed runs, image, shape, group, code block with role and relation, description and notes, a rule, an animation with continuity id, page layout with a break). Versioning and migration strategy. Folder vs ZIP equivalence and resource resolution.
 3. Units and the three geometric levels; how text measurement stays consistent across browser, desktop and PDF (§1, §6), including missing-font substitution.
 4. Command system: command shape, validation, transactions, undo/redo, versioning of the document for stale AI responses (§9).
 5. Rendering approach for the editor (SVG vs HTML/CSS vs canvas — recommend one, with reasons) and how presentation and exporters share it.
@@ -122,7 +122,7 @@ Ask the owner to approve the proposal before phase 1.
 
 ### Phase 1 — Document, format, commands, single-slide editor
 
-- `Model`, `Geometry`, `Commands`, `Format` with full tests: round trip folder → ZIP → folder with no loss (compare normalised XML and resources), schema validation errors are reported with location, migration from a fake v0 to v1 is tested.
+- `Model`, `Geometry`, `Commands`, `Format` with full tests: round trip folder → ZIP → folder with no loss (compare normalised YAML and resources), validation errors are reported with location, migration from a fake v0 to v1 is tested.
 - Undo/redo with composite transactions; a failing step inside a composite leaves the document unchanged (test).
 - `UI` editor: central canvas with zoom/fit, thumbnails, toolbar; text, image, shape, line, arrow, group, code block; select, multi-select, drag, resize, rotate, z-order, opacity, fill, border; copy/cut/paste/duplicate/delete; align/distribute; group/ungroup; snapping guides. Rich text inside a text box (§6). Shared styles and palette with local overrides.
 - New/open/save (folder and ZIP), title, add/duplicate/delete/reorder slides, unsaved-changes prompt.

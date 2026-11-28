@@ -1,0 +1,98 @@
+@* The editing surface: the slide as it will look, and above it the editing decorations. *@
+@inject EditorController Editor
+@inject SlideMarkup Markup
+
+<div class="sp-stage">
+    @if (Editor.HasSlide)
+    {
+        var slide = Editor.Slide;
+        var render = Markup.Render(Editor.Session, Editor.View, slide);
+        var unit = Math.Max(slide.Size.Width, slide.Size.Height) / 130;
+        <svg class="sp-canvas @(Editor.Zoom is null ? "fit" : "")" viewBox="0 0 @N(slide.Size.Width) @N(slide.Size.Height)" style="@CanvasStyle(slide.Size)">
+            <g @key="@("background")">@((MarkupString)Markup.Background(Editor.Session, render))</g>
+            @foreach (var node in render.Objects)
+            {
+                <g @key="node.Id">@((MarkupString)Markup.Object(Editor.Session, node))</g>
+            }
+
+            @foreach (var guide in Editor.Guides)
+            {
+                <line class="sp-guide" x1="@N(guide.Vertical ? guide.Position : 0)" y1="@N(guide.Vertical ? 0 : guide.Position)"
+                      x2="@N(guide.Vertical ? guide.Position : slide.Size.Width)" y2="@N(guide.Vertical ? slide.Size.Height : guide.Position)" />
+            }
+
+            @foreach (var item in Editor.Selected)
+            {
+                var f = item.Frame;
+                <g @key="@("selection-" + item.Local.Id)" transform="@Transform(f, item.Rotation)">
+                    <rect class="sp-outline" width="@N(f.Width)" height="@N(f.Height)" />
+                    @if (Editor.Selection.Count == 1 && Editor.EditingId is null)
+                    {
+                        <line class="sp-outline" x1="@N(f.Width / 2)" y1="0" x2="@N(f.Width / 2)" y2="@N(-unit * 3)" />
+                        <circle class="sp-handle rotate" data-handle="rotate" cx="@N(f.Width / 2)" cy="@N(-unit * 3)" r="@N(unit * 0.8)" />
+                        @foreach (var handle in Enum.GetValues<Handle>())
+                        {
+                            var (sx, sy) = Shapes.Direction(handle);
+                            <rect class="sp-handle @handle.ToString().ToLowerInvariant()" data-handle="@handle"
+                                  x="@N(f.Width * (sx + 1) / 2 - unit * 0.65)" y="@N(f.Height * (sy + 1) / 2 - unit * 0.65)"
+                                  width="@N(unit * 1.3)" height="@N(unit * 1.3)" />
+                        }
+                    }
+                </g>
+            }
+
+            @if (Editor.Marquee is { } m)
+            {
+                <rect class="sp-marquee" x="@N(m.X)" y="@N(m.Y)" width="@N(m.Width)" height="@N(m.Height)" />
+            }
+
+            @if (Editing is { } text)
+            {
+                <style>@($".sp-canvas [data-id='{text.Local.Id}'] > text, .sp-canvas [data-id='{text.Local.Id}'] > rect {{ visibility: hidden }}")</style>
+                <foreignObject @key="@($"edit-{text.Local.Id}-{Editor.EditVersion}")" width="@N(text.Frame.Width)" height="@N(text.Frame.Height)"
+                               transform="@Transform(text.Frame, text.Rotation)">
+                    <div xmlns="http://www.w3.org/1999/xhtml" class="sp-text-editor" contenteditable="true" spellcheck="false"
+                         data-version="@Editor.EditVersion" style="@EditorStyle((TextObject)text.Local)">@((MarkupString)EditorHtml((TextObject)text.Local))</div>
+                </foreignObject>
+            }
+        </svg>
+    }
+    else
+    {
+        <p class="sp-empty">This document has no slides.</p>
+    }
+</div>
+
+@code {
+    /// <summary>Changes at every render of the parent, so that the canvas is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private (string Id, int Version, string Html) editor;
+
+    private Placed? Editing => Editor.EditingId is { } id ? EditorController.Place(Editor.Slide, id) : null;
+
+    /// <summary>The markup is made once per editing version, so that typing is never overwritten by a new render.</summary>
+    private string EditorHtml(TextObject text)
+    {
+        if (editor.Id != text.Id || editor.Version != Editor.EditVersion)
+            editor = (text.Id, Editor.EditVersion, Markup.TextEditor(Editor.Session.Story, text));
+        return editor.Html;
+    }
+
+    private string EditorStyle(TextObject text) => "padding:" + N(SlideRenderer.TextPadding) + "px;justify-content:" + (text.VerticalAlign switch
+    {
+        VerticalAlign.Middle => "center",
+        VerticalAlign.Bottom => "flex-end",
+        _ => "flex-start",
+    });
+
+    private string CanvasStyle(Size size) =>
+        Editor.Zoom is { } zoom
+            ? $"width:{N(size.Width * zoom)}px;height:{N(size.Height * zoom)}px"
+            : $"aspect-ratio:{N(size.Width)}/{N(size.Height)}";
+
+    private static string Transform(Rect f, double rotation) =>
+        $"translate({N(f.X)} {N(f.Y)}) rotate({N(rotation)} {N(f.Width / 2)} {N(f.Height / 2)})";
+
+    private static string N(double value) => Math.Round(value, 3).ToString(CultureInfo.InvariantCulture);
+}

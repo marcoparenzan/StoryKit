@@ -1,0 +1,187 @@
+@* Properties of the selection. A bar rather than a permanent side panel. *@
+@inject EditorController Editor
+@inject FontLibrary Fonts
+
+<div class="sp-bar sp-properties">
+    @if (First is not { } item)
+    {
+        <span class="sp-hint">Select an object to change it. Double-click text or code to edit. Ctrl-click selects inside a group.</span>
+    }
+    else
+    {
+        var local = item.Local;
+        var styles = Editor.Session.Story.Styles;
+        var resolver = new StyleResolver(styles);
+
+        <NumberField Label="X" Value="local.Frame.X" ValueChanged='v => Do(() => Editor.SetFrameValue("x", v))' />
+        <NumberField Label="Y" Value="local.Frame.Y" ValueChanged='v => Do(() => Editor.SetFrameValue("y", v))' />
+        <NumberField Label="W" Value="local.Frame.Width" ValueChanged='v => Do(() => Editor.SetFrameValue("width", v))' />
+        <NumberField Label="H" Value="local.Frame.Height" ValueChanged='v => Do(() => Editor.SetFrameValue("height", v))' />
+        <NumberField Label="°" Title="Rotation" Value="local.Rotation" ValueChanged='v => Do(() => Editor.SetFrameValue("rotation", v))' />
+        <NumberField Label="Opacity %" Value="local.Opacity * 100" Step="5" ValueChanged="v => Do(() => Editor.SetOpacity(v / 100))" />
+
+        @if (local is TextObject or CodeObject)
+        {
+            var props = local is TextObject t ? resolver.TextProps(t, t.Props) : resolver.TextProps(local, ((CodeObject)local).Props);
+            var first = local is TextObject tx ? tx.Body.Paragraphs.FirstOrDefault()?.Runs.FirstOrDefault()?.Props : null;
+            var effective = props.With(first ?? TextProps.None);
+            <span class="sp-separator"></span>
+            <label>Style
+                <select value="@(local.Style ?? "")" @onchange="e => Do(() => Editor.SetStyle(Empty(e)))">
+                    <option value="">none</option>
+                    @foreach (var style in styles.Text)
+                    {
+                        <option value="@style.Id">@style.Id</option>
+                    }
+                </select>
+            </label>
+            <select aria-label="Font" value="@(effective.Font ?? (local is CodeObject ? TextDefaults.CodeFont : TextDefaults.Font))"
+                    @onchange="e => Format(new TextProps { Font = (string)e.Value! })">
+                @foreach (var family in Fonts.Families)
+                {
+                    <option value="@family">@family</option>
+                }
+                @if (effective.Font is { } asked && !Fonts.IsAvailable(asked))
+                {
+                    <option value="@asked">@asked (shown as @Fonts.Resolve(asked))</option>
+                }
+            </select>
+            <NumberField Label="Size" Value="effective.Size ?? (local is CodeObject ? TextDefaults.CodeSize : TextDefaults.Size)"
+                         ValueChanged="v => Format(new TextProps { Size = Math.Clamp(v, 1, 2000) })" />
+            <ColorField Label="Text" Value="@(effective.Color ?? TextDefaults.Color)" Palette="styles.Colors" ValueChanged="v => Format(new TextProps { Color = v })" />
+        }
+
+        @if (local is TextObject text)
+        {
+            var effective = resolver.TextProps(text, text.Props).With(text.Body.Paragraphs.FirstOrDefault()?.Runs.FirstOrDefault()?.Props ?? TextProps.None);
+            var paragraph = text.Body.Paragraphs.FirstOrDefault();
+            <span class="sp-group">
+                <button type="button" title="Bold (Ctrl+B)" class="@On(effective.Bold)" @onmousedown:preventDefault @onclick='() => ToggleFormat.InvokeAsync("b")'><b>B</b></button>
+                <button type="button" title="Italic (Ctrl+I)" class="@On(effective.Italic)" @onmousedown:preventDefault @onclick='() => ToggleFormat.InvokeAsync("i")'><i>I</i></button>
+                <button type="button" title="Underline (Ctrl+U)" class="@On(effective.Underline)" @onmousedown:preventDefault @onclick='() => ToggleFormat.InvokeAsync("u")'><u>U</u></button>
+            </span>
+            <label>Align
+                <select value="@(paragraph?.Align ?? TextAlign.Left)" @onchange="e => Paragraph(ids => new FormatParagraphs(ids) { Align = Parse<TextAlign>(e) })">
+                    @foreach (var value in Enum.GetValues<TextAlign>())
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </label>
+            <label>Vertical
+                <select value="@text.VerticalAlign" @onchange="e => Paragraph(ids => new FormatParagraphs(ids) { VerticalAlign = Parse<VerticalAlign>(e) })">
+                    @foreach (var value in Enum.GetValues<VerticalAlign>())
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </label>
+            <label>List
+                <select value="@(paragraph?.List ?? ListKind.None)" @onchange="e => Paragraph(ids => new FormatParagraphs(ids) { List = Parse<ListKind>(e) })">
+                    @foreach (var value in Enum.GetValues<ListKind>())
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </label>
+            <NumberField Label="Line" Title="Line spacing" Step="0.1" Value="paragraph?.LineSpacing ?? 1"
+                         ValueChanged="v => Paragraph(ids => new FormatParagraphs(ids) { LineSpacing = Math.Clamp(v, 0.5, 5) })" />
+            <NumberField Label="Before" Title="Space before paragraphs" Value="paragraph?.SpaceBefore ?? 0"
+                         ValueChanged="v => Paragraph(ids => new FormatParagraphs(ids) { SpaceBefore = Math.Max(v, 0) })" />
+            <NumberField Label="After" Title="Space after paragraphs" Value="paragraph?.SpaceAfter ?? 0"
+                         ValueChanged="v => Paragraph(ids => new FormatParagraphs(ids) { SpaceAfter = Math.Max(v, 0) })" />
+        }
+
+        @if (local is CodeObject)
+        {
+            <button type="button" @onclick="EditCode">Edit code…</button>
+        }
+
+        @if (local is ShapeObject or LineObject or ImageObject or TextObject)
+        {
+            var paint = local switch
+            {
+                ShapeObject s => resolver.Paint(s, s.Paint),
+                LineObject l => resolver.Paint(l, l.Paint),
+                ImageObject i => resolver.Paint(i, i.Paint),
+                _ => ((TextObject)local).Paint,
+            };
+            <span class="sp-separator"></span>
+            @if (local is not TextObject)
+            {
+                <label>Style
+                    <select value="@(local.Style ?? "")" @onchange="e => Do(() => Editor.SetStyle(Empty(e)))">
+                        <option value="">none</option>
+                        @foreach (var style in styles.Shapes)
+                        {
+                            <option value="@style.Id">@style.Id</option>
+                        }
+                    </select>
+                </label>
+            }
+            @if (local is ShapeObject or TextObject)
+            {
+                <ColorField Label="Fill" AllowNone="true" Value="@paint.Fill" Palette="styles.Colors" ValueChanged="v => Do(() => Editor.SetPaint(new Paint { Fill = v }))" />
+            }
+            <ColorField Label="Border" AllowNone="true" Value="@paint.Stroke" Palette="styles.Colors" ValueChanged="v => Do(() => Editor.SetPaint(new Paint { Stroke = v }))" />
+            <NumberField Label="Width" Value="paint.StrokeWidth ?? 1" ValueChanged="v => Do(() => Editor.SetPaint(new Paint { StrokeWidth = Math.Max(v, 0) }))" />
+            <label>Dash
+                <select value="@(paint.Dash ?? DashStyle.Solid)" @onchange="e => Do(() => Editor.SetPaint(new Paint { Dash = Parse<DashStyle>(e) }))">
+                    @foreach (var value in Enum.GetValues<DashStyle>())
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </label>
+        }
+
+        @if (local is ShapeObject shape)
+        {
+            <label>Shape
+                <select value="@shape.Geometry" @onchange="e => Do(() => Editor.SetGeometry((string)e.Value!))">
+                    @foreach (var value in Geometries)
+                    {
+                        <option value="@value">@value</option>
+                    }
+                </select>
+            </label>
+        }
+
+        @if (local is LineObject line)
+        {
+            <label>Start
+                <select value="@line.StartCap" @onchange="e => Do(() => Editor.SetLineCaps((string)e.Value!, line.EndCap))">
+                    <option value="none">none</option><option value="arrow">arrow</option><option value="dot">dot</option>
+                </select>
+            </label>
+            <label>End
+                <select value="@line.EndCap" @onchange="e => Do(() => Editor.SetLineCaps(line.StartCap, (string)e.Value!))">
+                    <option value="none">none</option><option value="arrow">arrow</option><option value="dot">dot</option>
+                </select>
+            </label>
+        }
+        else if (local is ShapeObject or ImageObject or TextObject)
+        {
+            var paintRadius = local switch { ShapeObject s => s.Paint.CornerRadius, ImageObject i => i.Paint.CornerRadius, _ => ((TextObject)local).Paint.CornerRadius };
+            <NumberField Label="Radius" Value="paintRadius ?? 0" ValueChanged="v => Do(() => Editor.SetPaint(new Paint { CornerRadius = Math.Max(v, 0) }))" />
+        }
+    }
+</div>
+
+@code {
+    public static readonly string[] Geometries = ["rect", "roundRect", "ellipse", "triangle", "diamond"];
+
+    /// <summary>Runs an action after the text being edited has been stored.</summary>
+    [Parameter, EditorRequired] public Func<Action, Task> Do { get; set; } = default!;
+    /// <summary>Formats the text selection, or the selected objects.</summary>
+    [Parameter, EditorRequired] public Func<TextProps, Task> Format { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<Func<ImmutableArray<string>, FormatParagraphs>, Task> Paragraph { get; set; } = default!;
+    [Parameter] public EventCallback<string> ToggleFormat { get; set; }
+    [Parameter] public EventCallback EditCode { get; set; }
+
+    private Placed? First => Editor.Selected.FirstOrDefault();
+
+    private static string On(bool? value) => value == true ? "on" : "";
+    private static string? Empty(ChangeEventArgs e) => e.Value as string is { Length: > 0 } s ? s : null;
+    private static T Parse<T>(ChangeEventArgs e) where T : struct, Enum => Enum.Parse<T>((string)e.Value!);
+}

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../StoryPoint.UI/StoryPoint.UI.csproj" />
+    <ProjectReference Include="../StoryPoint.Highlighting/StoryPoint.Highlighting.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../assets/fonts/*" Link="fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

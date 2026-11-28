@@ -3,14 +3,26 @@
 A programmable editor for presentations and visual stories: slides with their own sizes, comic-like page composition,
 semantic objects, animations, scripting and an AI chat. C#, .NET 11, Blazor.
 
-**Status: phase 0 (proposal). There is no application yet.** Nothing described in the documents is implemented.
+**Status: phase 1 of 7.** There is a working single-slide editor in a Blazor Server host. Section management,
+presentation, page view and PDF, AI chat, scripting, animation playback, PPTX, speech and the desktop host do not
+exist yet. See [ROADMAP.md](ROADMAP.md) and [OPENPOINTS.md](OPENPOINTS.md).
+
+```text
+dotnet run --project src/StoryPoint.Server
+```
+
+Then open <http://localhost:5210>.
 
 | Document | Contents |
 |---|---|
-| [Prompt-completo.md](Prompt-completo.md) | Requirements (Italian), the authoritative specification |
-| [AGENT-PROMPT.md](AGENT-PROMPT.md) | Working method and rules for the implementing agent |
-| [docs/PROPOSAL.md](docs/PROPOSAL.md) | Phase 0 proposal, with the decisions waiting for approval |
-| [docs/format/](docs/format/sample/story.xml) | Draft XML schema and sample document |
-| [USAGE.md](USAGE.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [ROADMAP.md](ROADMAP.md) · [OPENPOINTS.md](OPENPOINTS.md) | Installation, architecture, plan, open points |
+| [USAGE.md](USAGE.md) | Installation, running, using the editor, tests |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | The architecture as implemented |
+| [docs/format/FORMAT.md](docs/format/FORMAT.md) | The YAML document format, with a [sample](docs/format/sample/story.yaml) |
+| [ROADMAP.md](ROADMAP.md) · [OPENPOINTS.md](OPENPOINTS.md) | What is done, what is missing, what is not tested |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Owner decisions that override earlier documents |
+| [Prompt-completo.md](Prompt-completo.md) | Requirements (Italian) |
+| [AGENT-PROMPT.md](AGENT-PROMPT.md) · [docs/PROPOSAL.md](docs/PROPOSAL.md) | Working method and the approved proposal |
 
-Licence: MIT, Copyright (c) 2026 Marco Parenzan.
+Licence: MIT, Copyright (c) 2026 Marco Parenzan. The fonts in `assets/fonts` are DejaVu, under their own
+[licence](assets/fonts/LICENSE_DEJAVU). Runtime packages: YamlDotNet, HarfBuzzSharp, TextMateSharp and Onigwrap
+(all MIT).

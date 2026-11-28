@@ -74,13 +74,16 @@ internal static class References
 
 public sealed record FrameChange(string Id, Rect Frame, double Rotation);
 
-/// <summary>Moves, resizes and rotates. The children of a resized group are resized with it.</summary>
+/// <summary>
+/// Moves, resizes and rotates. The children of a resized group are resized with it, and a group follows children
+/// that are moved inside it.
+/// </summary>
 public sealed record SetFrames(ImmutableArray<FrameChange> Changes) : ICommand
 {
     public Story Apply(Story story)
     {
         var byId = Changes.ToDictionary(c => c.Id, StringComparer.Ordinal);
-        return Require.Change(story, [.. byId.Keys], o =>
+        var changed = Require.Change(story, [.. byId.Keys], o =>
         {
             var change = byId[o.Id];
             var rotation = ((change.Rotation % 360) + 360) % 360;
@@ -93,6 +96,15 @@ public sealed record SetFrames(ImmutableArray<FrameChange> Changes) : ICommand
             }
             return o with { Frame = change.Frame, Rotation = rotation };
         });
+
+        foreach (var slide in changed.Slides.ToArray())
+        {
+            // Only groups that contain a changed child are refitted; the inner ones come first.
+            var objects = Tree.Rewrite(slide.Objects, o =>
+                o is GroupObject g && g.Children.Flatten().Any(c => byId.ContainsKey(c.Id)) ? Groups.Fit(g) : o);
+            if (objects != slide.Objects) changed = changed.ReplaceSlide(slide.Id, s => s with { Objects = objects });
+        }
+        return changed;
     }
 }
 

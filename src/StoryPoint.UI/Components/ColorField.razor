@@ -1,0 +1,50 @@
+@* A color: a palette entry, a literal value, or nothing. *@
+<span class="sp-color" title="@Label">
+    <span>@Label</span>
+    <select value="@Selected" @onchange="Pick" aria-label="@($"{Label} source")">
+        @if (AllowNone)
+        {
+            <option value="none">none</option>
+        }
+        <option value="custom">custom</option>
+        @foreach (var color in Palette)
+        {
+            <option value="@(Colors.PalettePrefix + color.Id)">@color.Id</option>
+        }
+    </select>
+    <input type="color" value="@Literal" aria-label="@Label" @onchange="e => ValueChanged.InvokeAsync((string)e.Value!)" />
+</span>
+
+@code {
+    private const string Transparent = "#00000000";
+
+    [Parameter] public string Label { get; set; } = "";
+    /// <summary>The effective value; null or fully transparent means none.</summary>
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public ImmutableArray<NamedColor> Palette { get; set; } = [];
+    [Parameter] public bool AllowNone { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    private string Selected =>
+        Value is null or Transparent ? (AllowNone ? "none" : "custom")
+        : Value.StartsWith(Colors.PalettePrefix) ? Value
+        : "custom";
+
+    private string Literal
+    {
+        get
+        {
+            var value = Value is { } v && v.StartsWith(Colors.PalettePrefix)
+                ? Palette.FirstOrDefault(c => Colors.PalettePrefix + c.Id == v)?.Value
+                : Value;
+            return value is { Length: >= 7 } ? value[..7].ToLowerInvariant() : "#000000";
+        }
+    }
+
+    private Task Pick(ChangeEventArgs e) => (string)e.Value! switch
+    {
+        "none" => ValueChanged.InvokeAsync(Transparent),
+        "custom" => ValueChanged.InvokeAsync(Literal),
+        var palette => ValueChanged.InvokeAsync(palette),
+    };
+}

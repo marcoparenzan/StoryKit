@@ -1,0 +1,66 @@
+@inject EditorController Editor
+@inject FontLibrary Fonts
+
+<Modal Title="Shared styles and palette" Wide="true" Close="Close">
+    <ChildContent>
+        @{ var styles = Editor.Session.Story.Styles; }
+        <fieldset>
+            <legend>Palette</legend>
+            @foreach (var color in styles.Colors)
+            {
+                <label @key="color.Id">@color.Id
+                    <input type="color" value="@color.Value[..7].ToLowerInvariant()"
+                           @onchange="e => Put(new PutColor(color with { Value = (string)e.Value! }))" />
+                </label>
+            }
+            <button type="button" @onclick='() => Put(new PutColor(new NamedColor(Ids.New("color"), "#808080")))'>Add color</button>
+        </fieldset>
+        <fieldset>
+            <legend>Text styles</legend>
+            @foreach (var style in styles.Text)
+            {
+                <div class="sp-row" @key="style.Id">
+                    <strong>@style.Id</strong>
+                    <label>Font
+                        <select value="@(style.Props.Font ?? TextDefaults.Font)" @onchange="e => Text(style, style.Props with { Font = (string)e.Value! })">
+                            @foreach (var family in Fonts.Families)
+                            {
+                                <option value="@family">@family</option>
+                            }
+                        </select>
+                    </label>
+                    <NumberField Label="Size" Value="style.Props.Size ?? TextDefaults.Size" ValueChanged="v => Text(style, style.Props with { Size = Math.Max(v, 1) })" />
+                    <label><input type="checkbox" checked="@(style.Props.Bold == true)" @onchange="e => Text(style, style.Props with { Bold = (bool)e.Value! })" /> Bold</label>
+                    <label><input type="checkbox" checked="@(style.Props.Italic == true)" @onchange="e => Text(style, style.Props with { Italic = (bool)e.Value! })" /> Italic</label>
+                    <ColorField Label="Color" Value="@(style.Props.Color ?? TextDefaults.Color)" Palette="styles.Colors" ValueChanged="v => Text(style, style.Props with { Color = v })" />
+                </div>
+            }
+            <button type="button" @onclick='() => Put(new PutTextStyle(new TextStyle(Ids.New("text"), new TextProps { Size = TextDefaults.Size })))'>Add text style</button>
+        </fieldset>
+        <fieldset>
+            <legend>Shape styles</legend>
+            @foreach (var style in styles.Shapes)
+            {
+                <div class="sp-row" @key="style.Id">
+                    <strong>@style.Id</strong>
+                    <ColorField Label="Fill" AllowNone="true" Value="@style.Paint.Fill" Palette="styles.Colors" ValueChanged="v => Shape(style, style.Paint with { Fill = v })" />
+                    <ColorField Label="Border" AllowNone="true" Value="@style.Paint.Stroke" Palette="styles.Colors" ValueChanged="v => Shape(style, style.Paint with { Stroke = v })" />
+                    <NumberField Label="Width" Value="style.Paint.StrokeWidth" ValueChanged="v => Shape(style, style.Paint with { StrokeWidth = Math.Max(v, 0) })" />
+                    <NumberField Label="Radius" Value="style.Paint.CornerRadius" ValueChanged="v => Shape(style, style.Paint with { CornerRadius = Math.Max(v, 0) })" />
+                </div>
+            }
+            <button type="button" @onclick='() => Put(new PutShapeStyle(new ShapeStyle(Ids.New("shape"), new Paint { Fill = "#808080" })))'>Add shape style</button>
+        </fieldset>
+    </ChildContent>
+    <Buttons>
+        <button type="button" class="primary" @onclick="Close">Done</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+
+    private void Put(ICommand command) => Editor.Execute("Shared styles", command);
+    private void Text(TextStyle style, TextProps props) => Put(new PutTextStyle(style with { Props = props }));
+    private void Shape(ShapeStyle style, Paint paint) => Put(new PutShapeStyle(style with { Paint = paint }));
+}

@@ -7,6 +7,7 @@
     <PackageReference Include="xunit.v3" Version="4.0.3" />
     <ProjectReference Include="../../src/StoryPoint.Application/StoryPoint.Application.csproj" />
     <ProjectReference Include="../../src/StoryPoint.Highlighting/StoryPoint.Highlighting.csproj" />
+    <ProjectReference Include="../../src/StoryPoint.UI/StoryPoint.UI.csproj" />
   </ItemGroup>
   <ItemGroup><Using Include="Xunit" /></ItemGroup>
 </Project>

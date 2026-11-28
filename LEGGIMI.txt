@@ -5,6 +5,6 @@ Prompt-completo.md: prompt completo in Markdown.
 Prompt-completo.txt: stesso contenuto in testo semplice.
 
 Le varianti sono integrate e sostituiscono le decisioni iniziali incompatibili.
-Questo archivio contiene specifiche e prompt, non il codice dell'applicazione.
+Il codice dell'applicazione è in src; per avviarla vedi USAGE.md (in inglese).
 
 AGENT-PROMPT.md: prompt operativo (in inglese) per un agente di coding GenAI.

@@ -1,0 +1,258 @@
+// Browser-only parts of the editor: pointer and keyboard events, and the text editing surface.
+// All geometry and all document logic live in C#.
+
+export function attach(root, dotnet) {
+    const queue = [];
+    let busy = false;
+    let dragging = false;
+    // The mapping from screen to slide is fixed for the whole gesture, even if the page moves meanwhile.
+    let frozen = null;
+    let lastDown = { time: 0, x: 0, y: 0 };
+    let lastRange = null;
+    let dirty = false;
+
+    // Events are delivered one at a time and in order; consecutive moves are merged.
+    async function send(name, data) {
+        const last = queue[queue.length - 1];
+        if (name === 'OnPointerMove' && last && last[0] === name) last[1] = data;
+        else queue.push([name, data]);
+        if (busy) return;
+        busy = true;
+        try {
+            while (queue.length) {
+                const [method, argument] = queue.shift();
+                await dotnet.invokeMethodAsync(method, argument);
+            }
+        } finally {
+            busy = false;
+        }
+    }
+
+    const canvas = () => root.querySelector('svg.sp-canvas');
+    const editor = () => root.querySelector('.sp-text-editor');
+
+    function pointer(event) {
+        const svg = canvas();
+        const matrix = frozen ?? svg.getScreenCTM();
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+        const chain = [];
+        for (let node = event.target; node && node !== svg && node !== root; node = node.parentNode)
+            if (node.dataset && node.dataset.id) chain.push(node.dataset.id);
+        const handle = event.target.closest ? event.target.closest('[data-handle]') : null;
+        return {
+            x: point.x, y: point.y,
+            topId: chain.length ? chain[chain.length - 1] : null,
+            deepId: chain.length ? chain[0] : null,
+            handle: handle ? handle.dataset.handle : null,
+            shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey,
+            scale: Math.hypot(matrix.a, matrix.b)
+        };
+    }
+
+    function onPointerDown(event) {
+        const stage = event.target.closest('.sp-stage');
+        if (event.button !== 0 || !stage || !canvas() || event.target.closest('.sp-text-editor')) return;
+        // Scrollbars of the stage are not part of the drawing.
+        if (event.target === stage && (event.offsetX >= stage.clientWidth || event.offsetY >= stage.clientHeight)) return;
+        event.preventDefault();
+        if (document.activeElement instanceof HTMLElement && !editor()) document.activeElement.blur();
+        frozen = null;
+        const data = pointer(event);
+        if (editor()) {
+            send('OnLeaveText', readText());
+            document.activeElement.blur();
+        }
+        const now = performance.now();
+        const double = now - lastDown.time < 400 && Math.hypot(event.clientX - lastDown.x, event.clientY - lastDown.y) < 5;
+        lastDown = { time: double ? 0 : now, x: event.clientX, y: event.clientY };
+        if (double) {
+            send('OnDoubleClick', data);
+            return;
+        }
+        dragging = true;
+        frozen = canvas().getScreenCTM();
+        send('OnPointerDown', data);
+    }
+
+    function onPointerMove(event) {
+        if (dragging && canvas()) send('OnPointerMove', pointer(event));
+    }
+
+    function onPointerUp(event) {
+        if (!dragging || !canvas()) return;
+        dragging = false;
+        send('OnPointerUp', pointer(event));
+        frozen = null;
+    }
+
+    const editorKeys = new Set(['b', 'i', 'u']);
+    const shortcuts = new Set(['z', 'y', 'a', 'c', 'x', 'v', 'd', 'g', 's']);
+    const plainKeys = new Set(['Delete', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape']);
+
+    function onKeyDown(event) {
+        const ctrl = event.ctrlKey || event.metaKey;
+        const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+        const text = editor();
+        if (text && text.contains(event.target)) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                send('OnLeaveText', readText());
+            } else if (ctrl && editorKeys.has(key)) {
+                event.preventDefault();
+                send('OnToggle', key);
+            } else if (ctrl && key === 's') {
+                event.preventDefault();
+                send('OnKey', { key: 's', ctrl: true, shift: false });
+            }
+            return;
+        }
+        if (ctrl && key === 's') event.preventDefault();
+        if (root.querySelector('.sp-backdrop')) return;
+        // Fields keep their own editing keys. A list keeps the arrows but not the shortcuts of the editor.
+        const target = event.target.closest ? event.target : null;
+        if (target && target.closest('input:not([type=checkbox], [type=radio], [type=color], [type=file]), textarea, [contenteditable="true"]')) return;
+        if (!ctrl && target && target.closest('select')) return;
+        if (ctrl ? !shortcuts.has(key) : !plainKeys.has(key)) return;
+        event.preventDefault();
+        send('OnKey', { key: event.key, ctrl, shift: event.shiftKey });
+    }
+
+    // ---- text editing surface ----
+
+    // Visits text and line breaks of a paragraph in order. A final <br> only keeps an empty line visible.
+    function walk(block, visit) {
+        const last = (() => {
+            let node = block;
+            while (node.lastChild) node = node.lastChild;
+            return node;
+        })();
+        const visitNode = node => {
+            if (node.nodeType === Node.TEXT_NODE) visit(node, node.data);
+            else if (node.nodeName === 'BR') { if (node !== last) visit(node, '\n'); }
+            else node.childNodes.forEach(visitNode);
+        };
+        visitNode(block);
+    }
+
+    function blocks(text) {
+        return [...text.childNodes].filter(n => n.nodeType === Node.ELEMENT_NODE || (n.nodeType === Node.TEXT_NODE && n.data.length));
+    }
+
+    function position(list, node, offset) {
+        const index = list.findIndex(b => b === node || b.contains(node));
+        if (index < 0) return null;
+        const range = document.createRange();
+        range.setStart(node, offset);
+        let count = 0;
+        walk(list[index], (child, value) => {
+            if (child === node) count += child.nodeType === Node.TEXT_NODE ? offset : 0;
+            else if (range.comparePoint(child, 0) < 0) count += value.length;
+        });
+        return { paragraph: index, offset: count };
+    }
+
+    function selectedRange() {
+        const text = editor();
+        const selection = document.getSelection();
+        if (!text || !selection.rangeCount || !text.contains(selection.anchorNode) || !text.contains(selection.focusNode)) return null;
+        const range = selection.getRangeAt(0);
+        const list = blocks(text);
+        const start = position(list, range.startContainer, range.startOffset);
+        const end = position(list, range.endContainer, range.endOffset);
+        if (!start || !end) return null;
+        return { startParagraph: start.paragraph, startOffset: start.offset, endParagraph: end.paragraph, endOffset: end.offset };
+    }
+
+    function readText() {
+        const text = editor();
+        if (!text) return null;
+        const paragraphs = blocks(text).map(block => {
+            const runs = [];
+            walk(block, (node, value) => {
+                const parent = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+                const span = parent && parent.closest('[data-r]');
+                runs.push({ text: value, source: span && text.contains(span) ? span.dataset.r : null });
+            });
+            const source = block.dataset && block.dataset.p !== undefined ? Number(block.dataset.p) : null;
+            return { source, runs };
+        });
+        return { paragraphs, range: selectedRange() ?? lastRange };
+    }
+
+    function point(list, paragraph, offset) {
+        const block = list[Math.min(paragraph, list.length - 1)];
+        let result = null;
+        let count = 0;
+        walk(block, (node, value) => {
+            if (!result && node.nodeType === Node.TEXT_NODE && offset <= count + value.length) result = [node, offset - count];
+            count += value.length;
+        });
+        return result ?? [block, block.childNodes.length];
+    }
+
+    function focusText(range) {
+        const text = editor();
+        if (!text) return;
+        text.focus({ preventScroll: true });
+        const list = blocks(text);
+        if (!list.length) return;
+        const selection = document.getSelection();
+        const dom = document.createRange();
+        if (range) {
+            dom.setStart(...point(list, range.startParagraph, range.startOffset));
+            dom.setEnd(...point(list, range.endParagraph, range.endOffset));
+        } else {
+            dom.selectNodeContents(text);
+        }
+        selection.removeAllRanges();
+        selection.addRange(dom);
+        lastRange = range;
+    }
+
+    function onSelectionChange() {
+        const range = selectedRange();
+        if (range) lastRange = range;
+    }
+
+    // Only plain text comes in, so no foreign markup enters the document.
+    function onPaste(event) {
+        if (!event.target.closest || !event.target.closest('.sp-text-editor')) return;
+        event.preventDefault();
+        document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+    }
+
+    function onDrop(event) {
+        if (event.target.closest && event.target.closest('.sp-text-editor')) event.preventDefault();
+    }
+
+    function onBeforeUnload(event) {
+        if (dirty) event.preventDefault();
+    }
+
+    root.addEventListener('pointerdown', onPointerDown);
+    root.addEventListener('paste', onPaste);
+    root.addEventListener('drop', onDrop);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    document.addEventListener('selectionchange', onSelectionChange);
+
+    return {
+        readText,
+        focusText,
+        setDirty: value => { dirty = value; },
+        dispose: () => {
+            root.removeEventListener('pointerdown', onPointerDown);
+            root.removeEventListener('paste', onPaste);
+            root.removeEventListener('drop', onDrop);
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onPointerUp);
+            window.removeEventListener('keydown', onKeyDown);
+            window.removeEventListener('beforeunload', onBeforeUnload);
+            document.removeEventListener('selectionchange', onSelectionChange);
+        }
+    };
+}
