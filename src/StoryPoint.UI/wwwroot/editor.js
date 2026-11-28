@@ -103,14 +103,29 @@ export function focusElement(text, range) {
     text.lastRange = range;
 }
 
+// ---- files ----
+
+// Hands the user a file made on the server.
+export async function download(name, stream) {
+    const url = URL.createObjectURL(new Blob([await stream.arrayBuffer()], { type: 'application/pdf' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 // ---- the editor ----
 
 export function attach(root, dotnet) {
     const queue = [];
     let busy = false;
     let dragging = false;
-    // The mapping from screen to slide is fixed for the whole gesture, even if the page moves meanwhile.
+    // The surface and the mapping from screen to its coordinates are fixed for the whole gesture, even if the page
+    // moves or is drawn again meanwhile.
     let frozen = null;
+    let surface = null;
+    let leaving = false;
     let lastDown = { time: 0, x: 0, y: 0 };
     let dirty = false;
 
@@ -124,7 +139,7 @@ export function attach(root, dotnet) {
         try {
             while (queue.length) {
                 const [method, argument] = queue.shift();
-                await dotnet.invokeMethodAsync(method, argument);
+                await (argument === undefined ? dotnet.invokeMethodAsync(method) : dotnet.invokeMethodAsync(method, argument));
             }
         } finally {
             busy = false;
@@ -135,8 +150,13 @@ export function attach(root, dotnet) {
     const editor = () => root.querySelector('.sp-text-editor');
     const readText = () => readElement(editor());
 
+    // The drawing under the pointer: a page of the page view, or the slide of the canvas (also from around it).
+    function surfaceOf(target) {
+        return target.closest('svg.sp-surface') ?? (target.closest('.sp-stage') ? canvas() : null);
+    }
+
     function pointer(event) {
-        const svg = canvas();
+        const svg = surface;
         const matrix = frozen ?? svg.getScreenCTM();
         const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
         const chain = [];
@@ -155,11 +175,13 @@ export function attach(root, dotnet) {
 
     function onPointerDown(event) {
         const stage = event.target.closest('.sp-stage');
-        if (event.button !== 0 || !stage || !canvas() || event.target.closest('.sp-text-editor')) return;
+        const drawing = surfaceOf(event.target);
+        if (event.button !== 0 || !drawing || event.target.closest('.sp-text-editor')) return;
         // Scrollbars of the stage are not part of the drawing.
         if (event.target === stage && (event.offsetX >= stage.clientWidth || event.offsetY >= stage.clientHeight)) return;
         event.preventDefault();
         if (document.activeElement instanceof HTMLElement && !editor()) document.activeElement.blur();
+        surface = drawing;
         frozen = null;
         const data = pointer(event);
         if (editor()) {
@@ -174,16 +196,16 @@ export function attach(root, dotnet) {
             return;
         }
         dragging = true;
-        frozen = canvas().getScreenCTM();
+        frozen = drawing.getScreenCTM();
         send('OnPointerDown', data);
     }
 
     function onPointerMove(event) {
-        if (dragging && canvas()) send('OnPointerMove', pointer(event));
+        if (dragging) send('OnPointerMove', pointer(event));
     }
 
     function onPointerUp(event) {
-        if (!dragging || !canvas()) return;
+        if (!dragging) return;
         dragging = false;
         send('OnPointerUp', pointer(event));
         frozen = null;
@@ -192,11 +214,40 @@ export function attach(root, dotnet) {
     const formatKeys = new Set(['b', 'i', 'u']);
     const shortcuts = new Set(['z', 'y', 'a', 'c', 'x', 'v', 'd', 'g', 's']);
     const plainKeys = new Set(['Delete', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape']);
+    const presentationKeys = new Set([...plainKeys, 'PageUp', 'PageDown', 'Home', 'End', 'Enter', ' ', 'f']);
+    presentationKeys.delete('Delete');
+
+    // Called by C#. A browser may refuse full screen; the presentation then stays in the window.
+    async function fullscreen(on) {
+        try {
+            if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+            else if (!on && document.fullscreenElement) {
+                leaving = true;
+                await document.exitFullscreen();
+            }
+        } catch {
+            leaving = false;
+        }
+    }
+
+    function onFullscreenChange() {
+        if (document.fullscreenElement) return;
+        if (!leaving) send('OnFullscreenLeft');
+        leaving = false;
+    }
 
     function onKeyDown(event) {
         const ctrl = event.ctrlKey || event.metaKey;
         const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
         const target = event.target.closest ? event.target : null;
+        // While presenting, the keys move through the slides; focused buttons must not react to them.
+        if (root.querySelector('.sp-presentation')) {
+            if (!ctrl && presentationKeys.has(key)) {
+                event.preventDefault();
+                send('OnKey', { key: event.key, ctrl: false, shift: event.shiftKey });
+            }
+            return;
+        }
         const text = editor();
         if (text && text.contains(event.target)) {
             if (event.key === 'Escape') {
@@ -269,8 +320,10 @@ export function attach(root, dotnet) {
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('beforeunload', onBeforeUnload);
     document.addEventListener('selectionchange', onSelectionChange);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
 
     return {
+        fullscreen,
         readText,
         focusText: range => focusElement(editor(), range),
         setDirty: value => { dirty = value; },
@@ -285,6 +338,7 @@ export function attach(root, dotnet) {
             window.removeEventListener('keydown', onKeyDown);
             window.removeEventListener('beforeunload', onBeforeUnload);
             document.removeEventListener('selectionchange', onSelectionChange);
+            document.removeEventListener('fullscreenchange', onFullscreenChange);
         }
     };
 }

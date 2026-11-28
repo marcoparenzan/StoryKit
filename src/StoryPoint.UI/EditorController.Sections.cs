@@ -11,6 +11,8 @@ public enum EditorMode
     Slide,
     /// <summary>All the slides as thumbnails, by section.</summary>
     Sections,
+    /// <summary>The slides composed on pages, as they will be exported.</summary>
+    Pages,
 }
 
 public sealed partial class EditorController

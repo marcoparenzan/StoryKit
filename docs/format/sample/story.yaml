@@ -10,7 +10,7 @@ resources:
     kind: image
     path: resources/images/pixel.png
     mediaType: image/png
-    sha256: "772aa815fe682ac8cd000d889a6e6e7fd5caa4c3905ec8466eb638a6d902e67e"
+    sha256: "1934be43bf4e509cb578704203ca5803ffdfb16a21a17c59a7f3cef9040652ad"
   - id: res-total
     kind: code
     path: resources/code/total.cs
@@ -66,7 +66,7 @@ layout:
   mode: flow
   defaultSlideWidth: 255
   placements:
-    - {slide: sl-code, width: 523}
+    - {slide: sl-code, width: 520}
     - {slide: sl-tall, width: 160, breakBefore: page}
 sections:
   - id: sec-intro

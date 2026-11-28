@@ -1,7 +1,11 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using HarfBuzzSharp;
 
 namespace StoryPoint.Text;
+
+/// <summary>A glyph of a font and its position in a piece of text.</summary>
+public readonly record struct Glyph(ushort Index, double X, double Y);
 
 /// <summary>One font file, loaded for measurement.</summary>
 public sealed class FontFace : IDisposable
@@ -56,6 +60,34 @@ public sealed class FontFace : IDisposable
         var em = units / unitsPerEm;
         if (widths.Count < 50_000 && text.Length <= 64) widths[text] = em;
         return em * size;
+    }
+
+    /// <summary>
+    /// The glyphs of a piece of text and where each starts, relative to the start of the baseline: the same shaping
+    /// that <see cref="Measure"/> uses, for outputs that place glyphs themselves.
+    /// </summary>
+    public ImmutableArray<Glyph> Shape(string text, double size)
+    {
+        if (text.Length == 0) return [];
+        lock (gate)
+        {
+            using var buffer = new HarfBuzzSharp.Buffer();
+            buffer.AddUtf16(text);
+            buffer.GuessSegmentProperties();
+            font.Shape(buffer);
+            var infos = buffer.GetGlyphInfoSpan();
+            var positions = buffer.GetGlyphPositionSpan();
+            var result = ImmutableArray.CreateBuilder<Glyph>(infos.Length);
+            double pen = 0;
+            for (var i = 0; i < infos.Length; i++)
+            {
+                // Font coordinates grow upwards; the page grows downwards.
+                result.Add(new Glyph((ushort)infos[i].Codepoint,
+                    (pen + positions[i].XOffset) * size / unitsPerEm, -positions[i].YOffset * size / unitsPerEm));
+                pen += positions[i].XAdvance;
+            }
+            return result.MoveToImmutable();
+        }
     }
 
     public void Dispose()

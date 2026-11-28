@@ -3,6 +3,7 @@ using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
 using StoryPoint.Application;
+using StoryPoint.Layout;
 using StoryPoint.Model;
 using StoryPoint.Rendering;
 using StoryPoint.Text;
@@ -10,16 +11,29 @@ using StoryPoint.Text;
 namespace StoryPoint.UI;
 
 /// <summary>The markup of a slide for the canvas, the thumbnails and the text editing surface.</summary>
-public sealed class SlideMarkup(SlideRenderer renderer, FontLibrary fonts, AssetStore assets)
+public sealed class SlideMarkup(SlideRenderer renderer, PageRenderer pages, FontLibrary fonts, AssetStore assets)
 {
     private readonly ConditionalWeakTable<GroupNode, string> fragments = new();
 
     public SlideRender Render(DocumentSession session, Story story, Slide slide) => renderer.Render(story, slide, session.Content);
 
-    private SvgWriter Writer(DocumentSession session, string scope) => new(
-        id => session.Story.Resources.FirstOrDefault(r => r.Id == id) is { } r && session.Content(id) is { } bytes
-            ? assets.Publish(r.Sha256, r.MediaType, bytes) : null,
-        scope);
+    /// <summary>The address of a picture of the document, or null when it cannot be shown.</summary>
+    public string? Url(DocumentSession session, string resourceId) =>
+        session.Story.Resources.FirstOrDefault(r => r.Id == resourceId) is { } r && session.Content(resourceId) is { } bytes
+            ? assets.Publish(r.Sha256, r.MediaType, bytes) : null;
+
+    private SvgWriter Writer(DocumentSession session, string scope) => new(id => Url(session, id), scope);
+
+    /// <summary>A whole slide for the presentation; it fills the space given to it without distortion.</summary>
+    public string Screen(DocumentSession session, Slide slide) =>
+        Writer(session, "show").Document(Render(session, session.Story, slide));
+
+    /// <summary>The content of one page of the page view.</summary>
+    public string Page(DocumentSession session, Story story, LayoutResult layout, LayoutPage page, int number)
+    {
+        var render = pages.Render(story, layout, page, session.Content);
+        return Writer(session, "page" + number).Fragment([.. render.Background, .. render.Slides]);
+    }
 
     public string Object(DocumentSession session, GroupNode node) =>
         fragments.GetValue(node, n => Writer(session, "c-" + n.Id).Fragment(n));

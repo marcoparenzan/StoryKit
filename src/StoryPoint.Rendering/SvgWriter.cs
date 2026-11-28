@@ -95,6 +95,8 @@ public sealed class SvgWriter(Func<string, string?> imageUrl, string scope)
         var transform = new StringBuilder();
         if (g.X != 0 || g.Y != 0) transform.Append("translate(").Append(N(g.X)).Append(' ').Append(N(g.Y)).Append(')');
         if (g.Rotation != 0) transform.Append(" rotate(").Append(N(g.Rotation)).Append(' ').Append(N(g.Pivot.X)).Append(' ').Append(N(g.Pivot.Y)).Append(')');
+        // Scale factors are small numbers: they need more digits than coordinates.
+        if (g.Scale != 1) transform.Append(" scale(").Append(g.Scale.ToString("0.########", CultureInfo.InvariantCulture)).Append(')');
         if (transform.Length > 0) Attribute("transform", transform.ToString().Trim());
         if (g.Opacity < 1) Number("opacity", g.Opacity);
         svg.Append('>');

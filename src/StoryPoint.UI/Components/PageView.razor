@@ -1,0 +1,215 @@
+@* The slides composed on pages: the place to set up the layout, and the preview of the PDF. *@
+@inject EditorController Editor
+@inject SlideMarkup Markup
+@inject IPdfExporter Exporter
+@inject IJSRuntime Js
+
+@{
+    var story = Editor.View;
+    var design = story.Layout;
+    var setup = design.Page;
+    var composed = Editor.Composed;
+    var chosen = composed.Pages.SelectMany(p => p.Slides).Where(s => Editor.SlideSelection.Contains(s.SlideId)).ToList();
+}
+
+<div class="sp-bar sp-properties" role="toolbar" aria-label="Page">
+    <label>Format
+        <select value="@setup.Format" aria-label="Page format" @onchange="e => Editor.ChangePage(p => PageSizes.WithFormat(p, Enum.Parse<PageFormat>((string)e.Value!)))">
+            @foreach (var format in Enum.GetValues<PageFormat>())
+            {
+                <option value="@format">@(format == PageFormat.Custom ? "custom" : format.ToString())</option>
+            }
+        </select>
+    </label>
+    <select value="@(setup.Size.Width > setup.Size.Height ? "landscape" : "portrait")" aria-label="Orientation"
+            @onchange='e => Editor.ChangePage(p => PageSizes.WithOrientation(p, (string)e.Value! == "landscape"))'>
+        <option value="portrait">portrait</option>
+        <option value="landscape">landscape</option>
+    </select>
+    <NumberField Label="W mm" Disabled="setup.Format != PageFormat.Custom" Value="Mm(setup.Size.Width)"
+                 ValueChanged="v => Editor.ChangePage(p => p with { Size = new Size(Points(Math.Clamp(v, 20, 2000)), p.Size.Height) })" />
+    <NumberField Label="H mm" Disabled="setup.Format != PageFormat.Custom" Value="Mm(setup.Size.Height)"
+                 ValueChanged="v => Editor.ChangePage(p => p with { Size = new Size(p.Size.Width, Points(Math.Clamp(v, 20, 2000))) })" />
+    <span class="sp-separator"></span>
+    <span class="sp-hint">Margins mm</span>
+    <NumberField Label="Top" Value="Mm(setup.MarginTop)" ValueChanged="v => Editor.ChangePage(p => p with { MarginTop = Points(Math.Max(v, 0)) })" />
+    <NumberField Label="Right" Value="Mm(setup.MarginRight)" ValueChanged="v => Editor.ChangePage(p => p with { MarginRight = Points(Math.Max(v, 0)) })" />
+    <NumberField Label="Bottom" Value="Mm(setup.MarginBottom)" ValueChanged="v => Editor.ChangePage(p => p with { MarginBottom = Points(Math.Max(v, 0)) })" />
+    <NumberField Label="Left" Value="Mm(setup.MarginLeft)" ValueChanged="v => Editor.ChangePage(p => p with { MarginLeft = Points(Math.Max(v, 0)) })" />
+    <label>All
+        <input type="range" min="0" max="50" step="1" aria-label="All margins in millimetres" value="@Text(Mm(setup.MarginTop))"
+               @oninput="e => Editor.PreviewLayout(l => l with { Page = Margins(l.Page, Read(e)) })"
+               @onchange="e => Editor.ChangePage(p => Margins(p, Read(e)))" />
+    </label>
+    <span class="sp-separator"></span>
+    <label>Gap
+        <input type="range" min="0" max="30" step="0.5" aria-label="Space between slides in millimetres" value="@Text(Mm(setup.GapX))"
+               @oninput="e => Editor.PreviewLayout(l => l with { Page = Gaps(l.Page, Read(e)) })"
+               @onchange="e => Editor.ChangePage(p => Gaps(p, Read(e)))" />
+    </label>
+    <NumberField Label="X" Title="Horizontal space in mm" Value="Mm(setup.GapX)" ValueChanged="v => Editor.ChangePage(p => p with { GapX = Points(Math.Max(v, 0)) })" />
+    <NumberField Label="Y" Title="Vertical space in mm" Value="Mm(setup.GapY)" ValueChanged="v => Editor.ChangePage(p => p with { GapY = Points(Math.Max(v, 0)) })" />
+    <ColorField Label="Paper" Value="@setup.Background" Palette="story.Styles.Colors" ValueChanged="v => Editor.ChangePage(p => p with { Background = v })" />
+</div>
+
+<div class="sp-bar sp-properties" role="toolbar" aria-label="Composition">
+    <label>Mode
+        <select value="@design.Mode" aria-label="Layout mode" @onchange="e => Editor.ChangeLayout(l => l with { Mode = Enum.Parse<LayoutMode>((string)e.Value!) })">
+            <option value="@LayoutMode.Flow">flow</option>
+            <option value="@LayoutMode.Grid">grid</option>
+        </select>
+    </label>
+    @if (design.Mode == LayoutMode.Grid)
+    {
+        <NumberField Label="Rows" Step="1" Value="design.Rows" ValueChanged="v => Editor.ChangeLayout(l => l with { Rows = (int)Math.Clamp(v, 1, 20) })" />
+        <NumberField Label="Columns" Step="1" Value="design.Columns" ValueChanged="v => Editor.ChangeLayout(l => l with { Columns = (int)Math.Clamp(v, 1, 20) })" />
+        <span class="sp-hint">@(design.Rows * design.Columns) per page</span>
+        <button type="button" @onclick="() => Editor.ChangeLayout(l => l with { Rows = 1, Columns = 1 })">One per page</button>
+    }
+    else
+    {
+        <label>Slide width
+            <input type="range" min="20" max="@Text(Math.Ceiling(Mm(Math.Max(composed.ContentArea.Width, 60))))" step="1" aria-label="Default slide width in millimetres"
+                   value="@Text(Mm(design.DefaultSlideWidth))"
+                   @oninput="e => Editor.PreviewLayout(l => l with { DefaultSlideWidth = Points(Read(e)) })"
+                   @onchange="e => Editor.ChangeLayout(l => l with { DefaultSlideWidth = Points(Read(e)) })" />
+        </label>
+        <NumberField Label="mm" Title="Default slide width" Value="Mm(design.DefaultSlideWidth)"
+                     ValueChanged="v => Editor.ChangeLayout(l => l with { DefaultSlideWidth = Points(Math.Max(v, 5)) })" />
+        <label>Rows
+            <select value="@design.AlignX" aria-label="Horizontal alignment" @onchange="e => Editor.ChangeLayout(l => l with { AlignX = Enum.Parse<TextAlign>((string)e.Value!) })">
+                @foreach (var value in Enum.GetValues<TextAlign>())
+                {
+                    <option value="@value">@value.ToString().ToLowerInvariant()</option>
+                }
+            </select>
+        </label>
+        <select value="@design.AlignY" aria-label="Vertical alignment" @onchange="e => Editor.ChangeLayout(l => l with { AlignY = Enum.Parse<VerticalAlign>((string)e.Value!) })">
+            @foreach (var value in Enum.GetValues<VerticalAlign>())
+            {
+                <option value="@value">@value.ToString().ToLowerInvariant()</option>
+            }
+        </select>
+    }
+    <span class="sp-separator"></span>
+    @if (chosen.Count == 0)
+    {
+        <span class="sp-hint">Click a slide to set its size, break and border</span>
+    }
+    else
+    {
+        var first = chosen[0];
+        var placement = story.Layout.Placements.FirstOrDefault(p => p.Slide == first.SlideId);
+        <strong>@(chosen.Count == 1 ? "1 slide" : $"{chosen.Count} slides")</strong>
+        @if (design.Mode == LayoutMode.Flow)
+        {
+            <NumberField Label="Width mm" Value="Mm(first.Content.Width)" ValueChanged="v => Editor.SetPageWidth(Points(Math.Max(v, 1)))" />
+            <button type="button" disabled="@(placement?.Width is null)" @onclick="() => Editor.SetPageWidth(null)">Default width</button>
+        }
+        <label>Before it
+            <select value="@(placement?.BreakBefore ?? BreakKind.None)" aria-label="Break before the slide" @onchange="e => Editor.SetPageBreak(Enum.Parse<BreakKind>((string)e.Value!))">
+                <option value="@BreakKind.None">no break</option>
+                <option value="@BreakKind.Row">new row</option>
+                <option value="@BreakKind.Page">new page</option>
+            </select>
+        </label>
+        <button type="button" @onclick="EditBorder">Border…</button>
+    }
+    <span class="sp-separator"></span>
+    <button type="button" title="Zoom out" @onclick="() => Editor.SetPageZoom(Editor.PageZoom / 1.25)">−</button>
+    <span>@($"{Editor.PageZoom * 100:0}%")</span>
+    <button type="button" title="Zoom in" @onclick="() => Editor.SetPageZoom(Editor.PageZoom * 1.25)">＋</button>
+    <button type="button" class="primary" disabled="@composed.Pages.IsEmpty" @onclick="Export">Export PDF</button>
+</div>
+
+<div class="sp-pages">
+    @if (!composed.Warnings.IsEmpty)
+    {
+        <ul class="sp-warnings" role="status">
+            @foreach (var warning in composed.Warnings)
+            {
+                <li>⚠ @warning.Message</li>
+            }
+        </ul>
+    }
+    @if (composed.Pages.IsEmpty)
+    {
+        <p class="sp-empty">There is no page to show.</p>
+    }
+    @for (var index = 0; index < composed.Pages.Length; index++)
+    {
+        var sheet = composed.Pages[index];
+        var number = index;
+        var unit = 1 / Editor.PageZoom;
+        <figure @key="@($"page-{number}")">
+            <svg class="sp-surface sp-page" viewBox="0 0 @N(composed.PageSize.Width) @N(composed.PageSize.Height)"
+                 style="width:@(N(composed.PageSize.Width * Editor.PageZoom))px">
+                <g @key="@("content")">@((MarkupString)Markup.Page(Editor.Session, story, composed, sheet, number))</g>
+                <rect class="sp-margins" x="@N(composed.ContentArea.X)" y="@N(composed.ContentArea.Y)"
+                      width="@N(composed.ContentArea.Width)" height="@N(composed.ContentArea.Height)" />
+                @* A faint outline shows where a slide without a border is. It is not part of the export. *@
+                @foreach (var placed in sheet.Slides)
+                {
+                    <rect @key="@("slot-" + placed.SlideId)" class="sp-slot" x="@N(placed.Content.X)" y="@N(placed.Content.Y)"
+                          width="@N(placed.Content.Width)" height="@N(placed.Content.Height)" />
+                }
+                @foreach (var placed in sheet.Slides)
+                {
+                    var selected = Editor.SlideSelection.Contains(placed.SlideId);
+                    @if (selected || placed.Overflows)
+                    {
+                        <g @key="@("mark-" + placed.SlideId)" data-id="@placed.SlideId">
+                            <rect class="sp-outline @(placed.Overflows ? "overflow" : "")" x="@N(placed.Outer.X)" y="@N(placed.Outer.Y)"
+                                  width="@N(placed.Outer.Width)" height="@N(placed.Outer.Height)" />
+                            @if (selected && design.Mode == LayoutMode.Flow && Editor.SlideSelection.Count == 1)
+                            {
+                                <rect class="sp-handle southeast" data-handle="resize" x="@N(placed.Outer.Right - 5 * unit)" y="@N(placed.Outer.Bottom - 5 * unit)"
+                                      width="@N(10 * unit)" height="@N(10 * unit)" />
+                            }
+                        </g>
+                    }
+                }
+            </svg>
+            <figcaption>Page @(number + 1) of @composed.Pages.Length</figcaption>
+        </figure>
+    }
+</div>
+
+@code {
+    /// <summary>Changes at every render of the parent, so that the pages are drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+    [Parameter] public EventCallback EditBorder { get; set; }
+
+    private static double Mm(double points) => Math.Round(points / PageSizes.PointsPerMillimetre, 2);
+    private static double Points(double millimetres) => Math.Round(millimetres * PageSizes.PointsPerMillimetre, 3);
+    private static string Text(double value) => value.ToString(CultureInfo.InvariantCulture);
+    private static string N(double value) => Math.Round(value, 3).ToString(CultureInfo.InvariantCulture);
+
+    private static double Read(ChangeEventArgs e) =>
+        double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
+
+    private static PageSetup Margins(PageSetup page, double mm)
+    {
+        var v = Points(mm);
+        return page with { MarginTop = v, MarginRight = v, MarginBottom = v, MarginLeft = v };
+    }
+
+    private static PageSetup Gaps(PageSetup page, double mm) => page with { GapX = Points(mm), GapY = Points(mm) };
+
+    private async Task Export()
+    {
+        if (Editor.ExportPdf(Exporter) is not { } result) return;
+        var title = new string([.. Editor.Session.Story.Metadata.Title.Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' ? c : '-')]).Trim();
+        try
+        {
+            await using var module = await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryPoint.UI/editor.js");
+            using var stream = new MemoryStream(result.Bytes);
+            using var reference = new DotNetStreamReference(stream);
+            await module.InvokeVoidAsync("download", (title.Length == 0 ? "story" : title) + ".pdf", reference);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser went away before receiving the file.
+        }
+    }
+}

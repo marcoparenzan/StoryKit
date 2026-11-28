@@ -1,0 +1,38 @@
+@* One slide at a time, in its own proportions, with nothing of the editor around it. *@
+@inject EditorController Editor
+@inject SlideMarkup Markup
+
+<div class="sp-presentation" role="region" aria-label="Presentation" style="@Backdrop">
+    @if (Editor.PresentedSlide is { } slide)
+    {
+        <div class="sp-screen" @onclick="Editor.ShowNext">
+            <div class="sp-shown" @key="slide.Id">@((MarkupString)Markup.Screen(Editor.Session, slide))</div>
+        </div>
+    }
+    <div class="sp-controls">
+        <button type="button" title="Previous slide" aria-label="Previous slide" disabled="@(Editor.Presenting is not > 0)" @onclick="Editor.ShowPrevious">◀</button>
+        <span role="status">@((Editor.Presenting ?? 0) + 1) / @Editor.SlideCount</span>
+        <button type="button" title="Next slide" aria-label="Next slide" disabled="@((Editor.Presenting ?? 0) + 1 >= Editor.SlideCount)" @onclick="Editor.ShowNext">▶</button>
+        <button type="button" title="Full screen (F)" @onclick="ToggleFullscreen">⛶</button>
+        <button type="button" title="End (Esc)" @onclick="End">✕ End</button>
+    </div>
+</div>
+
+@code {
+    /// <summary>Changes at every render of the parent, so that the screen is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+    [Parameter] public EventCallback ToggleFullscreen { get; set; }
+    [Parameter] public EventCallback End { get; set; }
+
+    private string Backdrop
+    {
+        get
+        {
+            var story = Editor.Session.Story;
+            var color = new StyleResolver(story.Styles).Color(story.Presentation.Background) ?? "#000000";
+            var image = story.Presentation.BackgroundImage is { } id ? Markup.Url(Editor.Session, id) : null;
+            // "cover" keeps the proportions of the picture.
+            return $"background-color:{color}" + (image is null ? "" : $";background-image:url('{image}')");
+        }
+    }
+}

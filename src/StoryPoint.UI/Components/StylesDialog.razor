@@ -51,6 +51,27 @@
             }
             <button type="button" @onclick='() => Put(new PutShapeStyle(new ShapeStyle(Ids.New("shape"), new Paint { Fill = "#808080" })))'>Add shape style</button>
         </fieldset>
+        <fieldset>
+            <legend>Slide borders on the page</legend>
+            @foreach (var style in styles.SlideBorders)
+            {
+                <div class="sp-row" @key="style.Id">
+                    <strong>@style.Id</strong>
+                    <ColorField Label="Color" AllowNone="true" Value="@style.Paint.Stroke" Palette="styles.Colors" ValueChanged="v => Border(style, style.Paint with { Stroke = v })" />
+                    <NumberField Label="Width" Value="style.Paint.StrokeWidth ?? 1" ValueChanged="v => Border(style, style.Paint with { StrokeWidth = Math.Max(v, 0) })" />
+                    <NumberField Label="Radius" Value="style.Paint.CornerRadius" ValueChanged="v => Border(style, style.Paint with { CornerRadius = Math.Max(v, 0) })" />
+                    <label>Line
+                        <select value="@(style.Paint.Dash ?? DashStyle.Solid)" @onchange="e => Border(style, style.Paint with { Dash = Enum.Parse<DashStyle>((string)e.Value!) })">
+                            @foreach (var dash in Enum.GetValues<DashStyle>())
+                            {
+                                <option value="@dash">@dash</option>
+                            }
+                        </select>
+                    </label>
+                </div>
+            }
+            <button type="button" @onclick='() => Put(new PutSlideBorderStyle(new ShapeStyle(Ids.New("border"), new Paint { Stroke = "#1B1F24", StrokeWidth = 1.5 })))'>Add border style</button>
+        </fieldset>
     </ChildContent>
     <Buttons>
         <button type="button" class="primary" @onclick="Close">Done</button>
@@ -63,4 +84,5 @@
     private void Put(ICommand command) => Editor.Execute("Shared styles", command);
     private void Text(TextStyle style, TextProps props) => Put(new PutTextStyle(style with { Props = props }));
     private void Shape(ShapeStyle style, Paint paint) => Put(new PutShapeStyle(style with { Paint = paint }));
+    private void Border(ShapeStyle style, Paint paint) => Put(new PutSlideBorderStyle(style with { Paint = paint }));
 }

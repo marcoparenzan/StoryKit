@@ -94,6 +94,7 @@ public sealed partial class EditorController
     {
         selection.Clear();
         (gesture, preview, Marquee, EditingId) = (null, null, null, null);
+        pageGesture = null;
         Guides = [];
     }
 
@@ -280,6 +281,12 @@ public sealed partial class EditorController
 
     public void PointerDown(PointerInfo p)
     {
+        if (Mode == EditorMode.Pages) PagePointerDown(p);
+        else SlidePointerDown(p);
+    }
+
+    private void SlidePointerDown(PointerInfo p)
+    {
         if (!HasSlide) return;
         var point = new Vec(p.X, p.Y);
         (Message, MessageIsError) = (null, false);
@@ -322,6 +329,12 @@ public sealed partial class EditorController
         new(Slide.Size, Slide.Objects.Where(o => !new[] { o }.Flatten().Any(c => moving.Contains(c.Id))).Select(Shapes.Bounds));
 
     public void PointerMove(PointerInfo p)
+    {
+        if (Mode == EditorMode.Pages) PagePointerMove(p);
+        else SlidePointerMove(p);
+    }
+
+    private void SlidePointerMove(PointerInfo p)
     {
         if (gesture is null) return;
         var point = new Vec(p.X, p.Y);
@@ -409,8 +422,14 @@ public sealed partial class EditorController
 
     public void PointerUp(PointerInfo p)
     {
+        if (Mode == EditorMode.Pages) PagePointerUp(p);
+        else SlidePointerUp(p);
+    }
+
+    private void SlidePointerUp(PointerInfo p)
+    {
         if (gesture is null) return;
-        PointerMove(p);
+        SlidePointerMove(p);
         var done = gesture;
         var changed = preview is not null;
         (gesture, preview, Marquee) = (null, null, null);
@@ -425,6 +444,11 @@ public sealed partial class EditorController
 
     public void DoubleClick(PointerInfo p)
     {
+        if (Mode == EditorMode.Pages)
+        {
+            if (p.TopId is not null && View.FindSlide(p.TopId) is not null) ShowSlide(p.TopId);
+            return;
+        }
         if (p.DeepId is null || Slide.FindObject(p.DeepId) is not { } target) return;
         gesture = null;
         preview = null;
@@ -440,7 +464,9 @@ public sealed partial class EditorController
 
     public bool Key(KeyInfo key)
     {
+        if (IsPresenting) return PresentationKey(key);
         if (Mode == EditorMode.Sections) return SectionsKey(key);
+        if (Mode == EditorMode.Pages) return PagesKey(key);
         var step = key.Shift ? 10 : 1;
         switch (key.Key.Length == 1 ? key.Key.ToLowerInvariant() : key.Key, key.Ctrl)
         {

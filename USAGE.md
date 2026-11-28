@@ -66,6 +66,35 @@ The clipboard is internal to the application: it does not exchange content with 
 
 The words of a rule are only a note for now: what is applied is the list of placements.
 
+## Presentation
+
+| To | Do |
+|---|---|
+| Start | **▶ Present** (from the current slide) or **From start** |
+| Next slide | →, ↓, Page Down, Space, Enter, or a click |
+| Previous slide | ←, ↑, Page Up, Backspace |
+| First, last | Home, End |
+| Full screen on or off | F |
+| End | Esc, or **✕ End** |
+| Background around the slides | **Screen…**: a color or a picture (the picture fills the screen, keeping its proportions) |
+
+Presenting shows the stored slides; animations and transitions are not played yet.
+
+## Pages and PDF
+
+Open **Pages**. What you see is what is exported.
+
+| To | Do |
+|---|---|
+| Paper | Format (A3, A4, A5, custom), orientation, margins, gaps, paper color; sliders preview while you move them |
+| Flow | Slides follow one another in rows; set the default width and the alignment |
+| Grid | Rows × columns per page, or **One per page**; slides are fitted and centred in equal cells |
+| One slide's size | In flow, select it and drag its corner handle (Alt: no snapping to the full width), or type the width |
+| Breaks | Select slides, "Before it": new row or new page. Sections have their own setting in the Sections view |
+| Borders | Select slides, **Border…**; shared border styles are in **Styles…** |
+| Problems | Slides that do not fit are listed and outlined in red; nothing is shrunk or reordered |
+| Export | **Export PDF** downloads the file. Descriptions and notes are not in it |
+
 ## Saving and unsaved work
 
 - **Save as…** stores a folder or a `.storypoint` ZIP file in the workspace. Opening or creating a document with
@@ -84,7 +113,7 @@ dotnet test
 
 ### Browser check
 
-It drives the running editor in the installed Microsoft Edge; no browser is downloaded. Build, start the server on an
+It drives the running editor in the installed Microsoft Edge; no browser is downloaded. Run it from the repository root. Build, start the server on an
 empty workspace, then in a second terminal:
 
 ```text

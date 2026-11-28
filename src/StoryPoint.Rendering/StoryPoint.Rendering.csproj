@@ -3,5 +3,6 @@
     <ProjectReference Include="../StoryPoint.Model/StoryPoint.Model.csproj" />
     <ProjectReference Include="../StoryPoint.Geometry/StoryPoint.Geometry.csproj" />
     <ProjectReference Include="../StoryPoint.Text/StoryPoint.Text.csproj" />
+    <ProjectReference Include="../StoryPoint.Layout/StoryPoint.Layout.csproj" />
   </ItemGroup>
 </Project>

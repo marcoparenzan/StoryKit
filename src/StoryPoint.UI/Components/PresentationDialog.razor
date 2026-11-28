@@ -1,0 +1,52 @@
+@inject EditorController Editor
+
+<Modal Title="Presentation" Close="Close">
+    <ChildContent>
+        @{ var settings = Editor.Session.Story.Presentation; }
+        <p class="sp-hint">The space of the screen around a slide that has other proportions.</p>
+        <div class="sp-row">
+            <ColorField Label="Color" Value="@settings.Background" Palette="Editor.Session.Story.Styles.Colors"
+                        ValueChanged="v => Editor.SetPresentation(settings with { Background = v })" />
+            <button type="button" @onclick="@(() => Editor.SetPresentation(settings with { Background = "#000000" }))">Black</button>
+        </div>
+        <div class="sp-row">
+            <label class="sp-file">Background picture…<InputFile OnChange="Upload" accept="image/png,image/jpeg,image/gif,image/webp" @key="input" /></label>
+            @if (settings.BackgroundImage is { } image)
+            {
+                <span class="sp-hint">@(Editor.Session.Story.Resources.FirstOrDefault(r => r.Id == image)?.Path.Split('/').Last())</span>
+                <button type="button" @onclick="() => Editor.SetPresentation(settings with { BackgroundImage = null })">Remove picture</button>
+            }
+            else
+            {
+                <span class="sp-hint">none</span>
+            }
+        </div>
+        @if (Editor.MessageIsError)
+        {
+            <p class="sp-message error">@Editor.Message</p>
+        }
+    </ChildContent>
+    <Buttons><button type="button" class="primary" @onclick="Close">Done</button></Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+
+    private int input;
+
+    private async Task Upload(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            using var stream = e.File.OpenReadStream(EditorController.MaxImageBytes);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            Editor.SetPresentationImage(memory.ToArray(), e.File.Name);
+        }
+        catch (IOException)
+        {
+            Editor.Report("The picture is too large or could not be read.", error: true);
+        }
+        input++;
+    }
+}

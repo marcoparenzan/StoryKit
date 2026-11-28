@@ -1,4 +1,5 @@
 #:package Microsoft.Playwright@1.65.1
+#:package PdfPig@0.1.16
 #:property PublishAot=false
 // Drives the running editor in the installed Microsoft Edge and checks the main operations of the single-slide editor.
 // Usage: dotnet run --file ops/BrowserSmoke.cs -- <url> <workspaceFolder> <outputFolder>
@@ -8,6 +9,7 @@ using System.IO.Compression;
 using Microsoft.Playwright;
 
 var (url, workspace, output) = (args[0], args[1], args[2]);
+var sample = args.Length > 3 ? args[3] : Path.Combine("docs", "format", "sample");
 Directory.CreateDirectory(output);
 var failures = new List<string>();
 var errors = new List<string>();
@@ -618,6 +620,241 @@ await Check("search finds the object by meaning and goes to it", async () =>
 await Button("Sections").ClickAsync(); await Settle();
 await Shot("14-sections");
 
+// ───── presentation ─────
+
+async Task<string> Counter() => (await page.Locator(".sp-controls span").InnerTextAsync()).Trim();
+async Task Key(string key) { await page.Keyboard.PressAsync(key); await Settle(); }
+
+await Button("Editor").ClickAsync(); await Settle();
+await page.Locator(".sp-thumbnail").Nth(1).ClickAsync(); await Settle();
+await Button("Slide…").ClickAsync(); await Settle();
+await page.Locator(".sp-dialog button:text-is('Tall narrow')").ClickAsync(); await Settle();
+await Dialog("Apply");
+
+await Check("a presentation starts from the first slide with no editing tools and no notes", async () =>
+{
+    await Button("From start").ClickAsync(); await Settle(); await Settle();
+    var clean = await Count(".sp-presentation") == 1 && await Count(".sp-toolbar") == 0 && await Count(".sp-handle") == 0
+        && !(await page.Locator("body").InnerTextAsync()).Contains("calm scene");
+    return clean && await Counter() == "1 / 4";
+});
+
+await Check("keys and clicks move through the slides and stop at the ends", async () =>
+{
+    await Key("ArrowRight"); var second = await Counter();
+    await Key("End"); await Key("ArrowRight"); var last = await Counter();
+    await Key("Home"); await Key("ArrowLeft"); var first = await Counter();
+    await Key("PageDown"); await Key("Space"); var third = await Counter();
+    await page.Mouse.ClickAsync(300, 300); await Settle(); var clicked = await Counter();
+    await page.Locator("button[title='Previous slide']").ClickAsync(); await Settle();
+    // A focused button must not react to the space bar a second time.
+    await Key("Space");
+    var after = await Counter();
+    if ((second, last, first, third, clicked, after) != ("2 / 4", "4 / 4", "1 / 4", "3 / 4", "4 / 4", "4 / 4"))
+        Console.WriteLine($"      {second}, {last}, {first}, {third}, {clicked}, {after}");
+    return (second, last, first, third, clicked, after) == ("2 / 4", "4 / 4", "1 / 4", "3 / 4", "4 / 4", "4 / 4");
+});
+
+await Check("Escape returns to the editor on the slide that was shown", async () =>
+{
+    await Key("Home"); await Key("ArrowRight"); await Key("ArrowRight");
+    await Key("Escape");
+    var current = await page.Locator(".sp-thumbnail.current .sp-index").InnerTextAsync();
+    return await Count(".sp-presentation") == 0 && current.StartsWith('3') && !await page.EvaluateAsync<bool>("() => !!document.fullscreenElement");
+});
+
+await Check("another slide shape keeps its proportions on the chosen background", async () =>
+{
+    await page.Locator(".sp-thumbnail").Nth(1).ClickAsync(); await Settle();
+    await Button("Screen…").ClickAsync(); await Settle();
+    await page.Locator(".sp-dialog input[type=color]").EvaluateAsync(
+        "e => { e.value = '#102030'; e.dispatchEvent(new Event('change', { bubbles: true })); }");
+    await Settle();
+    await Dialog("Done");
+    await Button("▶ Present").ClickAsync(); await Settle(); await Settle();
+    var full = await page.EvaluateAsync<bool>("() => !!document.fullscreenElement");
+    Console.WriteLine($"      full screen in this browser: {full}");
+    var box = await page.Locator(".sp-shown svg > rect").First.BoundingBoxAsync();
+    var view = await page.EvaluateAsync<double[]>("() => [innerWidth, innerHeight]");
+    var color = await page.Locator(".sp-presentation").EvaluateAsync<string>("e => getComputedStyle(e).backgroundColor");
+    await Shot("19-presentation");
+    var ok = Math.Abs(box!.Width / box.Height - 360.0 / 960) < 0.005 && Math.Abs(box.Height - view[1]) < 2
+        && Math.Abs(box.X + box.Width / 2 - view[0] / 2) < 2 && color == "rgb(16, 32, 48)" && await Counter() == "2 / 4";
+    if (!ok) Console.WriteLine($"      box {box.X} {box.Y} {box.Width} {box.Height}, view {view[0]} x {view[1]}, {color}, {await Counter()}");
+    return ok;
+});
+
+await Check("leaving full screen through the browser ends the presentation", async () =>
+{
+    if (!await page.EvaluateAsync<bool>("() => !!document.fullscreenElement"))
+    {
+        await Key("f"); await Settle();
+    }
+    var full = await page.EvaluateAsync<bool>("() => !!document.fullscreenElement");
+    // F leaves full screen and stays in the presentation.
+    await Key("f"); await Settle();
+    var stayed = await Count(".sp-presentation") == 1 && !await page.EvaluateAsync<bool>("() => !!document.fullscreenElement");
+    await Key("f"); await Settle();
+    await page.EvaluateAsync("() => document.exitFullscreen()"); await Settle(); await Settle();
+    var ended = await Count(".sp-presentation") == 0;
+    if (await Count(".sp-presentation") > 0) await Key("Escape");
+    if (!(full && stayed && ended)) Console.WriteLine($"      full {full}, stayed {stayed}, ended {ended}");
+    return full && stayed && ended;
+});
+
+await Check("a background picture fills the space around the slide", async () =>
+{
+    await Button("Screen…").ClickAsync(); await Settle();
+    await page.Locator(".sp-dialog .sp-file input").SetInputFilesAsync(Path.Combine(output, "picture.png")); await Settle(); await Settle();
+    await Dialog("Done");
+    await Button("▶ Present").ClickAsync(); await Settle();
+    var style = await page.Locator(".sp-presentation").EvaluateAsync<string>("e => getComputedStyle(e).backgroundImage + ' ' + getComputedStyle(e).backgroundSize");
+    await Shot("20-background");
+    await Key("Escape");
+    return style.Contains("/_res/") && style.EndsWith("cover");
+});
+
+// ───── page view and PDF ─────
+
+ILocator Pages() => page.Locator("svg.sp-page");
+ILocator OnPage() => page.Locator("svg.sp-page > g:first-of-type > g[data-id]");
+async Task<string> PageBox() => await Pages().First.GetAttributeAsync("viewBox") ?? "";
+async Task Choose(string label, string value) { await page.Locator($".sp-properties select[aria-label='{label}']").SelectOptionAsync(value); await Settle(); }
+ILocator Number(string label) => page.Locator($".sp-properties .sp-number:has(> span:text-is('{label}')) input");
+async Task Enter(string label, string value) { await Number(label).FillAsync(value); await Number(label).PressAsync("Tab"); await Settle(); }
+
+await Check("the page view shows every slide on A4 pages", async () =>
+{
+    await Button("Pages").ClickAsync(); await Settle();
+    await Shot("21-pages");
+    return await PageBox() == "0 0 595.276 841.89" && await OnPage().CountAsync() == 4;
+});
+
+await Check("format and orientation change the paper", async () =>
+{
+    await Choose("Page format", "A5"); var a5 = await PageBox();
+    await Choose("Orientation", "landscape"); var turned = await PageBox();
+    await Choose("Orientation", "portrait");
+    await Choose("Page format", "A4");
+    return a5 == "0 0 419.528 595.276" && turned == "0 0 595.276 419.528" && await PageBox() == "0 0 595.276 841.89";
+});
+
+await Check("the margin slider previews while moving and stores on release", async () =>
+{
+    var slider = page.Locator("input[aria-label='All margins in millimetres']");
+    await slider.EvaluateAsync("e => { e.value = '20'; e.dispatchEvent(new Event('input', { bubbles: true })); }"); await Settle();
+    var preview = await page.Locator("rect.sp-margins").First.GetAttributeAsync("x");
+    await slider.EvaluateAsync("e => e.dispatchEvent(new Event('change', { bubbles: true }))"); await Settle();
+    var stored = await Number("Left").InputValueAsync();
+    return preview == "56.693" && stored == "20";
+});
+
+await Check("a grid puts the chosen number of slides on each page", async () =>
+{
+    await Choose("Layout mode", "Grid");
+    await page.Locator("button:text-is('One per page')").ClickAsync(); await Settle();
+    var single = await Pages().CountAsync();
+    await Enter("Rows", "2"); await Enter("Columns", "2");
+    var four = await Pages().CountAsync();
+    await Shot("22-grid");
+    await Choose("Layout mode", "Flow");
+    return single == 4 && four == 1;
+});
+
+await Check("the handle resizes a slide on the page and the others follow", async () =>
+{
+    // With narrow margins the first two slides share a row, so growing the first pushes the second down.
+    await page.Locator("input[aria-label='All margins in millimetres']").EvaluateAsync(
+        "e => { e.value = '10'; e.dispatchEvent(new Event('change', { bubbles: true })); }");
+    await Settle();
+    await OnPage().Nth(0).ClickAsync(); await Settle();
+    var width = double.Parse(await Number("Width mm").InputValueAsync(), CultureInfo.InvariantCulture);
+    var second = await OnPage().Nth(1).GetAttributeAsync("transform");
+    var (x, y) = await CenterOf(page.Locator("[data-handle='resize']"));
+    await Drag(x, y, 110, 20);
+    var bigger = double.Parse(await Number("Width mm").InputValueAsync(), CultureInfo.InvariantCulture);
+    var moved = await OnPage().Nth(1).GetAttributeAsync("transform") != second;
+    await Shot("23-resized");
+    if (!(bigger > width + 20 && moved)) Console.WriteLine($"      width {width} then {bigger}, moved {moved}");
+    return bigger > width + 20 && moved;
+});
+
+await Check("a page break starts a new page and too large a slide is reported", async () =>
+{
+    // Small slides first, so that everything starts on one page.
+    await OnPage().Nth(0).ClickAsync(); await Settle();
+    await page.Locator("button:text-is('Default width')").ClickAsync(); await Settle();
+    await Enter("mm", "30");
+    var before = await Pages().CountAsync();
+    await OnPage().Nth(0).ClickAsync(); await Settle();
+    var other = OnPage().Nth(3);
+    await other.ClickAsync(); await Settle();
+    await Choose("Break before the slide", "Page");
+    var more = await Pages().CountAsync();
+    await Enter("Width mm", "400");
+    var warned = await Count(".sp-warnings li") >= 1 && await Count(".sp-outline.overflow") >= 1;
+    await Shot("24-overflow");
+    await page.Keyboard.PressAsync("Escape"); await Settle();
+    await page.Locator(".sp-pages").ClickAsync(new() { Position = new() { X = 5, Y = 300 } }); await Settle();
+    await Button("↶ Undo").ClickAsync(); await Settle();
+    var cleared = await Count(".sp-warnings li") == 0;
+    if (!(before == 1 && more == 2 && warned && cleared)) Console.WriteLine($"      pages {before} then {more}, warned {warned}, cleared {cleared}");
+    return before == 1 && more == 2 && warned && cleared;
+});
+
+await Check("a border is added around a slide on the page", async () =>
+{
+    await OnPage().Nth(0).ClickAsync(); await Settle();
+    await page.Locator("button:text-is('Border…')").ClickAsync(); await Settle();
+    await Dialog("Apply");
+    return await page.Locator("svg.sp-page > g:first-of-type > g[data-id] > rect[stroke]").CountAsync() >= 1;
+});
+
+await Check("the exported PDF has the pages of the view and no notes", async () =>
+{
+    var shown = await Pages().CountAsync();
+    var download = await page.RunAndWaitForDownloadAsync(() => page.Locator("button:text-is('Export PDF')").ClickAsync());
+    var file = Path.Combine(output, "export.pdf");
+    await download.SaveAsAsync(file);
+    await Settle();
+    using var pdf = UglyToad.PdfPig.PdfDocument.Open(file);
+    var words = string.Concat(pdf.GetPages().SelectMany(p => p.Letters).Select(l => l.Value));
+    var size = pdf.GetPage(1);
+    return pdf.NumberOfPages == shown && Math.Abs(size.Width - 595.276) < 0.5 && words.Contains("Text") && !words.Contains("calm")
+        && download.SuggestedFilename.EndsWith(".pdf") && (await page.Locator(".sp-status").InnerTextAsync()).Contains("Exported");
+});
+
+await Check("the sample document is composed and exported", async () =>
+{
+    foreach (var source in Directory.EnumerateFiles(sample, "*", SearchOption.AllDirectories))
+    {
+        var target = Path.Combine(workspace, "sample", Path.GetRelativePath(sample, source));
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.Copy(source, target, overwrite: true);
+    }
+    await Button("Open…").ClickAsync(); await Settle();
+    await page.Locator(".sp-list button:has(strong:text-is('sample'))").ClickAsync(); await Settle();
+    if (await Count(".sp-dialog") > 0) { await Dialog("Discard changes"); }
+    await Button("Pages").ClickAsync(); await Settle(); await Settle();
+    await Shot("25-sample-pages");
+    var images = await Count("svg.sp-page image");
+    var download = await page.RunAndWaitForDownloadAsync(() => page.Locator("button:text-is('Export PDF')").ClickAsync());
+    await download.SaveAsAsync(Path.Combine(output, "sample.pdf"));
+    using var pdf = UglyToad.PdfPig.PdfDocument.Open(Path.Combine(output, "sample.pdf"));
+    return pdf.NumberOfPages == 2 && await Pages().CountAsync() == 2 && images == 1;
+});
+
+await Check("double click on a page opens the slide in the editor", async () =>
+{
+    var (x, y) = await CenterOf(OnPage().Nth(0));
+    await page.Mouse.DblClickAsync(x, y); await Settle(); await Settle();
+    return await Count("svg.sp-canvas") == 1;
+});
+
+// The window checks below start from an unsaved document of their own.
+await Button("New").ClickAsync(); await Settle();
+if (await Count(".sp-dialog") > 0) await Dialog("Discard changes");
+await Retitle(page, "Windows");
 // ───── several windows, outside changes, recovery ─────
 
 async Task<IPage> Window()

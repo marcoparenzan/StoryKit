@@ -7,6 +7,12 @@
 <PageTitle>@(Editor.Session.IsDirty ? "• " : "")@Editor.Session.Story.Metadata.Title — StoryPoint</PageTitle>
 
 <div class="sp-app" @ref="root">
+    @if (Editor.IsPresenting)
+    {
+        <PresentationView Revision="++revision" ToggleFullscreen="ToggleFullscreen" End="EndPresentation" />
+    }
+    else
+    {
     <div class="sp-bar sp-toolbar">
         <strong class="sp-brand">StoryPoint</strong>
         <button type="button" @onclick="() => Guard(Editor.NewDocument)">New</button>
@@ -20,7 +26,12 @@
         <span class="sp-group" role="group" aria-label="View">
             <button type="button" class="@(Editor.Mode == EditorMode.Slide ? "on" : "")" @onclick="() => Do(() => Editor.ShowSlide())">Editor</button>
             <button type="button" class="@(Editor.Mode == EditorMode.Sections ? "on" : "")" @onclick="() => Do(Editor.ShowSections)">Sections</button>
+            <button type="button" class="@(Editor.Mode == EditorMode.Pages ? "on" : "")" @onclick="() => Do(Editor.ShowPages)">Pages</button>
         </span>
+        <span class="sp-separator"></span>
+        <button type="button" disabled="@(!Editor.HasSlide)" title="Present from the current slide" @onclick="() => Present(false)">▶ Present</button>
+        <button type="button" disabled="@(!Editor.HasSlide)" title="Present from the first slide" @onclick="() => Present(true)">From start</button>
+        <button type="button" @onclick="() => Show(Dialog.Presentation)">Screen…</button>
         @if (Editor.Mode == EditorMode.Slide)
         {
             <span class="sp-separator"></span>
@@ -111,9 +122,13 @@
             <Canvas Revision="++revision" />
         </div>
     }
-    else
+    else if (Editor.Mode == EditorMode.Sections)
     {
         <SlideGrid Revision="++revision" Thumbnail="Thumbnail" EditNotes="ShowNotes" />
+    }
+    else
+    {
+        <PageView Revision="++revision" EditBorder="() => Show(Dialog.Border)" />
     }
 
     <div class="sp-bar sp-status">
@@ -138,6 +153,8 @@
             <span>@(Editor.Zoom is { } z ? $"{z * 100:0}%" : "")</span>
         }
     </div>
+
+    }
 
     @switch (dialog)
     {
@@ -263,11 +280,19 @@
         case Dialog.Find:
             <FindDialog Close="CloseDialog" />
             break;
+
+        case Dialog.Border:
+            <BorderDialog Close="CloseDialog" />
+            break;
+
+        case Dialog.Presentation:
+            <PresentationDialog Close="CloseDialog" />
+            break;
     }
 </div>
 
 @code {
-    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find }
+    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation }
 
     /// <summary>What the editing surface contains and which text is selected.</summary>
     public sealed record EditorState(EditedParagraph[] Paragraphs, TextRange? Range);
@@ -292,9 +317,46 @@
 
     /// <summary>The slide whose description and notes the toolbar opens.</summary>
     private string? NotesTarget =>
-        Editor.Mode == EditorMode.Sections
+        Editor.Mode != EditorMode.Slide
             ? (Editor.SlideSelection.Count == 1 ? Editor.SlideSelection[0] : null)
             : (Editor.HasSlide ? Editor.Slide.Id : null);
+
+    // ───── presentation ─────
+
+    /// <summary>Whether the browser was asked for full screen and has not left it.</summary>
+    private bool fullscreen;
+
+    private async Task Present(bool fromStart)
+    {
+        await Do(() => Editor.StartPresentation(fromStart));
+        if (Editor.IsPresenting) await Fullscreen(true);
+    }
+
+    private async Task EndPresentation()
+    {
+        Editor.EndPresentation();
+        await Fullscreen(false);
+    }
+
+    private Task ToggleFullscreen() => Fullscreen(!fullscreen);
+
+    private async Task Fullscreen(bool on)
+    {
+        fullscreen = on;
+        if (binding is null) return;
+        try { await binding.InvokeVoidAsync("fullscreen", on); }
+        catch (JSDisconnectedException) { }
+    }
+
+    /// <summary>The browser takes Esc for itself in full screen: leaving it that way ends the presentation.</summary>
+    [JSInvokable]
+    public Task OnFullscreenLeft()
+    {
+        if (fullscreen && Editor.IsPresenting) Editor.EndPresentation();
+        fullscreen = false;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
 
     protected override void OnInitialized()
     {
@@ -443,7 +505,13 @@
     public async Task OnKey(KeyInfo key)
     {
         if (dialog != Dialog.None) return;
-        if (key is { Ctrl: true, Key: "s" or "S" }) await Save();
+        if (Editor.IsPresenting)
+        {
+            if (key.Key is "f" or "F") await ToggleFullscreen();
+            else if (key.Key == "Escape") await EndPresentation();
+            else Editor.Key(key);
+        }
+        else if (key is { Ctrl: true, Key: "s" or "S" }) await Save();
         else Editor.Key(key);
         StateHasChanged();
     }

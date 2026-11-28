@@ -1,4 +1,4 @@
-# StoryPoint — Architecture (as implemented, phases 1 and 2)
+# StoryPoint — Architecture (as implemented, phases 1 to 4)
 
 ## Projects
 
@@ -13,10 +13,12 @@ All under `src/`, prefixed `StoryPoint.`; one test project, `tests/StoryPoint.Te
 | `Application` | `DocumentSession` (undo, versions, files), clipboard, workspace, locks, recovery | Commands, Format |
 | `Rules` | Search by meaning; evaluation of structured rules into commands | Model, Commands |
 | `Text` | Bundled fonts, shaping, line breaking | Model, Geometry; HarfBuzzSharp |
-| `Rendering` | Display list, style resolution, SVG writer | Model, Geometry, Text |
+| `Layout` | Page layout engine, page formats | Model |
+| `Rendering` | Display lists of slides and pages, style resolution, SVG writer, export contract | Model, Geometry, Text, Layout |
+| `Export.Pdf` | PDF writer | Rendering; SkiaSharp |
 | `Highlighting` | `ICodeHighlighter` with TextMate grammars | Rendering; TextMateSharp |
 | `UI` | `EditorController`, Blazor components, one JavaScript module | Application, Rendering, Rules |
-| `Server` | Blazor Server host and composition root | UI, Highlighting |
+| `Server` | Blazor Server host and composition root | UI, Highlighting, Export.Pdf |
 
 Only `UI` and `Server` know about Blazor.
 
@@ -50,6 +52,18 @@ browser event ─> EditorController ─> command batch ─> DocumentSession.Exec
 scope, so the more specific one wins; only real changes are issued, so applying twice changes nothing. The result
 lives in the objects.
 
+## From slides to pages
+
+```text
+Story ─> PageLayoutEngine ─> rectangles and warnings ─> PageRenderer ─> display list ─┬─> SvgWriter  (page view)
+                                                         (reuses SlideRenderer)       └─> PdfExporter (SkiaSharp)
+```
+
+The layout engine is a pure function, tested with expected rectangles. The border of a slide is outside its surface.
+The PDF writer shapes text with the same font files and the same HarfBuzz calls used for measuring, and places
+every glyph; a test compares positions read from the file with those of the layout. Only `Server` knows the PDF
+writer, through `IPdfExporter`.
+
 ## Decisions
 
 | Decision | Reason |
@@ -65,7 +79,11 @@ lives in the objects.
 | Every slide stays inside a section; deleting one keeps the reading order | Section order is presentation order. |
 | Dialog texts are edited as drafts and saved by one command | Save and Cancel as asked by the requirements. |
 | Drag and drop uses the browser events through Blazor | Only the data needed to start a drag is set in JavaScript. |
-| A display list between the model and SVG | A second writer will produce PDF in phase 4. |
+| A display list between the model and the outputs | SVG and PDF are two writers of the same drawing. |
+| SkiaSharp for PDF | MIT (decision D3). |
+| Images are decoded completely before reaching the PDF canvas | With SkiaSharp 4.158 a deferred image ends the process, for damaged files and for valid ones. It also bounds the pixel count. |
+| In a grid, slides are centred in their cells | The alignment settings apply to flow rows only. |
+| Presentation is a state of the editor, not a view | Ending it returns to the view used before; it cannot change the document. |
 | Images served by content hash from `/_res/` with a sandbox policy | Documents may contain SVG. |
 | Resource bytes kept in memory (the proposal said a working folder) | Simpler; limits very large documents. |
 | xunit.v3 on Microsoft.Testing.Platform (`global.json`) | Required by the .NET 11 `dotnet test`. |

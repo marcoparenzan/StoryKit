@@ -126,3 +126,25 @@ input[type="color"] { width: 30px; height: 26px; padding: 1px; }
 .sp-table td:first-child input { width: 150px; }
 .sp-percent { width: 62px; }
 .sp-results { max-height: 45vh; overflow: auto; }
+
+/* Page view */
+.sp-pages { flex: 1; overflow: auto; padding: 20px; display: flex; flex-direction: column; align-items: safe center; gap: 18px; user-select: none; }
+.sp-pages figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.sp-pages figcaption { color: var(--faint); }
+.sp-page { box-shadow: 0 2px 12px rgb(0 0 0 / 22%); background: #fff; display: block; height: auto; touch-action: none; }
+.sp-page [data-id] { cursor: pointer; }
+.sp-page .sp-handle { cursor: nwse-resize; }
+.sp-margins { fill: none; stroke: #8aa9c0; stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.sp-outline.overflow { stroke: var(--error); stroke-dasharray: 6 3; }
+.sp-slot { fill: none; stroke: rgb(0 0 0 / 22%); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.sp-warnings { list-style: none; margin: 0; padding: 8px 14px; background: #fff3cd; border: 1px solid #e0b84c; border-radius: 6px; flex: none; }
+.sp-properties input[type="range"] { width: 110px; }
+
+/* Presentation */
+.sp-presentation { position: fixed; inset: 0; z-index: 30; background-size: cover; background-position: center; user-select: none; }
+.sp-screen { position: absolute; inset: 0; cursor: pointer; }
+.sp-shown { width: 100%; height: 100%; }
+.sp-shown svg { display: block; width: 100%; height: 100%; }
+.sp-controls { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 20px; background: rgb(20 24 30 / 80%); color: #fff; opacity: 0.35; transition: opacity 0.2s; white-space: nowrap; }
+.sp-controls:hover, .sp-controls:focus-within { opacity: 1; }
+.sp-controls button { background: transparent; color: #fff; border-color: rgb(255 255 255 / 35%); }

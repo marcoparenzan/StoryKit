@@ -3,9 +3,10 @@
 A programmable editor for presentations and visual stories: slides with their own sizes, comic-like page composition,
 semantic objects, animations, scripting and an AI chat. C#, .NET 11, Blazor.
 
-**Status: phases 1 and 2 of 7.** In a Blazor Server host there are a single-slide editor, a sections view,
-descriptions and notes, object meaning, search, rules, and protection of unsaved work. Presentation, page view and
-PDF, AI chat, scripting, animation playback, PPTX, speech and the desktop host do not exist yet. See [ROADMAP.md](ROADMAP.md) and [OPENPOINTS.md](OPENPOINTS.md).
+**Status: phases 1 to 4 of 7.** In a Blazor Server host there are a single-slide editor, a sections view,
+descriptions and notes, object meaning, search, rules, presentation mode, a page view with PDF export, and
+protection of unsaved work. AI chat, scripting, animation playback, PPTX, speech and the desktop host do not exist
+yet. See [ROADMAP.md](ROADMAP.md) and [OPENPOINTS.md](OPENPOINTS.md).
 
 ```text
 dotnet run --project src/StoryPoint.Server
@@ -24,5 +25,5 @@ Then open <http://localhost:5210>.
 | [AGENT-PROMPT.md](AGENT-PROMPT.md) · [docs/PROPOSAL.md](docs/PROPOSAL.md) | Working method and the approved proposal |
 
 Licence: MIT, Copyright (c) 2026 Marco Parenzan. The fonts in `assets/fonts` are DejaVu, under their own
-[licence](assets/fonts/LICENSE_DEJAVU). Runtime packages: YamlDotNet, HarfBuzzSharp, TextMateSharp and Onigwrap
-(all MIT).
+[licence](assets/fonts/LICENSE_DEJAVU). Runtime packages: YamlDotNet, HarfBuzzSharp, TextMateSharp, Onigwrap and
+SkiaSharp (all MIT).

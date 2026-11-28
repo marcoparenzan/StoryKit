@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../StoryPoint.Rendering/StoryPoint.Rendering.csproj" />
+    <PackageReference Include="SkiaSharp" Version="4.158.0" />
+  </ItemGroup>
+</Project>

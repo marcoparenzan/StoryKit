@@ -1,0 +1,67 @@
+@inject EditorController Editor
+
+<Modal Title="@($"Border of {Editor.SlideSelection.Count} slide(s)")" Close="Close">
+    <ChildContent>
+        <p class="sp-hint">The border belongs to the slide on the page. It is outside the slide and does not cover it.</p>
+        <label><input type="checkbox" @bind="bordered" /> Show a border</label>
+        @if (bordered)
+        {
+            <label>Shared style
+                <select @bind="style">
+                    <option value="">none</option>
+                    @foreach (var item in Editor.Session.Story.Styles.SlideBorders)
+                    {
+                        <option value="@item.Id">@item.Id</option>
+                    }
+                </select>
+            </label>
+            <p class="sp-hint">Values below replace those of the style; leave them empty to follow it.</p>
+            <div class="sp-row">
+                <ColorField Label="Color" AllowNone="true" Value="@(paint.Stroke ?? Shared.Stroke)" Palette="Editor.Session.Story.Styles.Colors" ValueChanged="v => paint = paint with { Stroke = v }" />
+                <NumberField Label="Width" Title="Points" Value="paint.StrokeWidth ?? Shared.StrokeWidth" ValueChanged="v => paint = paint with { StrokeWidth = Math.Max(v, 0) }" />
+                <NumberField Label="Corner radius" Value="paint.CornerRadius ?? Shared.CornerRadius" ValueChanged="v => paint = paint with { CornerRadius = Math.Max(v, 0) }" />
+                <label>Line
+                    <select value="@(paint.Dash?.ToString() ?? "")" @onchange="e => paint = paint with { Dash = Enum.TryParse<DashStyle>((string?)e.Value, out var d) ? d : null }">
+                        <option value="">from style</option>
+                        @foreach (var dash in Enum.GetValues<DashStyle>())
+                        {
+                            <option value="@dash">@dash</option>
+                        }
+                    </select>
+                </label>
+                <button type="button" @onclick="() => paint = Paint.None">Follow the style</button>
+            </div>
+        }
+    </ChildContent>
+    <Buttons>
+        <button type="button" class="primary" @onclick="Apply">Apply</button>
+        <button type="button" @onclick="Close">Cancel</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+
+    private bool bordered;
+    private string style = "";
+    private Paint paint = Paint.None;
+
+    private Paint Shared => Editor.Session.Story.Styles.SlideBorders.FirstOrDefault(s => s.Id == style)?.Paint ?? Paint.None;
+
+    protected override void OnInitialized()
+    {
+        var border = Editor.Session.Story.FindSlide(Editor.SlideSelection.FirstOrDefault() ?? "")?.Border;
+        bordered = true;
+        style = border?.Style ?? (border is null ? Editor.Session.Story.Styles.SlideBorders.FirstOrDefault()?.Id ?? "" : "");
+        paint = border?.Paint ?? Paint.None;
+        // A new border without a shared style needs a color to be seen.
+        if (style.Length == 0 && paint.Stroke is null) paint = paint with { Stroke = TextDefaults.Color, StrokeWidth = 1.5 };
+    }
+
+    private async Task Apply()
+    {
+        var border = bordered ? new SlideBorder { Style = style.Length == 0 ? null : style, Paint = paint } : null;
+        Editor.SetBorder(border);
+        await Close.InvokeAsync();
+    }
+}

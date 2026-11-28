@@ -19,6 +19,7 @@ public sealed record GroupNode(ImmutableArray<Node> Children) : Node
     /// <summary>Centre of the rotation, relative to (X, Y).</summary>
     public Vec Pivot { get; init; }
     public double Opacity { get; init; } = 1;
+    public double Scale { get; init; } = 1;
     /// <summary>Children are cut to this rectangle (relative to X, Y).</summary>
     public Rect? Clip { get; init; }
     public double ClipRadius { get; init; }
