@@ -5,6 +5,9 @@
     <Project Path="src/StoryPoint.Geometry/StoryPoint.Geometry.csproj" />
     <Project Path="src/StoryPoint.Commands/StoryPoint.Commands.csproj" />
     <Project Path="src/StoryPoint.Application/StoryPoint.Application.csproj" />
+    <Project Path="src/StoryPoint.Text/StoryPoint.Text.csproj" />
+    <Project Path="src/StoryPoint.Rendering/StoryPoint.Rendering.csproj" />
+    <Project Path="src/StoryPoint.Highlighting/StoryPoint.Highlighting.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/StoryPoint.Tests/StoryPoint.Tests.csproj" />
