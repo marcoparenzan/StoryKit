@@ -7,6 +7,7 @@ using StoryPoint.AI.AgentFramework;
 using StoryPoint.Application;
 using StoryPoint.Export.Pdf;
 using StoryPoint.Highlighting;
+using StoryPoint.Interop.Pptx;
 using StoryPoint.Rendering;
 using StoryPoint.Scripting;
 using StoryPoint.Server.Components;
@@ -35,6 +36,7 @@ builder.Services.AddSingleton<ICodeHighlighter, TextMateHighlighter>();
 builder.Services.AddSingleton<SlideRenderer>();
 builder.Services.AddSingleton<PageRenderer>();
 builder.Services.AddSingleton<IPdfExporter, PdfExporter>();
+builder.Services.AddSingleton<IPresentationConverter, PptxConverter>();
 builder.Services.AddSingleton<AssetStore>();
 builder.Services.AddSingleton<SlideMarkup>();
 // Settings of the model service kept in a file elsewhere on this computer can be pointed to by its path. Only the

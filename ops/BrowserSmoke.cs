@@ -1109,6 +1109,64 @@ await Check("the presentation plays animations step by step and moves what conti
     return ok;
 });
 
+// ───── PowerPoint ─────
+
+var presentationFile = Path.Combine(output, "export.pptx");
+
+await Check("a PowerPoint file is exported with a report, without touching the document", async () =>
+{
+    await Press(story, ".sp-toolbar button:text-is('Open…')");
+    if (await story.Locator(".sp-dialog h2:text-is('Unsaved changes')").CountAsync() > 0) await Footer("Discard changes");
+    await Press(story, ".sp-list button:has(strong:text-is('sample'))");
+    if (await story.Locator(".sp-dialog h2:text-is('Unsaved changes')").CountAsync() > 0) await Footer("Discard changes");
+    await story.WaitForTimeoutAsync(600);
+    await Press(story, ".sp-toolbar button:text-is('PowerPoint…')");
+    var download = await story.RunAndWaitForDownloadAsync(() => story.Locator(".sp-dialog button:text-is('Export .pptx')").ClickAsync());
+    await download.SaveAsAsync(presentationFile);
+    await story.Locator(".sp-report").WaitForAsync();
+    await Picture("32-powerpoint-export");
+    var report = await story.Locator(".sp-report").InnerTextAsync();
+    await Footer("Close");
+    using var zip = ZipFile.OpenRead(presentationFile);
+    return download.SuggestedFilename.EndsWith(".pptx") && zip.GetEntry("ppt/slides/slide2.xml") is not null
+        && report.Contains("Animations are not exported") && !(await Status(story)).Contains("unsaved");
+});
+
+await Check("importing asks about unsaved work and creates a new document", async () =>
+{
+    await story.Locator("button[title='Add slide']").ClickAsync(); await story.WaitForTimeoutAsync(450);
+    await Press(story, ".sp-toolbar button:text-is('PowerPoint…')");
+    await story.Locator(".sp-dialog .sp-file input").SetInputFilesAsync(presentationFile);
+    await story.Locator(".sp-dialog h2:text-is('Unsaved changes')").WaitForAsync();
+    await Footer("Cancel");
+    var kept = await story.Locator(".sp-thumbnail").CountAsync() == 3;
+    await Press(story, ".sp-toolbar button:text-is('PowerPoint…')");
+    await story.Locator(".sp-dialog .sp-file input").SetInputFilesAsync(presentationFile);
+    await story.Locator(".sp-dialog h2:text-is('Unsaved changes')").WaitForAsync();
+    await Footer("Discard changes");
+    await story.Locator(".sp-dialog h2:text-is('PowerPoint')").WaitForAsync();
+    var told = (await story.Locator(".sp-dialog").InnerTextAsync()).Contains("as a new document");
+    await Footer("Close");
+    await Picture("33-powerpoint-imported");
+    var status = await Status(story);
+    return kept && told && await story.Locator(".sp-thumbnail").CountAsync() == 2 && status.Contains("not saved yet")
+        && (await SlideText(story)).Contains("Adding") && File.ReadAllText(Path.Combine(workspace, "sample", "story.yaml")).Contains("id: sl-code");
+});
+
+await Check("a file that is not a presentation is refused", async () =>
+{
+    var bad = Path.Combine(output, "bad.pptx");
+    await File.WriteAllTextAsync(bad, "not a presentation");
+    await Press(story, ".sp-toolbar button:text-is('PowerPoint…')");
+    await story.Locator(".sp-dialog .sp-file input").SetInputFilesAsync(bad);
+    if (await story.Locator(".sp-dialog h2:text-is('Unsaved changes')").CountAsync() == 0) await story.WaitForTimeoutAsync(600);
+    if (await story.Locator(".sp-dialog h2:text-is('Unsaved changes')").CountAsync() > 0) await Footer("Discard changes");
+    await story.Locator(".sp-dialog .sp-message.error").WaitForAsync();
+    var text = await story.Locator(".sp-dialog .sp-message.error").InnerTextAsync();
+    await Footer("Close");
+    return text.Contains("not a .pptx file") && await story.Locator(".sp-thumbnail").CountAsync() == 2;
+});
+
 Console.WriteLine($"passed {passed}, failed {failures.Count}, browser errors {errors.Count}, Edge {browser.Version}");
 foreach (var error in errors.Distinct().Take(20)) Console.WriteLine("  " + error);
 return failures.Count == 0 && errors.Count == 0 ? 0 : 1;

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../StoryPoint.Application/StoryPoint.Application.csproj" />
+    <ProjectReference Include="../StoryPoint.Rendering/StoryPoint.Rendering.csproj" />
+    <ProjectReference Include="../StoryPoint.Animation/StoryPoint.Animation.csproj" />
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
+  </ItemGroup>
+</Project>

@@ -239,7 +239,8 @@ public class AssistantTests
                 ScriptedModel.Call("set_slide_description_and_notes", new { slideId = slide, description = "A scene\n- first\n- second" }),
                 ScriptedModel.Call("set_page_layout", new { format = "A5", orientation = "landscape", marginsMm = 5, mode = "grid", rows = 1, columns = 1 }),
                 ScriptedModel.Call("place_slides_on_pages", new { slideIds = new[] { slide }, borderStyle = "panel" }),
-                ScriptedModel.Call("offer_pdf_export", new { }))
+                ScriptedModel.Call("offer_pdf_export", new { }),
+                ScriptedModel.Call("offer_powerpoint_export", new { }))
             : Say("Ready."));
         var editor = Editor(model);
         editor.InsertText();
@@ -258,6 +259,7 @@ public class AssistantTests
         Assert.True(story.Layout.Page.Size.Width > story.Layout.Page.Size.Height);
         Assert.Equal("panel", story.FindSlide(slide)!.Border!.Style);
         Assert.True(editor.Chat[^1].OfferPdf);
+        Assert.True(editor.Chat[^1].OfferPowerPoint);
         Assert.Equal(version + 1, editor.Session.Version);
     }
 

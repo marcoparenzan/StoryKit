@@ -50,6 +50,10 @@
                 {
                     <button type="button" class="primary" disabled="@Editor.AssistantBusy" @onclick="() => Run(() => Editor.RunProposed(runId))">▶ Run @runId…</button>
                 }
+                @if (entry.OfferPowerPoint)
+                {
+                    <button type="button" class="primary" @onclick="OpenPowerPoint">Export PowerPoint…</button>
+                }
                 @if (entry.OfferPdf)
                 {
                     <button type="button" class="primary" @onclick="Download">Download PDF</button>
@@ -85,6 +89,7 @@
     /// <summary>Changes at every render of the parent, so that the panel is drawn again.</summary>
     [Parameter] public int Revision { get; set; }
     [Parameter] public EventCallback Close { get; set; }
+    [Parameter] public EventCallback OpenPowerPoint { get; set; }
     /// <summary>Runs a request after the text being edited on the canvas has been stored.</summary>
     [Parameter, EditorRequired] public Func<Func<Task>, Task> Run { get; set; } = default!;
 

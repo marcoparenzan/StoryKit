@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace StoryPoint.UI;
+namespace StoryPoint.Application;
 
 /// <summary>Type and pixel size of an image, read from its header.</summary>
 public sealed record ImageInfo(string MediaType, int Width, int Height)

@@ -1,4 +1,4 @@
-# StoryPoint — Architecture (as implemented, phases 1 to 6)
+# StoryPoint — Architecture (as implemented, phases 1 to 7 without speech)
 
 ## Projects
 
@@ -18,13 +18,14 @@ All under `src/`, prefixed `StoryPoint.`; one test project, `tests/StoryPoint.Te
 | `Rendering` | Display lists of slides and pages, style resolution, SVG writer, export contract | Model, Geometry, Text, Layout, Animation |
 | `Export.Pdf` | PDF writer | Rendering; SkiaSharp |
 | `Highlighting` | `ICodeHighlighter` with TextMate grammars | Rendering; TextMateSharp |
+| `Interop.Pptx` | PowerPoint import and export with a report | Application, Rendering, Animation; DocumentFormat.OpenXml |
 | `Scripting` | The `story` object model, runner contract, worker protocol, limited process | Commands, Format; CodeSharp |
 | `Scripting.CSharp` | C# for the CodeSharp contract (no StoryPoint reference) | CodeSharp; Roslyn |
 | `ScriptWorker` | The process that runs one script | Scripting, Scripting.CSharp; PySharp.CodeSharp |
 | `AI` | Assistant contract, tools, draft of a turn. No framework, no provider | Application, Rules, Layout, Scripting; Microsoft.Extensions.AI.Abstractions |
 | `AI.AgentFramework` | Microsoft Agent Framework orchestration and the Foundry adapter | AI; Microsoft.Agents.AI |
 | `UI` | `EditorController`, Blazor components, one JavaScript module | Application, Rendering, Rules, AI, Animation, Scripting |
-| `Server` | Blazor Server host and composition root | UI, Highlighting, Export.Pdf, AI.AgentFramework, ScriptWorker |
+| `Server` | Blazor Server host and composition root | UI, Highlighting, Export.Pdf, AI.AgentFramework, ScriptWorker, Interop.Pptx |
 
 Only `UI` and `Server` know about Blazor.
 
@@ -106,6 +107,18 @@ The worker receives a copy of the document as YAML and returns commands, never a
 has been placed in the job, and gets a reduced environment without the settings of the application. File resources
 cannot be added by a script.
 
+## PowerPoint
+
+The contract (`IPresentationConverter`, report) is in `Application`; only `Server` knows the implementation.
+
+- Export writes the parts as XML (one theme, one master, one blank layout, a notes master when needed) in a package
+  made by the Open XML SDK. Slides are fitted into one common size; the static state of animations is written.
+- Import reads the XML of each slide with its layout and master. Position and formatting are resolved through the
+  placeholder chain, theme colors and color map, and written on the objects: the new document does not keep
+  layouts. One slide unit is one point.
+- The file is untrusted: limits on size, parts, slides, objects, depth and picture size; DTDs refused; external
+  references not followed; any failure becomes one message and leaves the open document as it was.
+
 ## Decisions
 
 | Decision | Reason |
@@ -136,6 +149,9 @@ cannot be added by a script.
 | The worker returns commands as JSON | The same validation, undo and stale check as the editor and the chat. |
 | Approval is remembered per language and source, per window and document | Asking again for unchanged code teaches people to click through. |
 | Animation frames are computed on the server | One implementation of timing and geometry. Smoothness depends on the connection: acceptable on localhost. |
+| PowerPoint parts written and read as XML, the SDK only for the package | Less code than the typed object model, tolerant of unknown content on import. Tests validate the output with the SDK validator. |
+| Imported formatting is local, not shared styles or layouts | The document has no concept of layouts; the result looks the same and every property stays editable. |
+| Exported text boxes are not PowerPoint placeholders | Inheritance from a layout would override the formatting. PowerPoint therefore does not know which text is a title. |
 | xunit.v3 on Microsoft.Testing.Platform (`global.json`) | Required by the .NET 11 `dotnet test`. |
 
 ## Security boundaries

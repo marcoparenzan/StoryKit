@@ -55,7 +55,7 @@ public sealed class StoryTools(AssistantDraft draft, AssistantContext context, I
             Tool(SaveRule, "save_rule"), Tool(ApplyRules, "apply_rules"), Tool(DeleteRule, "delete_rule"),
             Tool(PutColor, "put_palette_color"), Tool(PutTextStyle, "put_text_style"), Tool(PutShapeStyle, "put_shape_style"),
             Tool(SetAnimations, "set_slide_animations"), Tool(SetTransition, "set_slide_transition"), Tool(SetContinuity, "set_continuity"),
-            Tool(PutScript, "put_script"), Tool(DeleteScript, "delete_script"), Tool(SetRunAction, "set_code_run_action"), Tool(OfferRun, "offer_script_run"), Tool(ScriptHelp, "get_script_api"),
+            Tool(PutScript, "put_script"), Tool(DeleteScript, "delete_script"), Tool(SetRunAction, "set_code_run_action"), Tool(OfferRun, "offer_script_run"), Tool(ScriptHelp, "get_script_api"), Tool(OfferPowerPoint, "offer_powerpoint_export"),
             Tool(SetPage, "set_page_layout"), Tool(PlaceSlides, "place_slides_on_pages"), Tool(RequestPdf, "offer_pdf_export"),
         ];
     }
@@ -472,6 +472,14 @@ public sealed class StoryTools(AssistantDraft draft, AssistantContext context, I
     [Description("Gives objects on consecutive slides the same continuity name, so that a transition moves one into the other.")]
     private string SetContinuity(string[] objectIds, string name) =>
         Change("Set continuity", _ => objectIds.Select(id => (ICommand)new SetContinuity(id, name.Length == 0 ? null : name)));
+
+    [Description("Offers the person a button to export the document as a PowerPoint file; they choose the options.")]
+    private string OfferPowerPoint()
+    {
+        progress?.Invoke("Offer a PowerPoint export");
+        draft.PowerPointRequested = true;
+        return AssistantDraft.Reply(new { ok = true, note = "The person must choose the options and press Export. Conversion can lose features." });
+    }
 
     [Description("What a script can use: the members of `story`, of its slides and of their objects.")]
     private string ScriptHelp() => AssistantDraft.Reply(new { api = Scripting.ScriptApiHelp.Text });

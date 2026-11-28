@@ -27,16 +27,20 @@ public sealed partial class EditorController
 
     private readonly AI.AssistantTurn? assistant;
     private readonly Scripting.IScriptRunner? scripts;
+    private readonly IPresentationConverter? converter;
 
     /// <param name="locks">Shared by all the editors of a process.</param>
     /// <param name="store">Where copies of unsaved work are kept; none are made without it.</param>
     /// <param name="assistant">The chat assistant; without it the chat explains that none is configured.</param>
     /// <param name="scripts">Runs scripts; without it none can be run.</param>
+    /// <param name="converter">Reads and writes PowerPoint files.</param>
     public EditorController(Workspace workspace, DocumentLocks? locks = null, RecoveryStore? store = null,
-        AI.AssistantTurn? assistant = null, Scripting.IScriptRunner? scripts = null)
+        AI.AssistantTurn? assistant = null, Scripting.IScriptRunner? scripts = null,
+        IPresentationConverter? converter = null)
     {
         this.assistant = assistant;
         this.scripts = scripts;
+        this.converter = converter;
         Workspace = workspace;
         this.locks = locks;
         this.store = store;
@@ -96,6 +100,7 @@ public sealed partial class EditorController
         asking?.Cancel();
         asking = null;
         chat.Clear();
+        ConversionNotes = [];
         // Approvals and runs belong to the document that was open.
         scriptRunning?.Cancel();
         (scriptRunning, CurrentRun, PendingRun, LastReport) = (null, null, null, null);

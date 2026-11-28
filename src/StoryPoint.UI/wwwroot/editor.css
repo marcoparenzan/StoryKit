@@ -93,6 +93,9 @@ input[type="color"] { width: 30px; height: 26px; padding: 1px; }
 .sp-animations table select[aria-label='Object'] { width: 170px; }
 .sp-animations td, .sp-animations th { padding: 2px 4px; text-align: left; font-weight: normal; }
 .sp-animations table input[type=number] { width: 62px; }
+.sp-report { border-collapse: collapse; width: 100%; }
+.sp-report td, .sp-report th { padding: 3px 6px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.sp-report td:first-child { white-space: nowrap; }
 .sp-code { width: 100%; font-family: "SP DejaVu Sans Mono", monospace; white-space: pre; tab-size: 4; }
 .sp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .sp-list button { width: 100%; display: flex; justify-content: space-between; gap: 12px; text-align: left; }

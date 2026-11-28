@@ -87,6 +87,7 @@
         <button type="button" @onclick="() => Show(Dialog.Styles)">Styles…</button>
         <button type="button" @onclick="() => Show(Dialog.Rules)">Rules…</button>
         <button type="button" @onclick="() => Show(Dialog.Scripts)">Scripts…</button>
+        <button type="button" @onclick="ShowPowerPoint">PowerPoint…</button>
         <button type="button" @onclick="() => Show(Dialog.Find)">Find…</button>
         <span class="sp-separator"></span>
         <button type="button" class="@(chatOpen ? "on" : "")" aria-expanded="@(chatOpen ? "true" : "false")" @onclick="() => chatOpen = !chatOpen">✦ Assistant</button>
@@ -140,7 +141,7 @@
     </div>
     @if (chatOpen)
     {
-        <ChatPanel Revision="++revision" Run="Ask" Close="() => chatOpen = false" />
+        <ChatPanel Revision="++revision" Run="Ask" Close="() => chatOpen = false" OpenPowerPoint="ShowPowerPoint" />
     }
     </div>
 
@@ -306,6 +307,10 @@
             <AnimationsDialog Close="CloseDialog" Preview="PreviewAnimation" />
             break;
 
+        case Dialog.PowerPoint:
+            <PowerPointDialog Close="CloseDialog" Download="DownloadPptx" Import="ImportPptx" ShowReport="imported" />
+            break;
+
         case Dialog.Scripts:
             <ScriptsDialog Close="CloseDialog" Run="id => RunScript(() => Editor.RunScript(id))" />
             break;
@@ -318,7 +323,7 @@
 </div>
 
 @code {
-    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation, Animations, Scripts }
+    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation, Animations, Scripts, PowerPoint }
 
     /// <summary>What the editing surface contains and which text is selected.</summary>
     public sealed record EditorState(EditedParagraph[] Paragraphs, TextRange? Range);
@@ -376,6 +381,44 @@
     {
         CloseDialog();
         Editor.PlayPreview(Editor.Slide.Id, sequenceId);
+    }
+
+    // ───── PowerPoint ─────
+
+    /// <summary>Whether the window opens to report an import.</summary>
+    private bool imported;
+
+    private Task ShowPowerPoint()
+    {
+        imported = false;
+        return Show(Dialog.PowerPoint);
+    }
+
+    private async Task DownloadPptx(byte[] bytes)
+    {
+        if (module is null) return;
+        try
+        {
+            using var stream = new MemoryStream(bytes);
+            using var reference = new DotNetStreamReference(stream);
+            await module.InvokeVoidAsync("download", FileNames.Pptx(Editor.Session.Story.Metadata.Title), reference);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser went away before receiving the file.
+        }
+    }
+
+    /// <summary>Importing abandons the open document, so unsaved changes are asked about first.</summary>
+    private async Task ImportPptx(byte[] bytes, string fileName)
+    {
+        await Guard(() =>
+        {
+            Editor.ImportPresentation(bytes, fileName);
+            imported = true;
+            dialog = Dialog.PowerPoint;
+        });
+        StateHasChanged();
     }
 
     // ───── presentation ─────

@@ -3,11 +3,11 @@
 A programmable editor for presentations and visual stories: slides with their own sizes, comic-like page composition,
 semantic objects, animations, scripting and an AI chat. C#, .NET 11, Blazor.
 
-**Status: phases 1 to 6 of 7.** In a Blazor Server host there are a single-slide editor, a sections view,
-descriptions and notes, object meaning, search, rules, presentation mode with animations and transitions, a page
-view with PDF export, protection of unsaved work, an AI chat that edits the document and C# and Python scripts run
-on request. PPTX, speech and the desktop host do not exist yet. See [ROADMAP.md](ROADMAP.md) and
-[OPENPOINTS.md](OPENPOINTS.md).
+**Status: phases 1 to 7, except speech input.** In a Blazor Server host there are a single-slide editor, a sections
+view, descriptions and notes, object meaning, search, rules, presentation mode with animations and transitions, a
+page view with PDF export, protection of unsaved work, an AI chat that edits the document, C# and Python scripts run
+on request and PowerPoint import and export. Speech input and the desktop host do not exist yet. See
+[ROADMAP.md](ROADMAP.md) and [OPENPOINTS.md](OPENPOINTS.md).
 
 **Scripts are not sandboxed:** they run with your rights, after you have seen the code and agreed.
 
@@ -29,5 +29,5 @@ Then open <http://localhost:5210>.
 
 Licence: MIT, Copyright (c) 2026 Marco Parenzan. The fonts in `assets/fonts` are DejaVu, under their own
 [licence](assets/fonts/LICENSE_DEJAVU). Direct runtime packages (all MIT): YamlDotNet, HarfBuzzSharp, TextMateSharp,
-Onigwrap, SkiaSharp, CodeSharp, PySharp, Roslyn and Microsoft Agent Framework. About their dependencies see
+Onigwrap, SkiaSharp, CodeSharp, PySharp, Roslyn, Microsoft Agent Framework and the Open XML SDK. About their dependencies see
 [OPENPOINTS.md](OPENPOINTS.md#dependencies).

@@ -1,0 +1,121 @@
+@* Import and export of .pptx files, with the report of what could not be kept. *@
+@inject EditorController Editor
+
+<Modal Title="PowerPoint" Wide="true" Close="Close">
+    <ChildContent>
+        @if (!Editor.CanConvert)
+        {
+            <p class="sp-hint">PowerPoint conversion is not available.</p>
+        }
+        else
+        {
+            <fieldset>
+                <legend>Export this document</legend>
+                <div class="sp-row">
+                    <label>Slide shape
+                        <select @bind="shape">
+                            <option value="0">As new slides here (@N(Default.Width) × @N(Default.Height))</option>
+                            <option value="1">Widescreen 16:9</option>
+                            <option value="2">Standard 4:3</option>
+                            <option value="3">Square</option>
+                        </select>
+                    </label>
+                    <label>Around slides of another shape <input type="color" @bind="background" /></label>
+                    <button type="button" class="primary" disabled="@busy" @onclick="DoExport">Export .pptx</button>
+                </div>
+                <p class="sp-hint">All slides of a PowerPoint file have one shape: each slide is fitted into it. The open document is not changed.</p>
+            </fieldset>
+            <fieldset>
+                <legend>Import a file</legend>
+                <label class="sp-file">Choose a .pptx file… <InputFile OnChange="Chosen" accept=".pptx" disabled="@busy" @key="input" /></label>
+                <p class="sp-hint">The file becomes a new document, which you can then save. Files up to 100 MB.</p>
+            </fieldset>
+            @if (busy)
+            {
+                <p role="status">Converting…</p>
+            }
+            @if (Editor.Message is { Length: > 0 } message && done)
+            {
+                <p class="sp-message @(Editor.MessageIsError ? "error" : "")" role="status">@message</p>
+            }
+            @if (done && Editor.ConversionNotes.Count > 0)
+            {
+                <table class="sp-report" aria-label="What could not be kept">
+                    <thead><tr><th></th><th>What happened</th><th>Slides</th></tr></thead>
+                    <tbody>
+                        @foreach (var note in Editor.ConversionNotes)
+                        {
+                            <tr><td>@note.Kind</td><td>@note.Message</td><td>@Slides(note)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        }
+    </ChildContent>
+    <Buttons><button type="button" @onclick="Close">Close</button></Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+    /// <summary>Sends the exported file to the user.</summary>
+    [Parameter, EditorRequired] public Func<byte[], Task> Download { get; set; } = default!;
+    /// <summary>Imports, after asking about unsaved changes. The window may be closed meanwhile.</summary>
+    [Parameter, EditorRequired] public Func<byte[], string, Task> Import { get; set; } = default!;
+    /// <summary>Shows the report of an import that has just happened.</summary>
+    [Parameter] public bool ShowReport { get; set; }
+
+    private int shape, input;
+    private string background = "#000000";
+    private bool busy, done;
+
+    private Size Default => Editor.Session.Story.Metadata.DefaultSlideSize;
+
+    protected override void OnInitialized()
+    {
+        done = ShowReport;
+        if (Editor.Session.Story.Presentation.Background is { Length: 7 } color && color[0] == '#') background = color;
+    }
+
+    private async Task DoExport()
+    {
+        var size = shape switch
+        {
+            1 => new Size(960, 540),
+            2 => new Size(720, 540),
+            3 => new Size(720, 720),
+            _ => Default,
+        };
+        done = true;
+        if (Editor.ExportPresentation(new PresentationExportOptions(size, background)) is { } bytes) await Download(bytes);
+    }
+
+    private async Task Chosen(InputFileChangeEventArgs e)
+    {
+        busy = true;
+        done = false;
+        try
+        {
+            using var stream = e.File.OpenReadStream(EditorController.MaxPresentationBytes);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            await Import(memory.ToArray(), e.File.Name);
+        }
+        catch (IOException)
+        {
+            Editor.Report("The file is larger than 100 MB or could not be read.", error: true);
+            done = true;
+        }
+        finally
+        {
+            busy = false;
+            input++;
+        }
+    }
+
+    private static string Slides(ConversionNote note) =>
+        note.Slides.IsEmpty ? "whole document"
+        : note.Slides.Length > 12 ? $"{string.Join(", ", note.Slides.Take(12))} and {note.Slides.Length - 12} more"
+        : string.Join(", ", note.Slides);
+
+    private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

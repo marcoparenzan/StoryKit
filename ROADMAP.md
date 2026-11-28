@@ -25,13 +25,13 @@ Acceptance criteria: [docs/PROPOSAL.md](docs/PROPOSAL.md), section 10.3.
   - [x] Agent Framework orchestration, provider-neutral tools, Azure AI Foundry
   - [x] One undo step per answer, stale-change check, stop, token count
   - [x] Slide from description, describe slide, meanings, rule placements, recompose after a size change, PDF offer
-- [x] Phase 6 — animations and scripting: **waiting for the owner's review**
+- [x] Phase 6 — animations and scripting
   - [x] Enter, click and command sequences; steps; position, size, rotation and opacity; easing
   - [x] Playback in the presentation, preview on the canvas, continuity transition between slides
   - [x] Static state in page view and PDF
   - [x] CodeSharp contract: C# (Roslyn) adapter and PySharp; worker process limited in time and memory; consent
   - [x] Run action of code blocks with output into a text box; animation and script tools in the chat
-- [ ] Phase 7 — PPTX import and export
+- [x] Phase 7 — PowerPoint import and export with a loss report: **waiting for the owner's review**
 - [ ] Phase 7 — speech input: waits for the licence of the Speech SDK (D2)
 
 Desktop Hybrid host: starts when the MAUI workload is approved (D5).

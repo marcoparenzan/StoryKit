@@ -175,6 +175,24 @@ Open **Pages**. What you see is what is exported.
 | Problems | Slides that do not fit are listed and outlined in red; nothing is shrunk or reordered |
 | Export | **Export PDF** downloads the file. Descriptions and notes are not in it |
 
+## PowerPoint
+
+**PowerPoint…** (toolbar). PowerPoint does not need to be installed. Both directions can lose features; after each
+conversion a table says what was lost, adapted or ignored, and on which slides.
+
+| To | Do |
+|---|---|
+| Export | Choose the slide shape (that of new slides here, 16:9, 4:3 or square) and the color around slides of another shape, **Export .pptx**. The open document is not changed |
+| Import | **Choose a .pptx file…** (up to 100 MB). It becomes a new, unsaved document; unsaved changes are asked about first |
+
+Exported objects stay editable: text with its formatting and lists, shapes, lines, pictures (PNG, JPEG, GIF),
+groups, backgrounds, notes and sections. Every slide is scaled to fit the chosen shape. Animations, transitions,
+descriptions, meaning, scripts, rules and the page composition are not exported; code becomes colored text.
+
+Imported: slide size, order and sections, text with the formatting inherited from layouts and master, pictures,
+simple shapes, lines, groups, backgrounds, master and layout decorations, notes; tables become text boxes. The
+native format remains the complete one: do not expect a document to survive export and import unchanged.
+
 ## Assistant
 
 Open **✦ Assistant**. Write what you want; Enter sends, Shift+Enter starts a new line.
@@ -188,7 +206,7 @@ Open **✦ Assistant**. Write what you want; Enter sends, Shift+Enter starts a n
   ask it to recompose a slide; a rule can have its placements written from its instruction.
 - It can edit animations, transitions, scripts and run actions. It **cannot run code**: it offers a button, and you
   see the code and agree as for any run.
-- It cannot create pictures or handle PowerPoint files.
+- It can offer a PowerPoint export (you choose the options). It cannot import files or create pictures.
 - The conversation lasts as long as the window and the document; it is not saved.
 
 ## Saving and unsaved work
@@ -227,3 +245,14 @@ dotnet run --file ops/BrowserSmoke.cs -- http://localhost:5210/ <workspaceFolder
 Pass the same workspace folder the server uses. The check creates documents there, so use a temporary folder, and
 give the server an empty recovery folder too (`StoryPoint__Recovery`).
 Rebuild the whole solution after changing files under `wwwroot`, otherwise the server serves a stale file list.
+
+### PowerPoint check (optional)
+
+Needs PowerPoint installed; does nothing while PowerPoint is open. It starts a hidden PowerPoint, opens an exported
+file, renders its slides to pictures, then imports a presentation made by PowerPoint and exports it again:
+
+```text
+dotnet run --file ops/PowerPointCheck.cs -- <outputFolder>
+```
+
+Opening is checked by the run; compare the pictures by eye.

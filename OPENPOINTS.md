@@ -77,6 +77,20 @@
 - The PDF has no tags, links or bookmarks. Ligatures may be copied from it as single characters.
 - Export runs in the browser window's own thread of work: a very large document makes that window wait.
 
+### PowerPoint
+
+- Export: one slide size for all; no layouts or placeholders (so PowerPoint's outline view and accessibility tools
+  do not see titles); shared styles become local formatting; fonts are not embedded, and the DejaVu fonts are
+  missing on most computers, so text may wrap differently; WebP and SVG pictures are left out; highlighted code
+  lines need PowerPoint 2019 or later; shrink-to-fit code keeps its size.
+- Import, reported: animations, transitions, comments, charts, SmartArt, embedded objects, ink, audio and video,
+  macros, links, linked pictures, EMF, WMF and TIFF pictures, cropping, mirroring, gradients and patterns (one
+  color), shadows and 3-D, shapes other than rectangle, rounded rectangle, ellipse, triangle and diamond, table
+  styles, vertical text, columns, strikethrough, superscript, numbering styles.
+- Import, **not reported**: bullet characters and their color, character spacing, tab stops, text outline and glow,
+  line joins and compound lines, theme effects applied through shape styles, sizes of line ends.
+- Conversion runs in the window's own thread of work: a large file makes that window wait, with no progress or stop.
+
 ### Assistant
 
 - It does not see pictures or how a slide looks: it works from the structure. Descriptions of image slides are weak.
@@ -88,7 +102,7 @@
 - The conversation is lost when the window is reloaded or another document is opened.
 - Text typed on the canvas and not yet stored while an answer is running is not protected by the stale check.
 - The stale check covers what a turn writes, not what it only read.
-- Tools do not exist for presentation start and PowerPoint. The tools for animations and scripts were tested with a
+- It cannot start a presentation. The tools for animations, scripts and the PowerPoint offer were tested with a
   simulated model only.
 - Replies are shown as plain text.
 
@@ -108,6 +122,9 @@
 - Animations with continuity between slides of different shapes by eye; command animations and run actions chosen
   through the dialog in the browser (covered by controller tests only).
 - Scripts started from the assistant's button in the browser.
+- PowerPoint files from other programs (LibreOffice, Google Slides, Keynote), from older versions, in the strict
+  Open XML form, large real presentations. Import was tried on files made by the tests and by PowerPoint 16.
+- Exported files in PowerPoint on Mac, PowerPoint for the web, LibreOffice or Google Slides.
 - Editing text inside a group or a rotated object in the browser (moving inside groups is tested).
 - Dark code theme and the wrap and shrink overflow modes by eye.
 - Line wrapping of long paragraphs compared between the editing surface and the rendered slide.

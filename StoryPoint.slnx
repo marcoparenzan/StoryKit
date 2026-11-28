@@ -13,6 +13,7 @@
     <Project Path="src/StoryPoint.Scripting.CSharp/StoryPoint.Scripting.CSharp.csproj" />
     <Project Path="src/StoryPoint.ScriptWorker/StoryPoint.ScriptWorker.csproj" />
     <Project Path="src/StoryPoint.Export.Pdf/StoryPoint.Export.Pdf.csproj" />
+    <Project Path="src/StoryPoint.Interop.Pptx/StoryPoint.Interop.Pptx.csproj" />
     <Project Path="src/StoryPoint.Application/StoryPoint.Application.csproj" />
     <Project Path="src/StoryPoint.Text/StoryPoint.Text.csproj" />
     <Project Path="src/StoryPoint.Rendering/StoryPoint.Rendering.csproj" />

@@ -8,6 +8,7 @@
     <ProjectReference Include="../StoryPoint.Export.Pdf/StoryPoint.Export.Pdf.csproj" />
     <ProjectReference Include="../StoryPoint.AI.AgentFramework/StoryPoint.AI.AgentFramework.csproj" />
     <ProjectReference Include="../StoryPoint.ScriptWorker/StoryPoint.ScriptWorker.csproj" />
+    <ProjectReference Include="../StoryPoint.Interop.Pptx/StoryPoint.Interop.Pptx.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="../../assets/fonts/*" Link="fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
