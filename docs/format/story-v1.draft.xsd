@@ -1,0 +1,476 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- StoryPoint native format, version 1. DRAFT attached to docs/PROPOSAL.md: not final until phase 1. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:storypoint:document" targetNamespace="urn:storypoint:document"
+           elementFormDefault="qualified">
+
+  <!-- Simple types. Lengths are points (1/72 inch) on pages and slide units inside slides. -->
+  <xs:simpleType name="Positive">
+    <xs:restriction base="xs:double"><xs:minExclusive value="0"/></xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="NonNegative">
+    <xs:restriction base="xs:double"><xs:minInclusive value="0"/></xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Unit">
+    <xs:restriction base="xs:double"><xs:minInclusive value="0"/><xs:maxInclusive value="1"/></xs:restriction>
+  </xs:simpleType>
+  <!-- #RRGGBB, #RRGGBBAA or palette:colorId -->
+  <xs:simpleType name="Color">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|palette:[A-Za-z_][A-Za-z0-9_.\-]*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <!-- Relative, forward slashes, no leading slash, no drive letter. ".." is also rejected by code. -->
+  <xs:simpleType name="RelativePath">
+    <xs:restriction base="xs:string"><xs:pattern value="[^/\\:][^\\:]*"/></xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="BreakKind">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="none"/><xs:enumeration value="row"/><xs:enumeration value="page"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Scope">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="document"/><xs:enumeration value="section"/><xs:enumeration value="slide"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:element name="Story">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Metadata" type="Metadata"/>
+        <xs:element name="Resources" type="Resources"/>
+        <xs:element name="Styles" type="Styles"/>
+        <xs:element name="Rules" type="Rules" minOccurs="0"/>
+        <xs:element name="Scripts" type="Scripts" minOccurs="0"/>
+        <xs:element name="Presentation" type="Presentation"/>
+        <xs:element name="Layout" type="Layout"/>
+        <xs:element name="Sections" type="Sections"/>
+      </xs:sequence>
+      <xs:attribute name="formatVersion" type="xs:positiveInteger" use="required"/>
+      <xs:attribute name="id" type="xs:ID" use="required"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:complexType name="Metadata">
+    <xs:sequence>
+      <xs:element name="Title" type="xs:string"/>
+      <xs:element name="DefaultSlideSize" type="Size" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="Size">
+    <xs:attribute name="width" type="Positive" use="required"/>
+    <xs:attribute name="height" type="Positive" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="Resources">
+    <xs:sequence>
+      <xs:element name="Resource" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="id" type="xs:ID" use="required"/>
+          <xs:attribute name="kind" use="required">
+            <xs:simpleType><xs:restriction base="xs:string">
+              <xs:enumeration value="image"/><xs:enumeration value="font"/>
+              <xs:enumeration value="media"/><xs:enumeration value="code"/>
+            </xs:restriction></xs:simpleType>
+          </xs:attribute>
+          <xs:attribute name="path" type="RelativePath" use="required"/>
+          <xs:attribute name="mediaType" type="xs:string" use="required"/>
+          <xs:attribute name="sha256" use="required">
+            <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="[0-9a-f]{64}"/></xs:restriction></xs:simpleType>
+          </xs:attribute>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- Shared styles. Every property is optional so that a local override uses the same shape. -->
+  <xs:attributeGroup name="TextProps">
+    <xs:attribute name="font" type="xs:string"/>
+    <xs:attribute name="size" type="Positive"/>
+    <xs:attribute name="bold" type="xs:boolean"/>
+    <xs:attribute name="italic" type="xs:boolean"/>
+    <xs:attribute name="underline" type="xs:boolean"/>
+    <xs:attribute name="color" type="Color"/>
+  </xs:attributeGroup>
+  <xs:attributeGroup name="PaintProps">
+    <xs:attribute name="fill" type="Color"/>
+    <xs:attribute name="stroke" type="Color"/>
+    <xs:attribute name="strokeWidth" type="NonNegative"/>
+    <xs:attribute name="dash">
+      <xs:simpleType><xs:restriction base="xs:string">
+        <xs:enumeration value="solid"/><xs:enumeration value="dashed"/><xs:enumeration value="dotted"/>
+      </xs:restriction></xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="cornerRadius" type="NonNegative"/>
+  </xs:attributeGroup>
+
+  <xs:complexType name="Styles">
+    <xs:sequence>
+      <xs:element name="Color" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="id" type="xs:ID" use="required"/>
+          <xs:attribute name="value" type="Color" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="TextStyle" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="id" type="xs:ID" use="required"/>
+          <xs:attributeGroup ref="TextProps"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="ShapeStyle" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="id" type="xs:ID" use="required"/>
+          <xs:attributeGroup ref="PaintProps"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="SlideBorderStyle" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="id" type="xs:ID" use="required"/>
+          <xs:attributeGroup ref="PaintProps"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- Rules: the user prompt and the structured actions derived from it; results live in the objects. -->
+  <xs:complexType name="Rules">
+    <xs:sequence>
+      <xs:element name="Rule" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Prompt" type="xs:string" minOccurs="0"/>
+            <xs:element name="When" minOccurs="0">
+              <xs:complexType><xs:attribute name="slideHasRole" type="xs:token" use="required"/></xs:complexType>
+            </xs:element>
+            <xs:element name="Apply" minOccurs="0" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:attribute name="role" type="xs:token" use="required"/>
+                <!-- Fractions of the slide: x and width of its width, y and height of its height. -->
+                <xs:attribute name="x" type="Unit"/>
+                <xs:attribute name="y" type="Unit"/>
+                <xs:attribute name="width" type="Unit"/>
+                <xs:attribute name="height" type="Unit"/>
+                <xs:attribute name="style" type="xs:IDREF"/>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+          <xs:attribute name="id" type="xs:ID" use="required"/>
+          <xs:attribute name="scope" type="Scope" use="required"/>
+          <xs:attribute name="target" type="xs:IDREF"/>
+          <xs:attribute name="script" type="xs:IDREF"/>
+          <xs:attribute name="enabled" type="xs:boolean" default="true"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="Scripts">
+    <xs:sequence>
+      <xs:element name="Script" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence><xs:element name="Source" type="xs:string" minOccurs="0"/></xs:sequence>
+          <xs:attribute name="id" type="xs:ID" use="required"/>
+          <xs:attribute name="language" type="xs:token" use="required"/>
+          <xs:attribute name="resource" type="xs:IDREF"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="Presentation">
+    <xs:attribute name="background" type="Color" use="required"/>
+    <xs:attribute name="backgroundImage" type="xs:IDREF"/>
+  </xs:complexType>
+
+  <xs:complexType name="Layout">
+    <xs:sequence>
+      <xs:element name="Page">
+        <xs:complexType>
+          <xs:attribute name="format" use="required">
+            <xs:simpleType><xs:restriction base="xs:string">
+              <xs:enumeration value="A3"/><xs:enumeration value="A4"/><xs:enumeration value="A5"/><xs:enumeration value="custom"/>
+            </xs:restriction></xs:simpleType>
+          </xs:attribute>
+          <!-- Always stored, already oriented, in points. -->
+          <xs:attribute name="width" type="Positive" use="required"/>
+          <xs:attribute name="height" type="Positive" use="required"/>
+          <xs:attribute name="marginTop" type="NonNegative" use="required"/>
+          <xs:attribute name="marginRight" type="NonNegative" use="required"/>
+          <xs:attribute name="marginBottom" type="NonNegative" use="required"/>
+          <xs:attribute name="marginLeft" type="NonNegative" use="required"/>
+          <xs:attribute name="gapX" type="NonNegative" use="required"/>
+          <xs:attribute name="gapY" type="NonNegative" use="required"/>
+          <xs:attribute name="background" type="Color" default="#FFFFFF"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:choice>
+        <xs:element name="Grid">
+          <xs:complexType>
+            <xs:attribute name="rows" type="xs:positiveInteger" use="required"/>
+            <xs:attribute name="columns" type="xs:positiveInteger" use="required"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="Flow">
+          <xs:complexType>
+            <xs:attribute name="defaultSlideWidth" type="Positive" use="required"/>
+            <xs:attribute name="alignX" default="left">
+              <xs:simpleType><xs:restriction base="xs:string">
+                <xs:enumeration value="left"/><xs:enumeration value="center"/><xs:enumeration value="right"/><xs:enumeration value="justify"/>
+              </xs:restriction></xs:simpleType>
+            </xs:attribute>
+            <xs:attribute name="alignY" default="top">
+              <xs:simpleType><xs:restriction base="xs:string">
+                <xs:enumeration value="top"/><xs:enumeration value="middle"/><xs:enumeration value="bottom"/>
+              </xs:restriction></xs:simpleType>
+            </xs:attribute>
+          </xs:complexType>
+        </xs:element>
+      </xs:choice>
+      <!-- Per-slide placement on the page. Height always follows the slide aspect. -->
+      <xs:element name="Placement" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="slide" type="xs:IDREF" use="required"/>
+          <xs:attribute name="width" type="Positive"/>
+          <xs:attribute name="breakBefore" type="BreakKind" default="none"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="Sections">
+    <xs:sequence>
+      <xs:element name="Section" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence><xs:element name="Slide" type="Slide" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+          <xs:attribute name="id" type="xs:ID" use="required"/>
+          <xs:attribute name="name" type="xs:string" use="required"/>
+          <xs:attribute name="collapsed" type="xs:boolean" default="false"/>
+          <!-- Effect of the section on page layout: continue (none), new row, new page. -->
+          <xs:attribute name="breakBefore" type="BreakKind" default="none"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="Slide">
+    <xs:sequence>
+      <xs:element name="Description" type="RichText" minOccurs="0"/>
+      <xs:element name="Notes" type="RichText" minOccurs="0"/>
+      <xs:element name="Background" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="color" type="Color"/>
+          <xs:attribute name="image" type="xs:IDREF"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="Border" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="style" type="xs:IDREF"/>
+          <xs:attributeGroup ref="PaintProps"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="Objects" type="Objects"/>
+      <xs:element name="Transition" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="kind" type="xs:token" use="required"/>
+          <xs:attribute name="durationMs" type="NonNegative" use="required"/>
+          <xs:attribute name="easing" type="xs:token" default="linear"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="Timeline" type="Timeline" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:ID" use="required"/>
+    <xs:attribute name="title" type="xs:string" use="required"/>
+    <xs:attribute name="width" type="Positive" use="required"/>
+    <xs:attribute name="height" type="Positive" use="required"/>
+    <!-- Static state used by PDF export and thumbnails: initial, final, or a step and a time. -->
+    <xs:attribute name="staticState" default="final">
+      <xs:simpleType><xs:restriction base="xs:string">
+        <xs:pattern value="initial|final|step:[0-9]+@[0-9]+ms"/>
+      </xs:restriction></xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="RichText">
+    <xs:sequence><xs:element name="P" type="Paragraph" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="Paragraph">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="R">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:string"><xs:attributeGroup ref="TextProps"/></xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="Br"><xs:complexType/></xs:element>
+    </xs:choice>
+    <xs:attribute name="align">
+      <xs:simpleType><xs:restriction base="xs:string">
+        <xs:enumeration value="left"/><xs:enumeration value="center"/><xs:enumeration value="right"/><xs:enumeration value="justify"/>
+      </xs:restriction></xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="list">
+      <xs:simpleType><xs:restriction base="xs:string">
+        <xs:enumeration value="none"/><xs:enumeration value="bullet"/><xs:enumeration value="number"/>
+      </xs:restriction></xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="level" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="lineSpacing" type="Positive"/>
+    <xs:attribute name="spaceBefore" type="NonNegative"/>
+    <xs:attribute name="spaceAfter" type="NonNegative"/>
+  </xs:complexType>
+
+  <!-- Visual objects. Document order is z-order (first = back). -->
+  <xs:complexType name="Objects">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="Text" type="TextObject"/>
+      <xs:element name="Image" type="ImageObject"/>
+      <xs:element name="Shape" type="ShapeObject"/>
+      <xs:element name="Line" type="LineObject"/>
+      <xs:element name="Group" type="GroupObject"/>
+      <xs:element name="Code" type="CodeObject"/>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="Semantics">
+    <xs:sequence>
+      <xs:element name="Description" type="xs:string" minOccurs="0"/>
+      <xs:element name="Tag" type="xs:token" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="Relation" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="type" type="xs:token" use="required"/>
+          <xs:attribute name="target" type="xs:IDREF" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="role" type="xs:token"/>
+    <xs:attribute name="level" type="xs:nonNegativeInteger"/>
+  </xs:complexType>
+
+  <xs:complexType name="VisualObject" abstract="true">
+    <xs:sequence><xs:element name="Semantics" type="Semantics" minOccurs="0"/></xs:sequence>
+    <xs:attribute name="id" type="xs:ID" use="required"/>
+    <xs:attribute name="name" type="xs:string"/>
+    <xs:attribute name="x" type="xs:double" use="required"/>
+    <xs:attribute name="y" type="xs:double" use="required"/>
+    <xs:attribute name="width" type="NonNegative" use="required"/>
+    <xs:attribute name="height" type="NonNegative" use="required"/>
+    <xs:attribute name="rotation" type="xs:double" default="0"/>
+    <xs:attribute name="opacity" type="Unit" default="1"/>
+    <xs:attribute name="continuity" type="xs:token"/>
+    <xs:attribute name="style" type="xs:IDREF"/>
+  </xs:complexType>
+
+  <xs:complexType name="TextObject">
+    <xs:complexContent><xs:extension base="VisualObject">
+      <xs:sequence><xs:element name="Body" type="RichText"/></xs:sequence>
+      <xs:attribute name="verticalAlign" default="top">
+        <xs:simpleType><xs:restriction base="xs:string">
+          <xs:enumeration value="top"/><xs:enumeration value="middle"/><xs:enumeration value="bottom"/>
+        </xs:restriction></xs:simpleType>
+      </xs:attribute>
+    </xs:extension></xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="ImageObject">
+    <xs:complexContent><xs:extension base="VisualObject">
+      <xs:attribute name="resource" type="xs:IDREF" use="required"/>
+      <xs:attributeGroup ref="PaintProps"/>
+    </xs:extension></xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="ShapeObject">
+    <xs:complexContent><xs:extension base="VisualObject">
+      <xs:attribute name="geometry" type="xs:token" use="required"/>
+      <xs:attributeGroup ref="PaintProps"/>
+    </xs:extension></xs:complexContent>
+  </xs:complexType>
+  <!-- A line runs from (x, y) to (x + width, y + height) after the optional flips. -->
+  <xs:complexType name="LineObject">
+    <xs:complexContent><xs:extension base="VisualObject">
+      <xs:attribute name="flipX" type="xs:boolean" default="false"/>
+      <xs:attribute name="flipY" type="xs:boolean" default="false"/>
+      <xs:attribute name="startCap" type="xs:token" default="none"/>
+      <xs:attribute name="endCap" type="xs:token" default="none"/>
+      <xs:attributeGroup ref="PaintProps"/>
+    </xs:extension></xs:complexContent>
+  </xs:complexType>
+  <!-- Children are positioned relative to the group origin. -->
+  <xs:complexType name="GroupObject">
+    <xs:complexContent><xs:extension base="VisualObject">
+      <xs:sequence><xs:element name="Objects" type="Objects"/></xs:sequence>
+    </xs:extension></xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="CodeObject">
+    <xs:complexContent><xs:extension base="VisualObject">
+      <xs:sequence>
+        <xs:element name="Source" type="xs:string" minOccurs="0"/>
+        <xs:element name="Run" minOccurs="0">
+          <xs:complexType>
+            <!-- Without a script, the displayed source itself is what runs, on explicit request. -->
+            <xs:attribute name="script" type="xs:IDREF"/>
+            <xs:attribute name="output" type="xs:IDREF"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="language" type="xs:token" use="required"/>
+      <xs:attribute name="resource" type="xs:IDREF"/>
+      <xs:attribute name="theme" type="xs:token" default="light"/>
+      <xs:attribute name="lineNumbers" type="xs:boolean" default="false"/>
+      <xs:attribute name="highlight">
+        <xs:simpleType><xs:restriction base="xs:string">
+          <xs:pattern value="[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*"/>
+        </xs:restriction></xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="overflow" default="clip">
+        <xs:simpleType><xs:restriction base="xs:string">
+          <xs:enumeration value="clip"/><xs:enumeration value="wrap"/><xs:enumeration value="shrink"/>
+        </xs:restriction></xs:simpleType>
+      </xs:attribute>
+      <xs:attributeGroup ref="TextProps"/>
+    </xs:extension></xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="Timeline">
+    <xs:sequence>
+      <xs:element name="Sequence" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <!-- Steps run one after another; the animations inside a step run in parallel. -->
+            <xs:element name="Step" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:sequence><xs:element name="Animate" type="Animate" maxOccurs="unbounded"/></xs:sequence>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+          <xs:attribute name="id" type="xs:ID" use="required"/>
+          <xs:attribute name="trigger" use="required">
+            <xs:simpleType><xs:restriction base="xs:string">
+              <xs:enumeration value="enter"/><xs:enumeration value="advance"/><xs:enumeration value="command"/>
+            </xs:restriction></xs:simpleType>
+          </xs:attribute>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="Animate">
+    <xs:sequence>
+      <xs:element name="Key" minOccurs="2" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="at" type="Unit" use="required"/>
+          <xs:attribute name="value" type="xs:double" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="target" type="xs:IDREF" use="required"/>
+    <xs:attribute name="property" use="required">
+      <xs:simpleType><xs:restriction base="xs:string">
+        <xs:enumeration value="x"/><xs:enumeration value="y"/><xs:enumeration value="width"/>
+        <xs:enumeration value="height"/><xs:enumeration value="rotation"/><xs:enumeration value="opacity"/>
+      </xs:restriction></xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="durationMs" type="Positive" use="required"/>
+    <xs:attribute name="delayMs" type="NonNegative" default="0"/>
+    <xs:attribute name="easing" type="xs:token" default="linear"/>
+  </xs:complexType>
+</xs:schema>

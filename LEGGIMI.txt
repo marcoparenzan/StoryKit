@@ -1,0 +1,10 @@
+Editor di presentazioni e storie visuali
+Requisiti consolidati al 28 novembre 2026.
+
+Prompt-completo.md: prompt completo in Markdown.
+Prompt-completo.txt: stesso contenuto in testo semplice.
+
+Le varianti sono integrate e sostituiscono le decisioni iniziali incompatibili.
+Questo archivio contiene specifiche e prompt, non il codice dell'applicazione.
+
+AGENT-PROMPT.md: prompt operativo (in inglese) per un agente di coding GenAI.

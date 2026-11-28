@@ -1,0 +1,13 @@
+# .NET (bin and obj are redirected to D:\Dev\BuildArtifacts)
+bin/
+obj/
+TestResults/
+*.nupkg
+*.user
+.vs/
+
+# Local secrets
+appsettings.*.local.json
+.env
+
+.claude/settings.local.json
