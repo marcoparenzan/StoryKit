@@ -21,6 +21,7 @@
     <Project Path="src/StoryPoint.Rendering/StoryPoint.Rendering.csproj" />
     <Project Path="src/StoryPoint.Highlighting/StoryPoint.Highlighting.csproj" />
     <Project Path="src/StoryPoint.UI/StoryPoint.UI.csproj" />
+    <Project Path="src/StoryPoint.Hosting/StoryPoint.Hosting.csproj" />
     <Project Path="src/StoryPoint.Server/StoryPoint.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">

@@ -13,6 +13,29 @@
 
 Build output goes to `D:\Dev\BuildArtifacts\StoryPoint` (see `Directory.Build.props`).
 
+### Desktop application (Windows)
+
+1. Once, install the workload; Windows asks for an administrator's confirmation:
+
+   ```text
+   dotnet workload install maui-windows
+   ```
+
+2. From the repository root:
+
+   ```text
+   dotnet run --project src/StoryPoint.Desktop
+   ```
+
+It runs from the build output; there is no installer. It needs the .NET 11 runtime and the WebView2 runtime that
+Windows 11 includes. It is not part of `StoryPoint.slnx`, so that the rest builds without the workload.
+
+It reads the settings below from **user secrets** (shared with the server) and **environment variables**; it has no
+`appsettings.json`. It uses the same document and recovery folders as the server.
+
+Differences from the browser: exported PDF and PowerPoint files are saved by the web view in your Downloads folder;
+the presentation fills the screen of the window; closing a window with unsaved changes asks first.
+
 ### Settings
 
 `src/StoryPoint.Server/appsettings.json`, or environment variables:
@@ -284,6 +307,18 @@ its microphone; nothing is sent to the assistant):
 ```text
 dotnet run --file ops/SpeechCheck.cs -- http://localhost:5210/ <outputFolder> it-IT
 ```
+
+### Desktop check
+
+Starts the built application with test folders, drives it through the debugging port of its web view, answers the
+question asked on closing, and ends it. A window opens: do not use it meanwhile.
+
+```text
+dotnet build src/StoryPoint.Desktop
+dotnet run --file ops/DesktopCheck.cs -- <path of StoryPoint.Desktop.exe> <outputFolder> [aiConfigFile]
+```
+
+With a configuration file it checks speech too, with the real service.
 
 ### PowerPoint check (optional)
 

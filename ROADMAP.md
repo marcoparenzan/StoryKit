@@ -35,8 +35,9 @@ Acceptance criteria: [docs/PROPOSAL.md](docs/PROPOSAL.md), section 10.3.
 - [x] Phase 7 — speech input with Azure AI Speech: microphone, partial and final text, editable draft:
       **waiting for the owner's review**
 
-- [ ] Desktop Hybrid host (.NET MAUI): approved (D5); needs the `maui-windows` workload installed with
-      administrator rights.
+- [x] Desktop Hybrid host (.NET MAUI, Windows): same editor and services, microphone, full screen, question on
+      closing: **waiting for the owner's review**
+- [ ] Native file dialogs, installer, icon (see [OPENPOINTS.md](OPENPOINTS.md))
 
 Not in scope: collaboration, comments, charts, embedded objects, macros, audio and video, printing, PDF import,
 specialised narrative model.

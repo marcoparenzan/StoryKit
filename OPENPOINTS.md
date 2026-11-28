@@ -87,6 +87,7 @@
   macros, links, linked pictures, EMF, WMF and TIFF pictures, cropping, mirroring, gradients and patterns (one
   color), shadows and 3-D, shapes other than rectangle, rounded rectangle, ellipse, triangle and diamond, table
   styles, vertical text, columns, strikethrough, superscript, numbering styles.
+- Import, reported too: highlighting of text.
 - Import, **not reported**: bullet characters and their color, character spacing, tab stops, text outline and glow,
   line joins and compound lines, theme effects applied through shape styles, sizes of line ends.
 - Conversion runs in the window's own thread of work: a large file makes that window wait, with no progress or stop.
@@ -97,6 +98,15 @@
 - Dictation into the chat only: no voice commands, no dictation into text boxes, no speech synthesis.
 - A listening round stops after five minutes of audio. No volume meter.
 - Not in the configuration: a budget or limit on use of the service.
+
+### Desktop application
+
+- Windows only. No installer, no icon, not signed; it needs the .NET 11 and WebView2 runtimes.
+- Documents are opened and saved in the same workspace folder as the server: **no native file dialogs** yet.
+- Exported files go to the Downloads folder through the web view.
+- Closing asks about unsaved changes, but text still being typed in a box is not kept.
+- The same document open in the server and in the desktop application is only noticed when saving.
+- No clipboard exchange with other programs, no use of installed fonts.
 
 ### Assistant
 
@@ -116,7 +126,8 @@
 ### General
 
 - The user interface is in English only.
-- Platform services are not abstracted: `UI` uses `Workspace` directly. Needed before the desktop host.
+- Platform services are only partly abstracted: `UI` uses `Workspace` directly, which keeps the desktop
+  application tied to one folder.
 - Resource bytes are held in memory.
 
 ## Not tested
@@ -129,6 +140,8 @@
 - Animations with continuity between slides of different shapes by eye; command animations and run actions chosen
   through the dialog in the browser (covered by controller tests only).
 - Scripts started from the assistant's button in the browser.
+- The desktop application on Windows 10, with several windows or screens, with a real microphone, or by hand: it was
+  driven by the desktop check on Windows 11. Its PowerPoint dialog with a file chosen in the Windows file picker.
 - Speech with a real microphone and a real voice, noise, long dictation, other languages than Italian, other
   browsers (they must resample the microphone to 16 kHz). Recognition was tried with a synthetic Italian voice.
 - PowerPoint files from other programs (LibreOffice, Google Slides, Keynote), from older versions, in the strict
@@ -147,9 +160,8 @@
 
 ## Waiting for the owner
 
-- Installation of the `maui-windows` workload (D5): the administrator confirmation was cancelled; run
-  `dotnet workload install maui-windows` and accept it.
 - Whether a stronger script sandbox (AppContainer) is wanted.
+- Whether the Windows App SDK licence (see Dependencies) is acceptable for distribution.
 
 ## Dependencies
 
@@ -159,6 +171,9 @@
 - Before distributing the application, the Speech SDK terms ask: only the files of its REDIST list, terms for end
   users at least as protective as Microsoft's, indemnification of Microsoft; the SDK may collect usage data.
 - The Speech SDK has native libraries and needs the Visual C++ runtime on Windows.
+- The desktop application brings, through .NET MAUI: the **Windows App SDK** and **Win2D** under Microsoft's
+  proprietary terms (distributable with applications for Windows, with conditions), and WebView2 under a BSD-style
+  licence.
 - The test platform brought in by xunit.v3 includes Microsoft telemetry; the environment variable
   `TESTINGPLATFORM_TELEMETRY_OPTOUT=1` disables it.
 - Notices for the grammars inside `TextMateSharp.Grammars` and for the native libraries inside SkiaSharp and

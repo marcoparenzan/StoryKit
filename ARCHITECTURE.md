@@ -27,9 +27,11 @@ All under `src/`, prefixed `StoryPoint.`; one test project, `tests/StoryPoint.Te
 | `Speech` | Recognizer and session contracts, audio format | — |
 | `Speech.Azure` | Azure AI Speech adapter | Speech; Microsoft.CognitiveServices.Speech |
 | `UI` | `EditorController`, Blazor components, small JavaScript modules | Application, Rendering, Rules, AI, Animation, Scripting, Speech |
-| `Server` | Blazor Server host and composition root | UI, Highlighting, Export.Pdf, AI.AgentFramework, ScriptWorker, Interop.Pptx, Speech.Azure |
+| `Hosting` | What every host registers; settings; the generated files of the page | UI and the adapters (Highlighting, Export.Pdf, Interop.Pptx, AI.AgentFramework, Speech.Azure, Scripting) |
+| `Server` | Blazor Server host | Hosting, ScriptWorker |
+| `Desktop` | .NET MAUI host with a BlazorWebView (not in `StoryPoint.slnx`) | Hosting, ScriptWorker; Microsoft.Maui |
 
-Only `UI` and `Server` know about Blazor.
+Only `UI` and the hosts know about Blazor.
 
 ## Flow of a change
 
@@ -121,6 +123,18 @@ The contract (`IPresentationConverter`, report) is in `Application`; only `Serve
 - The file is untrusted: limits on size, parts, slides, objects, depth and picture size; DTDs refused; external
   references not followed; any failure becomes one message and leaves the open document as it was.
 
+## Two hosts
+
+Both show the same components of `UI` with the same services (`AddStoryPoint`). What differs:
+
+| | Server | Desktop |
+|---|---|---|
+| Fonts and pictures of documents | HTTP endpoints | the web view's requests are answered by the application (`PageFiles`) |
+| Microphone | the browser asks | allowed to the application's own page when the button is pressed |
+| Full screen | the browser | the window follows the page |
+| Closing with unsaved changes | the browser's question | a Windows dialog; the recovery copy is kept either way |
+| Script worker, PDF, PowerPoint, assistant, speech | the same | the same |
+
 ## Speech
 
 ```text
@@ -166,6 +180,9 @@ abandoned round are ignored.
 | Imported formatting is local, not shared styles or layouts | The document has no concept of layouts; the result looks the same and every property stays editable. |
 | Exported text boxes are not PowerPoint placeholders | Inheritance from a layout would override the formatting. PowerPoint therefore does not know which text is a title. |
 | Speech SDK on the server, not the JavaScript SDK in the page | No key or token reaches the client; one adapter for both hosts. Audio takes one more hop. |
+| The desktop application records through its web view, not a native audio API | One capture path, already tested in the browser. |
+| The desktop application targets `net11.0-windows10.0.19041.0` | MAUI requires the Windows flavour of the framework; still one target. |
+| Desktop outside `StoryPoint.slnx` | Building and testing the rest must not require the MAUI workload. |
 | xunit.v3 on Microsoft.Testing.Platform (`global.json`) | Required by the .NET 11 `dotnet test`. |
 
 ## Security boundaries

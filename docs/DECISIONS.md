@@ -13,6 +13,7 @@ Later decisions override earlier documents, including `Prompt-completo.md`.
 | 2026-11-28 | D4, script isolation: **separate process with time and memory limits, and consent before running**. Taken from "procedi" in answer to the proposal. | Phase 6. It does not protect files or the network; an AppContainer sandbox is a later step. |
 | 2026-11-28 | D2: **Azure Speech SDK accepted** ("nessun problema con la 1"), although its licence is Microsoft proprietary. | Used only by `StoryPoint.Speech.Azure`. Its distribution terms apply if the application is distributed. |
 | 2026-11-28 | D5: **MAUI workload approved** ("vai anche con D5"). | `maui-windows` may be installed; the desktop host starts. |
+| 2026-11-28 | Desktop target framework (consequence of D5). | `StoryPoint.Desktop` targets `net11.0-windows10.0.19041.0`, which MAUI requires: a single target, no multi-targeting. All other projects stay on `net11.0`. |
 
 The same file has Azure Speech settings: only its `AzureSpeech` section is read, for speech input.
 

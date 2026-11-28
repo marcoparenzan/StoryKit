@@ -1,0 +1,305 @@
+#:package Microsoft.Playwright@1.65.1
+#:property TargetFramework=net11.0-windows
+#:property UseWPF=true
+#:property PublishAot=false
+// Drives the desktop application through the debugging port of its web view, and the question asked on closing through
+// Windows UI Automation. A window opens on the screen: do not use it while the check runs.
+// Usage, from the repository root, after "dotnet build src/StoryPoint.Desktop":
+//   dotnet run --file ops/DesktopCheck.cs -- <StoryPoint.Desktop.exe> <outputFolder> [aiConfigFile]
+// With a configuration file that has assistant and AzureSpeech settings, speech is checked too with the real service
+// (a few seconds; nothing is sent to the assistant). Exit code 0 means every check passed.
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Text.Json;
+using System.Windows.Automation;
+using Microsoft.Playwright;
+
+const int Port = 9333;
+var (program, output) = (Path.GetFullPath(args[0]), Path.GetFullPath(args[1]));
+var config = args.Length > 2 ? Path.GetFullPath(args[2]) : Path.Combine(output, "none.json");
+var workspace = Path.Combine(output, "work");
+Directory.CreateDirectory(workspace);
+var sample = Path.Combine("docs", "format", "sample");
+foreach (var source in Directory.EnumerateFiles(sample, "*", SearchOption.AllDirectories))
+{
+    var target = Path.Combine(workspace, "sample", Path.GetRelativePath(sample, source));
+    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+    File.Copy(source, target, overwrite: true);
+}
+var speaks = args.Length > 2;
+var wave = Path.Combine(output, "spoken.wav");
+if (speaks) speaks = Speak("Crea una nuova diapositiva quadrata con un titolo.", "it-IT", wave);
+
+var passed = 0;
+var failures = 0;
+var errors = new List<string>();
+using var playwright = await Playwright.CreateAsync();
+Process? process = null;
+IBrowser? browser = null;
+IPage page = null!;
+
+async Task Start()
+{
+    var info = new ProcessStartInfo(program) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(program)! };
+    info.Environment["StoryPoint__Workspace"] = workspace;
+    info.Environment["StoryPoint__Recovery"] = Path.Combine(output, "recovery");
+    info.Environment["StoryPoint__AiConfigFile"] = config;
+    info.Environment["WEBVIEW2_USER_DATA_FOLDER"] = Path.Combine(output, "webview");
+    info.Environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = $"--remote-debugging-port={Port}"
+        + (speaks ? $" --use-fake-device-for-media-stream --use-file-for-fake-audio-capture=\"{wave}\"%noloop" : "");
+    process = Process.Start(info)!;
+    for (var attempt = 0; ; attempt++)
+    {
+        try
+        {
+            browser = await playwright.Chromium.ConnectOverCDPAsync($"http://127.0.0.1:{Port}");
+            if (browser.Contexts.Count > 0 && browser.Contexts[0].Pages.Count > 0) break;
+            await browser.CloseAsync();
+        }
+        catch (PlaywrightException) when (attempt < 60) { }
+        if (attempt >= 60 || process.HasExited) throw new InvalidOperationException("The application did not open its page.");
+        await Task.Delay(500);
+    }
+    page = browser.Contexts[0].Pages[0];
+    page.Console += (_, m) => { if (m.Type == "error") errors.Add("console: " + m.Text); };
+    page.PageError += (_, e) => errors.Add("page: " + e);
+    page.SetDefaultTimeout(15000);
+    await page.WaitForSelectorAsync(".sp-toolbar", new() { Timeout = 40000 });
+    await page.WaitForTimeoutAsync(1500);
+}
+
+async Task Check(string name, Func<Task<bool>> test)
+{
+    try
+    {
+        if (await test()) { passed++; Console.WriteLine("ok    " + name); return; }
+        Console.WriteLine("FAIL  " + name);
+    }
+    catch (Exception e)
+    {
+        Console.WriteLine($"FAIL  {name}: {e.Message.Split('\n')[0]}");
+    }
+    failures++;
+    try { await page.ScreenshotAsync(new() { Path = Path.Combine(output, $"fail-{failures}.png") }); }
+    catch (PlaywrightException) { }
+}
+
+async Task Press(string selector) { await page.Locator(selector).ClickAsync(); await page.WaitForTimeoutAsync(600); }
+async Task Toolbar(string button) => await Press($".sp-toolbar button:text-is(\"{button}\")");
+async Task Footer(string button) => await Press($".sp-dialog footer button:text-is(\"{button}\")");
+async Task<string> CanvasText() => await page.EvaluateAsync<string>(
+    "() => [...document.querySelectorAll('svg.sp-canvas text')].map(t => t.textContent).join('|')");
+async Task Shot(string name) => await page.ScreenshotAsync(new() { Path = Path.Combine(output, name + ".png") });
+
+// Saves what the page hands over as a download, without writing into the Downloads folder of the user.
+async Task<string> Download(string name, Func<Task> ask)
+{
+    var folder = Path.Combine(output, "downloads");
+    Directory.CreateDirectory(folder);
+    var session = await page.Context.NewCDPSessionAsync(page);
+    await session.SendAsync("Browser.setDownloadBehavior", new() { ["behavior"] = "allow", ["downloadPath"] = folder });
+    var path = Path.Combine(folder, name);
+    await ask();
+    for (var i = 0; i < 60 && !(File.Exists(path) && new FileInfo(path).Length > 0); i++) await Task.Delay(500);
+    await Task.Delay(500);
+    return path;
+}
+
+// The question of the window is not part of the page: it is found and answered through UI Automation.
+AutomationElement? FindButton(string text)
+{
+    var windows = AutomationElement.RootElement.FindAll(TreeScope.Children,
+        new PropertyCondition(AutomationElement.ProcessIdProperty, process!.Id));
+    foreach (AutomationElement window in windows)
+        if (window.FindFirst(TreeScope.Descendants, new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+                new PropertyCondition(AutomationElement.NameProperty, text))) is { } button)
+            return button;
+    return null;
+}
+
+async Task<AutomationElement?> WaitButton(string text)
+{
+    for (var i = 0; i < 30; i++)
+    {
+        if (FindButton(text) is { } found) return found;
+        await Task.Delay(300);
+    }
+    return null;
+}
+
+try
+{
+    await Start();
+
+    await Check("the editor is shown by the web view", async () =>
+    {
+        await Shot("40-desktop");
+        return await page.Locator("svg.sp-canvas").CountAsync() == 1;
+    });
+
+    await Check("the application serves the fonts", async () => await page.EvaluateAsync<bool>(
+        "async () => (await document.fonts.load(\"20px 'SP DejaVu Sans'\")).length > 0"));
+
+    await Check("text is inserted and edited", async () =>
+    {
+        await Toolbar("Text");
+        var box = await page.Locator("svg.sp-canvas > g > g[data-id]").First.BoundingBoxAsync();
+        await page.Mouse.DblClickAsync(box!.X + box.Width / 2, box.Y + box.Height / 2); await page.WaitForTimeoutAsync(600);
+        await page.Keyboard.PressAsync("Control+a");
+        await page.Keyboard.TypeAsync("Desktop text");
+        await page.Keyboard.PressAsync("Escape"); await page.WaitForTimeoutAsync(600);
+        return (await CanvasText()).Contains("Desktop text");
+    });
+
+    await Check("the sample opens and its picture is served", async () =>
+    {
+        await Toolbar("Open…");
+        if (await page.Locator(".sp-dialog h2:text-is('Unsaved changes')").CountAsync() > 0) await Footer("Discard changes");
+        await Press(".sp-list button:has(strong:text-is('sample'))");
+        if (await page.Locator(".sp-dialog h2:text-is('Unsaved changes')").CountAsync() > 0) await Footer("Discard changes");
+        await Press(".sp-thumbnail >> nth=1");
+        var href = await page.Locator("svg.sp-canvas image").First.GetAttributeAsync("href");
+        var served = await page.EvaluateAsync<string>("async u => { const r = await fetch(u); return r.status + ' ' + r.headers.get('content-type'); }", href);
+        var size = await page.EvaluateAsync<int>("u => new Promise(done => { const i = new Image(); i.onload = () => done(i.naturalWidth); i.onerror = () => done(0); i.src = u; })", href);
+        if (served != "200 image/png" || size == 0) Console.WriteLine($"      {href}: {served}, width {size}");
+        return served == "200 image/png" && size > 0;
+    });
+
+    await Check("a code block runs in the worker after approval", async () =>
+    {
+        await Press(".sp-thumbnail >> nth=0");
+        await Press("svg.sp-canvas g[data-id='obj-code']");
+        await Press(".sp-properties button:text-is('▶ Run…')");
+        await page.Locator(".sp-dialog footer button.primary").ClickAsync();
+        await page.Locator(".sp-dialog h2:text-is('Script finished')").WaitForAsync(new() { Timeout = 40000 });
+        await Footer("Close");
+        return (await CanvasText()).Split('|').Contains("42");
+    });
+
+    await Check("the presentation fills the screen and ends", async () =>
+    {
+        await Toolbar("From start"); await page.WaitForTimeoutAsync(1500);
+        var full = await page.EvaluateAsync<bool>("() => !!document.fullscreenElement && Math.abs(innerWidth - screen.width) < 2 && Math.abs(innerHeight - screen.height) < 2");
+        await Shot("41-desktop-presentation");
+        await page.Keyboard.PressAsync("Escape"); await page.WaitForTimeoutAsync(1200);
+        if (await page.Locator(".sp-presentation").CountAsync() > 0) { await page.Keyboard.PressAsync("Escape"); await page.WaitForTimeoutAsync(800); }
+        var back = await page.EvaluateAsync<bool>("() => !document.fullscreenElement && innerHeight < screen.height");
+        if (!full || !back) Console.WriteLine($"      full {full}, back {back}");
+        return full && back && await page.Locator(".sp-presentation").CountAsync() == 0;
+    });
+
+    await Check("a PDF is downloaded", async () =>
+    {
+        await Toolbar("Pages");
+        var file = await Download("Format sample.pdf", () => page.Locator("button:text-is('Export PDF')").ClickAsync());
+        await Toolbar("Editor");
+        return File.Exists(file) && File.ReadAllBytes(file).AsSpan(0, 4).SequenceEqual("%PDF"u8);
+    });
+
+    await Check("PowerPoint is exported and imported", async () =>
+    {
+        await Toolbar("PowerPoint…");
+        var file = await Download("Format sample.pptx", () => page.Locator(".sp-dialog button:text-is('Export .pptx')").ClickAsync());
+        if (!File.Exists(file)) return false;
+        using (var zip = ZipFile.OpenRead(file))
+            if (zip.GetEntry("ppt/presentation.xml") is null) return false;
+        await page.Locator(".sp-dialog .sp-file input").SetInputFilesAsync(file);
+        await page.WaitForTimeoutAsync(1500);
+        if (await page.Locator(".sp-dialog h2:text-is('Unsaved changes')").CountAsync() > 0) await Footer("Discard changes");
+        await page.Locator(".sp-dialog h2:text-is('PowerPoint')").WaitForAsync();
+        await Footer("Close");
+        return await page.Locator(".sp-thumbnail").CountAsync() == 2 && (await page.Locator(".sp-status").InnerTextAsync()).Contains("not saved yet");
+    });
+
+    if (speaks)
+        await Check("speech reaches the draft through the microphone of the web view", async () =>
+        {
+            await Toolbar("✦ Assistant");
+            var microphone = page.Locator(".sp-microphone");
+            await microphone.ClickAsync();
+            await page.WaitForFunctionAsync("() => document.querySelector('.sp-chat textarea').value.toLowerCase().includes('quadrat')", null, new() { Timeout = 30000 });
+            var heard = await page.Locator(".sp-chat textarea").InputValueAsync();
+            await Shot("42-desktop-speech");
+            await microphone.ClickAsync(); await page.WaitForTimeoutAsync(1500);
+            Console.WriteLine("      " + heard);
+            var idle = await microphone.GetAttributeAsync("aria-pressed") == "false";
+            await Press(".sp-chat button[title='Close the assistant']");
+            return idle && await page.Locator(".sp-message-bubble").CountAsync() == 0;
+        });
+
+    await Check("closing with unsaved changes asks, and can be given up", async () =>
+    {
+        await page.Locator("button[title='Add slide']").ClickAsync(); await page.WaitForTimeoutAsync(800);
+        process!.Refresh();
+        process.CloseMainWindow();
+        var keep = await WaitButton("Keep editing");
+        if (keep is null) { Console.WriteLine("      no question found"); return false; }
+        ((InvokePattern)keep.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        await Task.Delay(1500);
+        return !process.HasExited && await page.Locator(".sp-thumbnail").CountAsync() == 3;
+    });
+
+    await Check("closing anyway ends the application and keeps a recovery copy", async () =>
+    {
+        process!.Refresh();
+        process.CloseMainWindow();
+        var leave = await WaitButton("Close anyway");
+        if (leave is null) { Console.WriteLine("      no question found"); return false; }
+        ((InvokePattern)leave.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        await process.WaitForExitAsync(limit.Token);
+        return Directory.EnumerateFiles(Path.Combine(output, "recovery"), "*", SearchOption.AllDirectories).Any();
+    });
+
+    await browser!.CloseAsync();
+    await Start();
+
+    await Check("the next start offers the unsaved work", async () =>
+    {
+        var offered = await page.Locator(".sp-dialog h2:text-is('Unsaved work')").CountAsync() == 1;
+        await Shot("43-desktop-recovery");
+        await Press(".sp-dialog li button:text-is('Delete')");
+        await Footer("Later");
+        return offered;
+    });
+
+    await Check("closing without changes does not ask", async () =>
+    {
+        process!.Refresh();
+        process.CloseMainWindow();
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        await process.WaitForExitAsync(limit.Token);
+        return true;
+    });
+}
+finally
+{
+    // Only the process started here is ever ended.
+    if (process is { HasExited: false })
+    {
+        process.Kill(entireProcessTree: true);
+        Console.WriteLine("The application was still running and was ended.");
+    }
+}
+
+foreach (var error in errors.Distinct().Take(10)) Console.WriteLine("  " + error);
+Console.WriteLine($"passed {passed}, failed {failures}, page errors {errors.Count}");
+return failures == 0 && errors.Count == 0 ? 0 : 1;
+
+static bool Speak(string sentence, string language, string path)
+{
+    dynamic voice = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpVoice")!)!;
+    dynamic stream = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpFileStream")!)!;
+    var wanted = System.Globalization.CultureInfo.GetCultureInfo(language).LCID.ToString("X", System.Globalization.CultureInfo.InvariantCulture);
+    dynamic voices = voice.GetVoices($"Language={wanted}", "");
+    if (voices.Count == 0) return false;
+    voice.Voice = voices.Item(0);
+    stream.Format.Type = 18;            // 16 kHz, 16 bit, mono
+    stream.Open(path, 3, false);        // create for writing
+    voice.AudioOutputStream = stream;
+    voice.Speak("<silence msec=\"1500\"/>" + sentence + "<silence msec=\"3000\"/>", 8);
+    stream.Close();
+    return true;
+}

@@ -126,6 +126,7 @@ internal sealed class ImportText(ImportTheme theme, Report report, int slide, IS
 
         if (fill?.Name == A + "gradFill") report.Add(NoteKind.Adapted, "Gradients became a single color.", slide);
         if (Attribute(layers, "strike") is "sngStrike" or "dblStrike") report.Add(NoteKind.Lost, "Strikethrough is not supported.", slide);
+        if (own?.Element(A + "highlight") is not null) report.Add(NoteKind.Lost, "Highlighting of text was removed.", slide);
         if (Attribute(layers, "baseline") is { } baseline && baseline is not ("0" or "0%"))
             report.Add(NoteKind.Lost, "Superscript and subscript became normal text.", slide);
         fonts.Add(font);

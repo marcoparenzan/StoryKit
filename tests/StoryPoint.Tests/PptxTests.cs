@@ -181,6 +181,7 @@ public class PptxTests
         Assert.Equal(new Rect(15, 22.5, 37.5, 30), Assert.IsType<ShapeObject>(group.Children.Single()).Frame);
         var code = third.Objects.OfType<TextObject>().Single(t => t.Body.PlainText.Contains("def f(x):"));
         Assert.Equal("#1E1E1E", code.Paint.Fill);
+        Assert.Contains(imported.Notes, n => n.Message.StartsWith("Highlighting", StringComparison.Ordinal));
 
         Assert.Empty(StoryValidator.Validate(story));
         var folder = TestData.NewTemporaryFolder();
@@ -390,8 +391,8 @@ public class PptxTests
         Assert.True(editor.Session.IsDirty);
         Assert.Null(editor.Session.UndoLabel);
         Assert.Equal(2, editor.SlideCount);
-        // The report is the one of the import: a file written here brings nothing that could be lost again.
-        Assert.Empty(editor.ConversionNotes);
+        // The report is now the one of the import: the only thing lost on the way back is the highlighted line of code.
+        Assert.Equal("Highlighting of text was removed.", Assert.Single(editor.ConversionNotes).Message);
         Assert.Equal(stored, File.ReadAllText(Path.Combine(editor.Workspace.Root, "sample", "story.yaml")));
     }
 

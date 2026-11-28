@@ -3,13 +3,8 @@
     <UserSecretsId>storypoint-server</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../StoryPoint.UI/StoryPoint.UI.csproj" />
-    <ProjectReference Include="../StoryPoint.Highlighting/StoryPoint.Highlighting.csproj" />
-    <ProjectReference Include="../StoryPoint.Export.Pdf/StoryPoint.Export.Pdf.csproj" />
-    <ProjectReference Include="../StoryPoint.AI.AgentFramework/StoryPoint.AI.AgentFramework.csproj" />
+    <ProjectReference Include="../StoryPoint.Hosting/StoryPoint.Hosting.csproj" />
     <ProjectReference Include="../StoryPoint.ScriptWorker/StoryPoint.ScriptWorker.csproj" />
-    <ProjectReference Include="../StoryPoint.Interop.Pptx/StoryPoint.Interop.Pptx.csproj" />
-    <ProjectReference Include="../StoryPoint.Speech.Azure/StoryPoint.Speech.Azure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="../../assets/fonts/*" Link="fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
