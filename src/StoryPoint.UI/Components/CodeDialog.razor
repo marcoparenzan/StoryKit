@@ -8,7 +8,7 @@
             <label>Language
                 <input list="sp-languages" @bind="language" />
                 <datalist id="sp-languages">
-                    @foreach (var name in new[] { "csharp", "python", "javascript", "typescript", "json", "xml", "yaml", "html", "css", "sql", "powershell", "fsharp", "cpp", "java" })
+                    @foreach (var name in CodeLanguages.Offered)
                     {
                         <option value="@name"></option>
                     }
@@ -30,7 +30,7 @@
         {
             <p class="sp-hint">The code comes from a file in the document. Applying changes stores it inside the block.</p>
         }
-        <textarea class="sp-code" spellcheck="false" rows="14" @bind="source" aria-label="Source code"></textarea>
+        <CodeEditor @ref="editor" @bind-Value="source" Language="@language" Label="Source code" />
         <fieldset>
             <legend>Run action</legend>
             <label><input type="checkbox" @bind="runnable" /> This block can be run, when asked</label>
@@ -77,6 +77,7 @@
     private CodeOverflow overflow;
     private bool lineNumbers, fromResource, runnable;
     private string script = "", output = "";
+    private CodeEditor? editor;
 
     private static string Describe(TextObject item)
     {
@@ -91,12 +92,14 @@
         fromResource = code.Resource is not null;
         original = code.Source
             ?? (code.Resource is not null && Editor.Session.Content(code.Resource) is { } bytes ? Encoding.UTF8.GetString(bytes.AsSpan()) : "");
+        original = original.ReplaceLineEndings("\n");
         source = original;
         (runnable, script, output) = (code.Run is not null, code.Run?.Script ?? "", code.Run?.Output ?? "");
     }
 
     private async Task Apply()
     {
+        if (editor is not null) source = await editor.Read();
         var command = new SetCode(ObjectId, language.Trim(), source)
         {
             Theme = theme, Highlight = highlight, Overflow = overflow, LineNumbers = lineNumbers,

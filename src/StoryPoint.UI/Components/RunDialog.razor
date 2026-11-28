@@ -6,11 +6,12 @@
     <Modal Title="Run code?" Wide="true" Close="Editor.DeclineRun">
         <ChildContent>
             <p>You asked to run @pending.Title (@pending.Language). This is the code:</p>
-            <textarea class="sp-code" readonly rows="12" aria-label="Code to run" value="@pending.Source"></textarea>
+            <CodeEditor @key="pending" Value="@pending.Source" Language="@pending.Language" ReadOnly="true" Label="Code to run" Lines="14" Ready="() => shown = pending" />
             <p class="sp-message error" role="alert">@Editor.ScriptWarning</p>
         </ChildContent>
         <Buttons>
-            <button type="button" class="primary" @onclick="Editor.ApproveRun">Run this code</button>
+            @* Nothing can be approved before it is on screen. *@
+            <button type="button" class="primary" disabled="@(shown != pending)" @onclick="Editor.ApproveRun">Run this code</button>
             <button type="button" @onclick="Editor.DeclineRun">Don't run</button>
         </Buttons>
     </Modal>
@@ -56,6 +57,9 @@ else if (Editor.LastReport is { } report)
 }
 
 @code {
+    /// <summary>The run whose code the editor has displayed.</summary>
+    private ScriptRun? shown;
+
     private void Undo()
     {
         Editor.Undo();

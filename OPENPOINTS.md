@@ -99,6 +99,15 @@
 - A listening round stops after five minutes of audio. No volume meter.
 - Not in the configuration: a budget or limit on use of the service.
 
+### Look and code editor
+
+- No dark theme. The code editor has colours and its own editing help, but no completion or error marks for the
+  script model, and no search of the document's YAML: the YAML of the document is not shown in the application.
+- The editor is loaded with the page (several megabytes of scripts) also when no code is opened.
+- The toolbars have no keyboard shortcuts to switch tab and are not arranged as full ARIA toolbars.
+- The first build downloads the Tailwind program; an offline machine needs it copied into
+  `BuildArtifacts\tools`. Linux and macOS entries exist but were never tried.
+
 ### Desktop application
 
 - Windows only. No installer, no icon, not signed; it needs the .NET 11 and WebView2 runtimes.
@@ -140,6 +149,7 @@
 - Animations with continuity between slides of different shapes by eye; command animations and run actions chosen
   through the dialog in the browser (covered by controller tests only).
 - Scripts started from the assistant's button in the browser.
+- The interface in browsers other than Edge, at widths below 900 pixels, with high contrast or zoomed text.
 - The desktop application on Windows 10, with several windows or screens, with a real microphone, or by hand: it was
   driven by the desktop check on Windows 11. Its PowerPoint dialog with a file chosen in the Windows file picker.
 - Speech with a real microphone and a real voice, noise, long dictation, other languages than Italian, other
@@ -171,6 +181,9 @@
 - Before distributing the application, the Speech SDK terms ask: only the files of its REDIST list, terms for end
   users at least as protective as Microsoft's, indemnification of Microsoft; the SDK may collect usage data.
 - The Speech SDK has native libraries and needs the Visual C++ runtime on Windows.
+- The desktop build reports warnings PRI249 from the Windows resource indexer about file names of the code editor;
+  the editor was checked to work.
+- Build tool: Tailwind CSS (MIT), not part of the application; its output is.
 - The desktop application brings, through .NET MAUI: the **Windows App SDK** and **Win2D** under Microsoft's
   proprietary terms (distributable with applications for Windows, with conditions), and WebView2 under a BSD-style
   licence.

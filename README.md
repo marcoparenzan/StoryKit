@@ -34,5 +34,5 @@ dotnet run --project src/StoryPoint.Desktop
 Licence: MIT, Copyright (c) 2026 Marco Parenzan. The fonts in `assets/fonts` are DejaVu, under their own
 [licence](assets/fonts/LICENSE_DEJAVU). Speech input uses the **Azure Speech SDK, under Microsoft's proprietary
 licence terms** (not open source). The other direct runtime packages are MIT: YamlDotNet, HarfBuzzSharp, TextMateSharp,
-Onigwrap, SkiaSharp, CodeSharp, PySharp, Roslyn, Microsoft Agent Framework and the Open XML SDK. About their dependencies see
+Onigwrap, SkiaSharp, BlazorMonaco (with the Monaco editor), CodeSharp, PySharp, Roslyn, Microsoft Agent Framework and the Open XML SDK. About their dependencies see
 [OPENPOINTS.md](OPENPOINTS.md#dependencies).

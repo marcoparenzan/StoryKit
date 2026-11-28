@@ -44,7 +44,7 @@ await page.GotoAsync(url);
 await page.WaitForSelectorAsync(".sp-toolbar");
 await page.WaitForTimeoutAsync(1200);
 if (await page.Locator(".sp-dialog").CountAsync() > 0) await page.Locator(".sp-dialog footer button:text-is('Later')").ClickAsync();
-await page.Locator(".sp-toolbar button:text-is('✦ Assistant')").ClickAsync();
+await page.Locator(".sp-toolbar button:text-is('Assistant')").ClickAsync();
 
 var microphone = page.Locator(".sp-microphone");
 var draft = page.Locator(".sp-chat textarea");
@@ -80,7 +80,7 @@ await microphone.ClickAsync();
 await page.Locator("p.sp-listening[role=status]").WaitForAsync();
 await page.Locator(".sp-chat button[title='Close the assistant']").ClickAsync();
 await page.WaitForTimeoutAsync(1500);
-await page.Locator(".sp-toolbar button:text-is('✦ Assistant')").ClickAsync();
+await page.Locator(".sp-toolbar button:text-is('Assistant')").ClickAsync();
 await microphone.WaitForAsync();
 Check("closing the chat stops listening", await microphone.GetAttributeAsync("aria-pressed") == "false");
 

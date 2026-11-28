@@ -35,7 +35,7 @@
         {
             <p class="sp-hint">The code comes from a file in the document. Saving stores it inside the script.</p>
         }
-        <textarea class="sp-code" spellcheck="false" rows="14" @bind="source" @bind:event="oninput" aria-label="Script code"></textarea>
+        <CodeEditor @ref="editor" @bind-Value="source" Language="@language" Label="Script code" Lines="16" />
         <details>
             <summary>What a script can use</summary>
             <pre class="sp-output">@ScriptApiHelp.Text</pre>
@@ -48,7 +48,7 @@
     <Buttons>
         <button type="button" disabled="@(selected is null)" @onclick="Delete">Delete</button>
         <span class="sp-spacer"></span>
-        <button type="button" disabled="@(!CanSave)" @onclick="() => Save()">Save</button>
+        <button type="button" disabled="@(!CanSave)" @onclick="Save">Save</button>
         <button type="button" class="primary" disabled="@(!CanSave || Editor.ScriptsUnavailable is not null)" @onclick="SaveAndRun">Save and run…</button>
         <button type="button" @onclick="Close">Close</button>
     </Buttons>
@@ -61,6 +61,7 @@
     private string? selected;
     private string id = "", language = "csharp", source = "", original = "";
     private bool fromResource;
+    private CodeEditor? editor;
 
     private bool CanSave => !string.IsNullOrWhiteSpace(id) && source.Length > 0;
 
@@ -75,12 +76,14 @@
         language = script?.Language ?? "csharp";
         original = script?.Source
             ?? (script?.Resource is { } resource && Editor.Session.Content(resource) is { } bytes ? Encoding.UTF8.GetString(bytes.AsSpan()) : "");
+        original = original.ReplaceLineEndings("\n");
         source = original;
         Editor.Report("");
     }
 
-    private bool Save()
+    private async Task<bool> Save()
     {
+        if (editor is not null) source = await editor.Read();
         var name = id.Trim();
         if (selected is null && Editor.Session.Story.Scripts.Any(s => s.Id == name))
         {
@@ -90,7 +93,7 @@
         var existing = Editor.Session.Story.Scripts.FirstOrDefault(s => s.Id == name);
         // A script kept in a file stays there while its code is not touched.
         if (existing is not null && existing.Language == language && source == original) return true;
-        var script = new Script { Id = name, Language = language, Source = source.ReplaceLineEndings("\n") };
+        var script = new Script { Id = name, Language = language, Source = source };
         if (!Editor.SaveScript(script)) return false;
         (selected, original, fromResource) = (name, source, false);
         return true;
@@ -98,7 +101,7 @@
 
     private async Task SaveAndRun()
     {
-        if (Save()) await Run.InvokeAsync(id.Trim());
+        if (await Save()) await Run.InvokeAsync(id.Trim());
     }
 
     private void Delete()

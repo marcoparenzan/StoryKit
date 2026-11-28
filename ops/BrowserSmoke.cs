@@ -20,13 +20,47 @@ await using var browser = await playwright.Chromium.LaunchAsync(new() { Channel 
 var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 1500, Height = 900 } });
 page.Console += (_, m) => { if (m.Type == "error") errors.Add("console: " + m.Text); };
 page.PageError += (_, e) => errors.Add("page: " + e);
+var outside = new List<string>();
+void Watch(string address)
+{
+    if (Uri.TryCreate(address, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" or "ws" or "wss" && u.Authority != new Uri(url).Authority)
+        outside.Add(address);
+}
+browser.Contexts.ToList().ForEach(c => c.Request += (_, r) => Watch(r.Url));
+page.Request += (_, r) => Watch(r.Url);
 page.SetDefaultTimeout(10000);
 
 await page.GotoAsync(url);
 await page.WaitForSelectorAsync("svg.sp-canvas");
 await page.WaitForTimeoutAsync(1000);
 
-ILocator Button(string name) => page.Locator(".sp-toolbar button").GetByText(name, new() { Exact = true });
+// Opens the tab that holds a control of the toolbars, when it is not the one on screen.
+async Task<ILocator> Shown(IPage window, string selector)
+{
+    var target = window.Locator(selector).First;
+    var panel = await target.EvaluateAsync<string?>("e => e.closest('[data-panel]')?.dataset.panel ?? null");
+    if (panel is not null && !await target.IsVisibleAsync())
+    {
+        await window.Locator($".sp-tabs button[data-tab='{panel}']").ClickAsync();
+        await window.WaitForTimeoutAsync(150);
+    }
+    return target;
+}
+async Task Tool(IPage window, string name) => await (await Shown(window, $".sp-toolbar button:text-is(\"{name}\")")).ClickAsync();
+// The code editor is driven through its own interface: typing would be changed by its completion of brackets.
+const string FindEditor = "label => monaco.editor.getEditors().find(e => document.querySelector(`.sp-code-editor[data-code=\"${label}\"]`)?.contains(e.getDomNode()))";
+async Task Ready(IPage window, string label) => await window.Locator($".sp-code-editor[data-code='{label}'][data-ready='true'] .view-lines").WaitForAsync();
+async Task SetCode(IPage window, string label, string code)
+{
+    await Ready(window, label);
+    await window.EvaluateAsync($"([label, code]) => ({FindEditor})(label).setValue(code)", new[] { label, code });
+    await window.WaitForTimeoutAsync(300);
+}
+async Task<string> GetCode(IPage window, string label)
+{
+    await Ready(window, label);
+    return await window.EvaluateAsync<string>($"label => ({FindEditor})(label).getValue()", label);
+}
 ILocator Field(string label) => page.Locator($".sp-properties .sp-number:has(> span:text-is('{label}')) input");
 ILocator Objects() => page.Locator("svg.sp-canvas > g > g[data-id]");
 async Task Settle() => await page.WaitForTimeoutAsync(450);
@@ -79,7 +113,7 @@ await Check("fonts are served and loaded", async () => await page.EvaluateAsync<
 
 await Check("insert text selects the new object", async () =>
 {
-    await Button("Text").ClickAsync(); await Settle();
+    await Tool(page, "Text"); await Settle();
     return await Objects().CountAsync() == 1 && await Count(".sp-handle") == 9;
 });
 
@@ -151,11 +185,11 @@ await Check("formatting a part of the text", async () =>
 await Check("insert shape, arrow and highlighted code", async () =>
 {
     await ClickEmpty();
-    await page.Locator("select[aria-label='Insert shape']").SelectOptionAsync("ellipse"); await Settle();
+    await (await Shown(page, "select[aria-label='Insert shape']")).SelectOptionAsync("ellipse"); await Settle();
     var (x, y) = await CenterOf(page.Locator("svg.sp-canvas ellipse").First);
     await Drag(x, y, 330, 130);
-    await Button("Arrow").ClickAsync(); await Settle();
-    await Button("Code").ClickAsync(); await Settle();
+    await Tool(page, "Arrow"); await Settle();
+    await Tool(page, "Code"); await Settle();
     (x, y) = await CenterOf(Objects().Last);
     await Drag(x, y, -60, 200);
     var colors = await page.EvaluateAsync<int>(
@@ -167,7 +201,7 @@ await Check("insert shape, arrow and highlighted code", async () =>
 await Check("code dialog changes the block", async () =>
 {
     await page.Locator(".sp-properties button:text-is('Edit code…')").ClickAsync(); await Settle();
-    await page.Locator("textarea.sp-code").FillAsync("var total = 1 + 2;\nConsole.WriteLine(total);");
+    await SetCode(page, "Source code", "var total = 1 + 2;\nConsole.WriteLine(total);");
     await page.Locator(".sp-dialog footer button.primary").ClickAsync(); await Settle();
     return (await CanvasText()).Contains("WriteLine");
 });
@@ -188,9 +222,9 @@ await Check("select all, group, ungroup", async () =>
 {
     await ClickEmpty();
     await page.Keyboard.PressAsync("Control+a"); await Settle();
-    await Button("Group").ClickAsync(); await Settle();
+    await Tool(page, "Group"); await Settle();
     var grouped = await Objects().CountAsync() == 1;
-    await Button("Ungroup").ClickAsync(); await Settle();
+    await Tool(page, "Ungroup"); await Settle();
     return grouped && await Objects().CountAsync() == 5;
 });
 
@@ -198,7 +232,7 @@ await Check("align left", async () =>
 {
     await page.Keyboard.PressAsync("Escape");
     await page.Keyboard.PressAsync("Control+a"); await Settle();
-    await page.Locator("select[aria-label='Arrange']").SelectOptionAsync("align:Left"); await Settle();
+    await (await Shown(page, "select[aria-label='Arrange']")).SelectOptionAsync("align:Left"); await Settle();
     var lefts = await page.EvaluateAsync<double[]>(
         "() => [...document.querySelectorAll('svg.sp-canvas > g[transform], svg.sp-canvas > g')].filter(g => g.querySelector(':scope > .sp-outline')).map(g => g.getBoundingClientRect().left)");
     var ok = lefts.Length == 5 && lefts.Max() - lefts.Min() < 3;
@@ -213,8 +247,8 @@ await Check("shortcuts work right after using a toolbar list", async () =>
     await ClickEmpty();
     await page.Keyboard.PressAsync("Control+a"); await Settle();
     var before = await Frames();
-    await page.Locator("select[aria-label='Arrange']").SelectOptionAsync("align:Top"); await Settle();
-    await page.Locator("select[aria-label='Arrange']").FocusAsync();
+    await (await Shown(page, "select[aria-label='Arrange']")).SelectOptionAsync("align:Top"); await Settle();
+    await (await Shown(page, "select[aria-label='Arrange']")).FocusAsync();
     var aligned = await Frames();
     await page.Keyboard.PressAsync("Control+z"); await Settle();
     return aligned != before && await Frames() == before;
@@ -225,7 +259,7 @@ await Check("an object inside a group can be moved, and ungrouping keeps it ther
     await page.Keyboard.PressAsync("Escape");
     await ClickEmpty();
     await page.Keyboard.PressAsync("Control+a"); await Settle();
-    await Button("Group").ClickAsync(); await Settle();
+    await Tool(page, "Group"); await Settle();
     await ClickEmpty();
     var child = page.Locator("svg.sp-canvas g[data-id] g[data-id]:has(text:text-is(' StoryPoint'))").First;
     var text = child.Locator("text").First;
@@ -331,7 +365,7 @@ await Check("add, duplicate, reorder and delete slides", async () =>
 
 await Check("slide size dialog changes the surface", async () =>
 {
-    await Button("Slide…").ClickAsync(); await Settle();
+    await Tool(page, "Slide…"); await Settle();
     await page.Locator(".sp-dialog button:text-is('Tall narrow')").ClickAsync(); await Settle();
     await page.Locator(".sp-dialog footer button.primary").ClickAsync(); await Settle();
     return await page.Locator("svg.sp-canvas").GetAttributeAsync("viewBox") == "0 0 360 960";
@@ -342,7 +376,7 @@ await Shot("05-tall-slide");
 await Check("scaling a slide keeps its objects inside", async () =>
 {
     await page.Locator(".sp-thumbnail").First.ClickAsync(); await Settle();
-    await Button("Slide…").ClickAsync(); await Settle();
+    await Tool(page, "Slide…"); await Settle();
     await page.Locator(".sp-dialog button:text-is('Square')").ClickAsync(); await Settle();
     await Shot("06-resize-dialog");
     await page.Locator(".sp-dialog footer button.primary").ClickAsync(); await Settle();
@@ -351,7 +385,7 @@ await Check("scaling a slide keeps its objects inside", async () =>
 
 await Check("shared style change reaches the objects", async () =>
 {
-    await Button("Styles…").ClickAsync(); await Settle();
+    await Tool(page, "Styles…"); await Settle();
     await page.Locator(".sp-dialog fieldset:first-of-type label:has-text('accent') input").EvaluateAsync(
         "e => { e.value = '#c01020'; e.dispatchEvent(new Event('change', { bubbles: true })); }");
     await Settle();
@@ -372,7 +406,7 @@ await Check("save as folder", async () =>
 {
     var title = page.Locator(".sp-title");
     await title.FillAsync("Smoke test"); await title.PressAsync("Tab"); await Settle();
-    await Button("Save as…").ClickAsync(); await Settle();
+    await Tool(page, "Save as…"); await Settle();
     await page.Locator(".sp-dialog input:not([type])").FillAsync("smoke");
     await page.Locator(".sp-dialog footer button.primary").ClickAsync(); await Settle();
     var yaml = Path.Combine(workspace, "smoke", "story.yaml");
@@ -394,7 +428,7 @@ await Check("Ctrl+S saves again, also while editing text", async () =>
 
 await Check("save as ZIP", async () =>
 {
-    await Button("Save as…").ClickAsync(); await Settle();
+    await Tool(page, "Save as…"); await Settle();
     await page.Locator(".sp-dialog input:not([type])").FillAsync("smoke-zip");
     await page.Locator(".sp-dialog input[type=radio]").Nth(1).CheckAsync(); await Settle();
     await page.Locator(".sp-dialog footer button.primary").ClickAsync(); await Settle();
@@ -407,18 +441,18 @@ await Check("save as ZIP", async () =>
 await Check("unsaved changes ask before leaving", async () =>
 {
     await page.Locator("button[title='Add slide']").ClickAsync(); await Settle();
-    await Button("New").ClickAsync(); await Settle();
+    await Tool(page, "New"); await Settle();
     var asked = (await page.Locator(".sp-dialog h2").InnerTextAsync()).Contains("Unsaved");
     await page.Locator(".sp-dialog footer button:text-is('Cancel')").ClickAsync(); await Settle();
     var kept = await Count(".sp-thumbnail") == 4;
-    await Button("New").ClickAsync(); await Settle();
+    await Tool(page, "New"); await Settle();
     await page.Locator(".sp-dialog footer button:text-is('Discard changes')").ClickAsync(); await Settle();
     return asked && kept && await Count(".sp-thumbnail") == 1;
 });
 
 await Check("open restores the saved document", async () =>
 {
-    await Button("Open…").ClickAsync(); await Settle();
+    await Tool(page, "Open…"); await Settle();
     await page.Locator(".sp-list button:has(strong:text-is('smoke'))").ClickAsync(); await Settle(); await Settle();
     return await Count(".sp-thumbnail") == 3 && await page.Locator(".sp-title").InputValueAsync() == "Smoke test"
         && (await CanvasText()).Contains("second line saved") && await Count("svg.sp-canvas image") == 1;
@@ -428,10 +462,10 @@ await Shot("08-reopened");
 
 await Check("a ZIP document opens", async () =>
 {
-    await Button("Open…").ClickAsync(); await Settle();
+    await Tool(page, "Open…"); await Settle();
     await page.Locator(".sp-list button:has(strong:text-is('smoke-zip.storypoint'))").ClickAsync(); await Settle(); await Settle();
     var ok = await Count("svg.sp-canvas image") == 1 && (await page.Locator(".sp-status").InnerTextAsync()).Contains("Opened smoke-zip");
-    await Button("Open…").ClickAsync(); await Settle();
+    await Tool(page, "Open…"); await Settle();
     await page.Locator(".sp-list button:has(strong:text-is('smoke'))").ClickAsync(); await Settle(); await Settle();
     return ok;
 });
@@ -439,7 +473,7 @@ await Check("a ZIP document opens", async () =>
 await Check("document text is not run as markup", async () =>
 {
     await page.Locator("button[title='Add slide']").ClickAsync(); await Settle();
-    await Button("Text").ClickAsync(); await Settle();
+    await Tool(page, "Text"); await Settle();
     var (x, y) = await CenterOf(Objects().First);
     await page.Mouse.DblClickAsync(x, y); await Settle();
     await page.Keyboard.TypeAsync("<img src=x onerror=window.pwned=1>");
@@ -474,9 +508,9 @@ async Task Dialog(string button) { await page.Locator($".sp-dialog footer button
 
 await Check("the sections view shows slides, and sections can be added and renamed", async () =>
 {
-    await Button("New").ClickAsync(); await Settle();
+    await Tool(page, "New"); await Settle();
     if (await Count(".sp-dialog") > 0) await Dialog("Discard changes");
-    await Button("Sections").ClickAsync(); await Settle();
+    await Tool(page, "Sections"); await Settle();
     await Section(0).Locator("button[title='Add a slide to this section']").ClickAsync(); await Settle();
     await Section(0).Locator("button[title='Add a slide to this section']").ClickAsync(); await Settle();
     await page.Locator(".sp-grid").Locator("xpath=preceding-sibling::div[1]").Locator("button:text-is('Add section')").ClickAsync(); await Settle();
@@ -544,7 +578,7 @@ await Check("deleting a section asks, and can keep its slides", async () =>
 await Check("description and notes with basic formatting are saved", async () =>
 {
     await Tile("1").ClickAsync(); await Settle();
-    await Button("Notes…").ClickAsync(); await Settle(); await Settle();
+    await Tool(page, "Notes…"); await Settle(); await Settle();
     var description = page.Locator(".sp-rich").Nth(0);
     var notes = page.Locator(".sp-rich").Nth(1);
     await description.ClickAsync();
@@ -584,13 +618,13 @@ await Check("double click opens the slide in the editor", async () =>
 
 await Check("an object gets a meaning and a rule places it", async () =>
 {
-    await Button("Text").ClickAsync(); await Settle();
+    await Tool(page, "Text"); await Settle();
     var x = await Value("X");
-    await Button("Meaning…").ClickAsync(); await Settle();
+    await Tool(page, "Meaning…"); await Settle();
     await page.Locator(".sp-dialog input[list='sp-roles']").FillAsync("title");
     await page.Locator(".sp-dialog input[placeholder='comma separated']").FillAsync("opening, big");
     await Dialog("Save");
-    await Button("Rules…").ClickAsync(); await Settle();
+    await Tool(page, "Rules…"); await Settle();
     await Dialog("New rule");
     await page.Locator(".sp-dialog textarea").FillAsync("Titles at the top left");
     await page.Locator("input[aria-label='Left']").FillAsync("0");
@@ -609,7 +643,7 @@ await Check("an object gets a meaning and a rule places it", async () =>
 await Check("search finds the object by meaning and goes to it", async () =>
 {
     await page.Locator("button[title='Add slide']").ClickAsync(); await Settle();
-    await Button("Find…").ClickAsync(); await Settle();
+    await Tool(page, "Find…"); await Settle();
     await page.Locator(".sp-dialog label:has-text('Tag') input").FillAsync("opening"); await Settle();
     var found = await page.Locator(".sp-results button").CountAsync();
     await Shot("13-find");
@@ -617,7 +651,7 @@ await Check("search finds the object by meaning and goes to it", async () =>
     return found == 1 && await Count(".sp-outline") >= 1 && (await page.Locator(".sp-thumbnail.current").GetAttributeAsync("title")) == "Slide 2";
 });
 
-await Button("Sections").ClickAsync(); await Settle();
+await Tool(page, "Sections"); await Settle();
 await Shot("14-sections");
 
 // ───── presentation ─────
@@ -625,15 +659,15 @@ await Shot("14-sections");
 async Task<string> Counter() => (await page.Locator(".sp-controls span").InnerTextAsync()).Trim();
 async Task Key(string key) { await page.Keyboard.PressAsync(key); await Settle(); }
 
-await Button("Editor").ClickAsync(); await Settle();
+await Tool(page, "Editor"); await Settle();
 await page.Locator(".sp-thumbnail").Nth(1).ClickAsync(); await Settle();
-await Button("Slide…").ClickAsync(); await Settle();
+await Tool(page, "Slide…"); await Settle();
 await page.Locator(".sp-dialog button:text-is('Tall narrow')").ClickAsync(); await Settle();
 await Dialog("Apply");
 
 await Check("a presentation starts from the first slide with no editing tools and no notes", async () =>
 {
-    await Button("From start").ClickAsync(); await Settle(); await Settle();
+    await Tool(page, "From start"); await Settle(); await Settle();
     var clean = await Count(".sp-presentation") == 1 && await Count(".sp-toolbar") == 0 && await Count(".sp-handle") == 0
         && !(await page.Locator("body").InnerTextAsync()).Contains("calm scene");
     return clean && await Counter() == "1 / 4";
@@ -666,12 +700,12 @@ await Check("Escape returns to the editor on the slide that was shown", async ()
 await Check("another slide shape keeps its proportions on the chosen background", async () =>
 {
     await page.Locator(".sp-thumbnail").Nth(1).ClickAsync(); await Settle();
-    await Button("Screen…").ClickAsync(); await Settle();
+    await Tool(page, "Screen…"); await Settle();
     await page.Locator(".sp-dialog input[type=color]").EvaluateAsync(
         "e => { e.value = '#102030'; e.dispatchEvent(new Event('change', { bubbles: true })); }");
     await Settle();
     await Dialog("Done");
-    await Button("▶ Present").ClickAsync(); await Settle(); await Settle();
+    await Tool(page, "Present"); await Settle(); await Settle();
     var full = await page.EvaluateAsync<bool>("() => !!document.fullscreenElement");
     Console.WriteLine($"      full screen in this browser: {full}");
     var box = await page.Locator(".sp-shown svg > rect").First.BoundingBoxAsync();
@@ -704,10 +738,10 @@ await Check("leaving full screen through the browser ends the presentation", asy
 
 await Check("a background picture fills the space around the slide", async () =>
 {
-    await Button("Screen…").ClickAsync(); await Settle();
+    await Tool(page, "Screen…"); await Settle();
     await page.Locator(".sp-dialog .sp-file input").SetInputFilesAsync(Path.Combine(output, "picture.png")); await Settle(); await Settle();
     await Dialog("Done");
-    await Button("▶ Present").ClickAsync(); await Settle();
+    await Tool(page, "Present"); await Settle();
     var style = await page.Locator(".sp-presentation").EvaluateAsync<string>("e => getComputedStyle(e).backgroundImage + ' ' + getComputedStyle(e).backgroundSize");
     await Shot("20-background");
     await Key("Escape");
@@ -725,7 +759,7 @@ async Task Enter(string label, string value) { await Number(label).FillAsync(val
 
 await Check("the page view shows every slide on A4 pages", async () =>
 {
-    await Button("Pages").ClickAsync(); await Settle();
+    await Tool(page, "Pages"); await Settle();
     await Shot("21-pages");
     return await PageBox() == "0 0 595.276 841.89" && await OnPage().CountAsync() == 4;
 });
@@ -796,7 +830,7 @@ await Check("a page break starts a new page and too large a slide is reported", 
     await Shot("24-overflow");
     await page.Keyboard.PressAsync("Escape"); await Settle();
     await page.Locator(".sp-pages").ClickAsync(new() { Position = new() { X = 5, Y = 300 } }); await Settle();
-    await Button("↶ Undo").ClickAsync(); await Settle();
+    await Tool(page, "Undo"); await Settle();
     var cleared = await Count(".sp-warnings li") == 0;
     if (!(before == 1 && more == 2 && warned && cleared)) Console.WriteLine($"      pages {before} then {more}, warned {warned}, cleared {cleared}");
     return before == 1 && more == 2 && warned && cleared;
@@ -832,10 +866,10 @@ await Check("the sample document is composed and exported", async () =>
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.Copy(source, target, overwrite: true);
     }
-    await Button("Open…").ClickAsync(); await Settle();
+    await Tool(page, "Open…"); await Settle();
     await page.Locator(".sp-list button:has(strong:text-is('sample'))").ClickAsync(); await Settle();
     if (await Count(".sp-dialog") > 0) { await Dialog("Discard changes"); }
-    await Button("Pages").ClickAsync(); await Settle(); await Settle();
+    await Tool(page, "Pages"); await Settle(); await Settle();
     await Shot("25-sample-pages");
     var images = await Count("svg.sp-page image");
     var download = await page.RunAndWaitForDownloadAsync(() => page.Locator("button:text-is('Export PDF')").ClickAsync());
@@ -855,7 +889,7 @@ await Check("double click on a page opens the slide in the editor", async () =>
 
 await Check("the chat opens beside the views and says that it is not configured", async () =>
 {
-    await Button("✦ Assistant").ClickAsync(); await Settle();
+    await Tool(page, "Assistant"); await Settle();
     var opened = await Count(".sp-chat") == 1;
     var text = await page.Locator(".sp-chat").InnerTextAsync();
     var canvas = await page.Locator("svg.sp-canvas").BoundingBoxAsync();
@@ -866,7 +900,7 @@ await Check("the chat opens beside the views and says that it is not configured"
     return opened && text.Contains("not configured") && await Count(".sp-chat textarea") == 0 && beside && await Count(".sp-chat") == 0;
 });
 // The window checks below start from an unsaved document of their own.
-await Button("New").ClickAsync(); await Settle();
+await Tool(page, "New"); await Settle();
 if (await Count(".sp-dialog") > 0) await Dialog("Discard changes");
 await Retitle(page, "Windows");
 // ───── several windows, outside changes, recovery ─────
@@ -876,6 +910,7 @@ async Task<IPage> Window()
     var window = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 1500, Height = 900 } });
     window.Console += (_, m) => { if (m.Type == "error") errors.Add("console: " + m.Text); };
     window.PageError += (_, e) => errors.Add("page: " + e);
+    window.Request += (_, r) => Watch(r.Url);
     // Leaving a page with unsaved changes asks the browser's question; the answer is "leave".
     window.Dialog += async (_, d) => await d.AcceptAsync();
     window.SetDefaultTimeout(10000);
@@ -893,7 +928,7 @@ async Task Retitle(IPage window, string title)
     await window.WaitForTimeoutAsync(450);
 }
 async Task<string> Status(IPage window) => await window.Locator(".sp-status").InnerTextAsync();
-async Task Press(IPage window, string selector) { await window.Locator(selector).ClickAsync(); await window.WaitForTimeoutAsync(600); }
+async Task Press(IPage window, string selector) { await (await Shown(window, selector)).ClickAsync(); await window.WaitForTimeoutAsync(600); }
 async Task SaveShortcut(IPage window)
 {
     await window.Locator(".sp-status").ClickAsync(new() { Position = new() { X = 700, Y = 10 } });
@@ -905,7 +940,7 @@ IPage? second = null;
 
 await Check("a second window cannot overwrite an open document", async () =>
 {
-    await Button("Save as…").ClickAsync(); await Settle();
+    await Tool(page, "Save as…"); await Settle();
     await page.Locator(".sp-dialog input:not([type])").FillAsync("shared");
     await page.Locator(".sp-dialog footer button.primary").ClickAsync(); await Settle();
     second = await Window();
@@ -977,7 +1012,7 @@ await Check("a code block runs only after approval and writes what it prints", a
     var idle = !(await SlideText(story)).Split('|').Contains("42") && await story.Locator(".sp-dialog").CountAsync() == 0;
     await story.Locator("svg.sp-canvas g[data-id='obj-code']").ClickAsync(); await story.WaitForTimeoutAsync(450);
     await Press(story, ".sp-properties button:text-is('▶ Run…')");
-    var shown = await story.Locator(".sp-dialog textarea").InputValueAsync();
+    var shown = await GetCode(story, "Code to run");
     var warned = (await story.Locator(".sp-dialog").InnerTextAsync()).Contains("your own rights");
     await Picture("27-run-consent");
     var waiting = !(await SlideText(story)).Split('|').Contains("42");
@@ -988,12 +1023,52 @@ await Check("a code block runs only after approval and writes what it prints", a
     return idle && shown.Contains("prices.Sum()") && warned && waiting && (await SlideText(story)).Split('|').Contains("42");
 });
 
+await Check("the code editor colours the code and stores what is typed", async () =>
+{
+    await Press(story, ".sp-toolbar button:text-is('Scripts…')");
+    await story.Locator(".sp-dialog select").First.SelectOptionAsync(""); await story.WaitForTimeoutAsync(300);
+    await story.Locator(".sp-dialog input[placeholder='make-grid']").FillAsync("typed");
+    await Ready(story, "Script code");
+    await story.Locator(".sp-code-editor[data-code='Script code'] .view-lines").ClickAsync();
+    await story.Keyboard.TypeAsync("var answer = 42; // typed");
+    await story.WaitForTimeoutAsync(600);
+    var colors = await story.EvaluateAsync<int>(
+        "() => new Set([...document.querySelectorAll(\".sp-code-editor .view-line span span\")].map(s => getComputedStyle(s).color)).size");
+    await Picture("29a-monaco");
+    // Saved at once: nothing typed may be missing.
+    await story.Keyboard.TypeAsync(" last");
+    await story.Locator(".sp-dialog footer button:text-is('Save')").ClickAsync(); await story.WaitForTimeoutAsync(600);
+    await Footer("Close");
+    await Press(story, ".sp-toolbar button:text-is('Scripts…')");
+    await story.Locator(".sp-dialog select").First.SelectOptionAsync("typed"); await story.WaitForTimeoutAsync(500);
+    var kept = await GetCode(story, "Script code");
+    await Press(story, ".sp-dialog footer button:text-is('Delete')");
+    await Footer("Close");
+    if (colors < 3 || kept != "var answer = 42; // typed last") Console.WriteLine($"      {colors} colours, kept '{kept}'");
+    return colors >= 3 && kept == "var answer = 42; // typed last";
+});
+
+await Check("a YAML code block is edited as YAML", async () =>
+{
+    await story.Locator("svg.sp-canvas g[data-id='obj-code']").ClickAsync(); await story.WaitForTimeoutAsync(450);
+    await Press(story, ".sp-properties button:text-is('Edit code…')");
+    await story.Locator(".sp-dialog input[list='sp-languages']").FillAsync("yaml");
+    await story.Locator(".sp-dialog input[list='sp-languages']").PressAsync("Tab");
+    await SetCode(story, "Source code", "title: Prices # a comment\nitems:\n  - 10\n  - \"twenty\"");
+    var language = await story.EvaluateAsync<string>($"label => ({FindEditor})(label).getModel().getLanguageId()", "Source code");
+    await story.WaitForTimeoutAsync(600);
+    await Picture("29b-yaml");
+    await Footer("Cancel");
+    if (language != "yaml") Console.WriteLine($"      language {language}");
+    return language == "yaml";
+});
+
 await Check("declining runs nothing", async () =>
 {
     await Press(story, ".sp-toolbar button:text-is('Scripts…')");
     await story.Locator(".sp-dialog select").First.SelectOptionAsync(""); await story.WaitForTimeoutAsync(300);
     await story.Locator(".sp-dialog input[placeholder='make-grid']").FillAsync("grid");
-    await story.Locator("textarea[aria-label='Script code']").FillAsync(
+    await SetCode(story, "Script code", 
         "for (var i = 0; i < 3; i++) story.CurrentSlide.AddShape(\"ellipse\", 60 + i * 90, 470, 60, 60);\nConsole.WriteLine(\"three added\");");
     await Picture("29-scripts");
     var before = await Shapes();
@@ -1022,7 +1097,7 @@ await Check("a Python script runs and a failing one changes nothing", async () =
     await story.Locator(".sp-dialog select").First.SelectOptionAsync(""); await story.WaitForTimeoutAsync(300);
     await story.Locator(".sp-dialog input[placeholder='make-grid']").FillAsync("hello");
     await story.Locator(".sp-dialog select").Nth(1).SelectOptionAsync("pysharp");
-    await story.Locator("textarea[aria-label='Script code']").FillAsync(
+    await SetCode(story, "Script code", 
         "story.Title = 'From Python'\nprint(len(story.Slides))");
     await Press(story, ".sp-dialog footer button:text-is('Save and run…')");
     await story.Locator(".sp-dialog footer button.primary").ClickAsync();
@@ -1032,7 +1107,7 @@ await Check("a Python script runs and a failing one changes nothing", async () =
     var renamed = await story.Locator(".sp-title").InputValueAsync();
     await Press(story, ".sp-toolbar button:text-is('Scripts…')");
     await story.Locator(".sp-dialog select").First.SelectOptionAsync("hello"); await story.WaitForTimeoutAsync(300);
-    await story.Locator("textarea[aria-label='Script code']").FillAsync("story.Title = 'Broken'\nraise ValueError('stop here')");
+    await SetCode(story, "Script code", "story.Title = 'Broken'\nraise ValueError('stop here')");
     await Press(story, ".sp-dialog footer button:text-is('Save and run…')");
     await story.Locator(".sp-dialog footer button.primary").ClickAsync();
     await Finished("Script failed");
@@ -1047,7 +1122,7 @@ await Check("an endless script can be stopped", async () =>
 {
     await Press(story, ".sp-toolbar button:text-is('Scripts…')");
     await story.Locator(".sp-dialog select").First.SelectOptionAsync("hello"); await story.WaitForTimeoutAsync(300);
-    await story.Locator("textarea[aria-label='Script code']").FillAsync("while True:\n    pass");
+    await SetCode(story, "Script code", "while True:\n    pass");
     await Press(story, ".sp-dialog footer button:text-is('Save and run…')");
     await story.Locator(".sp-dialog footer button.primary").ClickAsync();
     await story.WaitForTimeoutAsync(1500);
@@ -1087,7 +1162,7 @@ await Check("the presentation plays animations step by step and moves what conti
     async Task<string> Opacity() => await story.Locator(Shown).GetAttributeAsync("opacity") ?? "1";
     async Task Advance(int wait) { await story.Keyboard.PressAsync("ArrowRight"); await story.WaitForTimeoutAsync(wait); }
 
-    await story.Locator(".sp-toolbar button:text-is('From start')").ClickAsync();
+    await Tool(story, "From start");
     await story.WaitForTimeoutAsync(1500);
     var hidden = await Opacity();
     await Advance(700);
@@ -1165,6 +1240,12 @@ await Check("a file that is not a presentation is refused", async () =>
     var text = await story.Locator(".sp-dialog .sp-message.error").InnerTextAsync();
     await Footer("Close");
     return text.Contains("not a .pptx file") && await story.Locator(".sp-thumbnail").CountAsync() == 2;
+});
+
+await Check("every file comes from the server itself", () =>
+{
+    foreach (var address in outside.Distinct().Take(5)) Console.WriteLine("      " + address);
+    return Task.FromResult(outside.Count == 0);
 });
 
 Console.WriteLine($"passed {passed}, failed {failures.Count}, browser errors {errors.Count}, Edge {browser.Version}");

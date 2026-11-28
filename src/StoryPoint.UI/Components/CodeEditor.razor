@@ -1,0 +1,91 @@
+@* A code editor (Monaco, the editor of Visual Studio Code) for scripts, code blocks and other source text. *@
+@using BlazorMonaco
+@using BlazorMonaco.Editor
+@inject IJSRuntime Js
+
+<div class="sp-code-editor" style="--lines:@Lines" data-code="@Label" data-ready="@(ready ? "true" : "false")">
+    <StandaloneCodeEditor @ref="editor" Id="@id" ConstructionOptions="Options" OnDidInit="Initialized" OnDidChangeModelContent="Changed" />
+</div>
+
+@code {
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    /// <summary>The language as a document names it, such as csharp, pysharp or yaml.</summary>
+    [Parameter] public string Language { get; set; } = "";
+    [Parameter] public bool ReadOnly { get; set; }
+    /// <summary>The height, in lines of code.</summary>
+    [Parameter] public int Lines { get; set; } = 14;
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    /// <summary>Raised when the code is on screen.</summary>
+    [Parameter] public EventCallback Ready { get; set; }
+
+    private readonly string id = "sp-code-" + Guid.NewGuid().ToString("N");
+    private StandaloneCodeEditor? editor;
+    private bool ready;
+    /// <summary>What the editor holds, as far as this component knows.</summary>
+    private string held = "";
+    private string heldLanguage = "";
+
+    private StandaloneEditorConstructionOptions Options(StandaloneCodeEditor _)
+    {
+        (held, heldLanguage) = (Value, CodeLanguages.Of(Language));
+        return new StandaloneEditorConstructionOptions
+        {
+            Value = held,
+            Language = heldLanguage,
+            Theme = "vs",
+            ReadOnly = ReadOnly,
+            AriaLabel = Label,
+            AutomaticLayout = true,
+            Minimap = new EditorMinimapOptions { Enabled = false },
+            ScrollBeyondLastLine = false,
+            // Code that is only being read must be seen whole: nothing may hide beyond the right edge.
+            WordWrap = ReadOnly ? "on" : "off",
+            FontFamily = "'SP DejaVu Sans Mono', Consolas, monospace",
+            FontSize = 13,
+            LineHeight = 19,
+            TabSize = 4,
+        };
+    }
+
+    private async Task Initialized()
+    {
+        ready = true;
+        await Synchronize();
+        await Ready.InvokeAsync();
+    }
+
+    private async Task Changed(ModelContentChangedEvent _)
+    {
+        var text = await Current();
+        if (text == held) return;
+        held = text;
+        await ValueChanged.InvokeAsync(text);
+    }
+
+    private async Task<string> Current() => (await editor!.GetValue()).ReplaceLineEndings("\n");
+
+    /// <summary>The text now in the editor. Use it before storing: change events may still be on their way.</summary>
+    public async Task<string> Read() => ready && editor is not null ? await Current() : Value;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ready) await Synchronize();
+    }
+
+    private async Task Synchronize()
+    {
+        if (editor is null) return;
+        if (Value != held)
+        {
+            held = Value;
+            await editor.SetValue(Value);
+        }
+        var language = CodeLanguages.Of(Language);
+        if (language != heldLanguage)
+        {
+            heldLanguage = language;
+            await BlazorMonaco.Editor.Global.SetModelLanguage(Js, await editor.GetModel(), language);
+        }
+    }
+}

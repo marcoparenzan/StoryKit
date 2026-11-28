@@ -135,6 +135,16 @@ Both show the same components of `UI` with the same services (`AddStoryPoint`). 
 | Closing with unsaved changes | the browser's question | a Windows dialog; the recovery copy is kept either way |
 | Script worker, PDF, PowerPoint, assistant, speech | the same | the same |
 
+## Look and code editor
+
+- `Styles/editor.css` is written with **Tailwind CSS** and compiled by an MSBuild step into the static asset
+  `editor.css`, kept out of the repository. Components use the semantic `sp-*` classes defined there and may add
+  utilities. The colour of the application is one group of theme variables.
+- `CodeEditor` wraps **Monaco** (BlazorMonaco; all files served by the application, nothing from other sites). The
+  host pages load its scripts. Text is read from the editor before it is stored, so that nothing typed is lost to
+  events still on their way.
+- All toolbar panels are in the page; the tabs only choose the visible one.
+
 ## Speech
 
 ```text
@@ -183,6 +193,9 @@ abandoned round are ignored.
 | The desktop application records through its web view, not a native audio API | One capture path, already tested in the browser. |
 | The desktop application targets `net11.0-windows10.0.19041.0` | MAUI requires the Windows flavour of the framework; still one target. |
 | Desktop outside `StoryPoint.slnx` | Building and testing the rest must not require the MAUI workload. |
+| Standalone Tailwind program downloaded by the build, not npm | No Node or JavaScript tooling; the version and checksum are in the project. |
+| `sp-*` classes composed with `@apply`, few utilities in markup | One place for the look; markup and browser checks do not change with it. |
+| The run button waits until the code editor shows the code | Nothing can be approved that is not on screen; read-only code wraps, so no line is hidden to the side. |
 | xunit.v3 on Microsoft.Testing.Platform (`global.json`) | Required by the .NET 11 `dotnet test`. |
 
 ## Security boundaries

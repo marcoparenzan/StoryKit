@@ -86,7 +86,14 @@ async Task Check(string name, Func<Task<bool>> test)
 }
 
 async Task Press(string selector) { await page.Locator(selector).ClickAsync(); await page.WaitForTimeoutAsync(600); }
-async Task Toolbar(string button) => await Press($".sp-toolbar button:text-is(\"{button}\")");
+async Task Toolbar(string button)
+{
+    var selector = $".sp-toolbar button:text-is(\"{button}\")";
+    // The tab holding the button is opened first.
+    var panel = await page.Locator(selector).EvaluateAsync<string?>("e => e.closest('[data-panel]')?.dataset.panel ?? null");
+    if (panel is not null && !await page.Locator(selector).IsVisibleAsync()) await Press($".sp-tabs button[data-tab='{panel}']");
+    await Press(selector);
+}
 async Task Footer(string button) => await Press($".sp-dialog footer button:text-is(\"{button}\")");
 async Task<string> CanvasText() => await page.EvaluateAsync<string>(
     "() => [...document.querySelectorAll('svg.sp-canvas text')].map(t => t.textContent).join('|')");
@@ -178,6 +185,18 @@ try
         return (await CanvasText()).Split('|').Contains("42");
     });
 
+    await Check("the code editor works in the web view", async () =>
+    {
+        await Toolbar("Scripts…");
+        await page.Locator(".sp-code-editor[data-ready='true'] .view-lines").WaitForAsync(new() { Timeout = 20000 });
+        await page.WaitForTimeoutAsync(800);
+        var colors = await page.EvaluateAsync<int>(
+            "() => new Set([...document.querySelectorAll('.sp-code-editor .view-line span span')].map(s => getComputedStyle(s).color)).size");
+        await Shot("40a-desktop-monaco");
+        await Footer("Close");
+        return colors >= 2;
+    });
+
     await Check("the presentation fills the screen and ends", async () =>
     {
         await Toolbar("From start"); await page.WaitForTimeoutAsync(1500);
@@ -216,7 +235,7 @@ try
     if (speaks)
         await Check("speech reaches the draft through the microphone of the web view", async () =>
         {
-            await Toolbar("✦ Assistant");
+            await Toolbar("Assistant");
             var microphone = page.Locator(".sp-microphone");
             await microphone.ClickAsync();
             await page.WaitForFunctionAsync("() => document.querySelector('.sp-chat textarea').value.toLowerCase().includes('quadrat')", null, new() { Timeout = 30000 });

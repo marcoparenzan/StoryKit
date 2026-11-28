@@ -1,0 +1,52 @@
+<Project>
+  <!--
+    Compiles Styles/editor.css with the official standalone Tailwind CSS program: no Node and nothing installed on the
+    machine. The pinned program is downloaded once into the build artifacts, from the release page of the project, and
+    its checksum is verified at every use. The generated style sheet stays out of the repository.
+    To update: change the version and take the checksums from sha256sums.txt of that release.
+  -->
+  <PropertyGroup>
+    <TailwindVersion>4.3.5</TailwindVersion>
+    <TailwindFolder>$([MSBuild]::NormalizeDirectory('$(ArtifactsPath)', '..', 'tools', 'tailwindcss', 'v$(TailwindVersion)'))</TailwindFolder>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('windows'))">
+    <TailwindProgram>tailwindcss-windows-x64.exe</TailwindProgram>
+    <TailwindSha256>2803583268c53f4713e89943e211081fddb186c0a4a7d07b5c342c6ae853ec95</TailwindSha256>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('linux'))">
+    <TailwindProgram>tailwindcss-linux-x64</TailwindProgram>
+    <TailwindSha256>e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc</TailwindSha256>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('osx'))">
+    <TailwindProgram>tailwindcss-macos-arm64</TailwindProgram>
+    <TailwindSha256>f3f4f5d1727e2b693b8f1c9a1492b5dd87008c86ea286bee1589cb458e6235fc</TailwindSha256>
+  </PropertyGroup>
+  <PropertyGroup>
+    <TailwindPath>$(TailwindFolder)$(TailwindProgram)</TailwindPath>
+  </PropertyGroup>
+
+  <Target Name="DownloadTailwind" Condition="!Exists('$(TailwindPath)')">
+    <Error Condition="'$(TailwindProgram)' == ''" Text="No Tailwind CSS program is configured for this system." />
+    <Message Importance="high" Text="Downloading Tailwind CSS $(TailwindVersion) into $(TailwindFolder)" />
+    <DownloadFile SourceUrl="https://github.com/tailwindlabs/tailwindcss/releases/download/v$(TailwindVersion)/$(TailwindProgram)"
+                  DestinationFolder="$(TailwindFolder)" />
+    <Exec Condition="!$([MSBuild]::IsOSPlatform('windows'))" Command="chmod +x &quot;$(TailwindPath)&quot;" />
+  </Target>
+
+  <!-- Runs before the files of the library are listed, so that the result is one of them. -->
+  <Target Name="CompileStyles" DependsOnTargets="DownloadTailwind" BeforeTargets="AssignTargetPaths;ResolveProjectStaticWebAssets">
+    <PropertyGroup>
+      <StylesOutput>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'styles', 'editor.css'))</StylesOutput>
+    </PropertyGroup>
+    <VerifyFileHash File="$(TailwindPath)" Hash="$(TailwindSha256)" />
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(StylesOutput)'))" />
+    <!-- Always run: utility classes can appear in any component. It takes a fraction of a second. -->
+    <Exec Command="&quot;$(TailwindPath)&quot; -i Styles/editor.css -o &quot;$(StylesOutput)&quot; --minify"
+          WorkingDirectory="$(MSBuildProjectDirectory)" StandardOutputImportance="low" StandardErrorImportance="low" />
+    <ItemGroup>
+      <!-- The content root says where the file really is: without it the server looks for it in wwwroot. -->
+      <Content Include="$(StylesOutput)" Link="wwwroot/editor.css" ContentRoot="$([System.IO.Path]::GetDirectoryName('$(StylesOutput)'))/" />
+      <FileWrites Include="$(StylesOutput)" />
+    </ItemGroup>
+  </Target>
+</Project>

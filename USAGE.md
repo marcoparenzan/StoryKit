@@ -13,6 +13,11 @@
 
 Build output goes to `D:\Dev\BuildArtifacts\StoryPoint` (see `Directory.Build.props`).
 
+The **first build needs the internet** also for one program: the official standalone Tailwind CSS compiler
+(version pinned in `src/StoryPoint.UI/Tailwind.targets`, about 110 MB) is downloaded from its GitHub release into
+`D:\Dev\BuildArtifacts\tools\tailwindcss`, and its checksum is verified at every build. Nothing is installed on the
+system and no Node is needed.
+
 ### Desktop application (Windows)
 
 1. Once, install the workload; Windows asks for an administrator's confirmation:
@@ -93,9 +98,27 @@ own licence and may send usage data to Microsoft.
 
 ## The editor
 
+At the top, the **title bar** (Save, Undo, Redo, the title of the document, **Present**, **Assistant**) and the
+toolbar tabs. At the bottom, the **status bar**: slide number, name and state of the document, messages, buttons for
+the three views and the presentation, slide size and zoom.
+
+| Tab | Tools |
+|---|---|
+| File | New, Open…, Save as…, PowerPoint… |
+| Home | Clipboard, Text, Shape, Line, Arrow, Code, Image, Arrange, Group |
+| Design | Slide…, Meaning…, Styles…, Rules… |
+| Animate | Animations… |
+| Develop | Scripts… |
+| Slide Show | From start, Screen… |
+| View | Editor, Sections, Pages, Notes…, Find… |
+
+Scripts, code blocks and the code shown before a run are edited and read in the **Monaco editor** (the editor of
+Visual Studio Code), with colors for the language of the block, YAML included. Press Ctrl+M to let Tab move to the
+next control instead of indenting.
+
 | To | Do |
 |---|---|
-| Add objects | Toolbar: Text, Shape, Line, Arrow, Code, Image |
+| Add objects | Home: Text, Shape, Line, Arrow, Code, Image |
 | Select | Click; Shift-click adds or removes; drag on empty space for a box |
 | Select inside a group | Ctrl-click |
 | Move, resize, rotate | Drag the object, a square handle, or the round handle |

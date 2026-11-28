@@ -13,85 +13,109 @@
     }
     else
     {
-    <div class="sp-bar sp-toolbar">
-        <strong class="sp-brand">StoryPoint</strong>
-        <button type="button" @onclick="() => Guard(Editor.NewDocument)">New</button>
-        <button type="button" @onclick="() => Show(Dialog.Open)">Open…</button>
-        <button type="button" title="Ctrl+S" @onclick="Save">Save</button>
-        <button type="button" @onclick="() => Show(Dialog.SaveAs)">Save as…</button>
-        <span class="sp-separator"></span>
-        <button type="button" disabled="@(Editor.Session.UndoLabel is null)" title="@($"Undo {Editor.Session.UndoLabel} (Ctrl+Z)")" @onclick="() => Do(Editor.Undo)">↶ Undo</button>
-        <button type="button" disabled="@(Editor.Session.RedoLabel is null)" title="@($"Redo {Editor.Session.RedoLabel} (Ctrl+Y)")" @onclick="() => Do(Editor.Redo)">↷ Redo</button>
-        <span class="sp-separator"></span>
-        <span class="sp-group" role="group" aria-label="View">
-            <button type="button" class="@(Editor.Mode == EditorMode.Slide ? "on" : "")" @onclick="() => Do(() => Editor.ShowSlide())">Editor</button>
-            <button type="button" class="@(Editor.Mode == EditorMode.Sections ? "on" : "")" @onclick="() => Do(Editor.ShowSections)">Sections</button>
-            <button type="button" class="@(Editor.Mode == EditorMode.Pages ? "on" : "")" @onclick="() => Do(Editor.ShowPages)">Pages</button>
-        </span>
-        <span class="sp-separator"></span>
-        <button type="button" disabled="@(!Editor.HasSlide)" title="Present from the current slide" @onclick="() => Present(false)">▶ Present</button>
-        <button type="button" disabled="@(!Editor.HasSlide)" title="Present from the first slide" @onclick="() => Present(true)">From start</button>
-        <button type="button" @onclick="() => Show(Dialog.Presentation)">Screen…</button>
-        @if (Editor.Mode == EditorMode.Slide)
-        {
+    <header class="sp-toolbar">
+        <div class="sp-titlebar">
+            <strong class="sp-brand">StoryPoint</strong>
+            <button type="button" title="Ctrl+S" @onclick="Save"><Icon Name="save" />Save</button>
+            <button type="button" disabled="@(Editor.Session.UndoLabel is null)" title="@($"Undo {Editor.Session.UndoLabel} (Ctrl+Z)")" @onclick="() => Do(Editor.Undo)"><Icon Name="undo" />Undo</button>
+            <button type="button" disabled="@(Editor.Session.RedoLabel is null)" title="@($"Redo {Editor.Session.RedoLabel} (Ctrl+Y)")" @onclick="() => Do(Editor.Redo)"><Icon Name="redo" />Redo</button>
+            <span class="sp-spacer"></span>
+            <input class="sp-title" aria-label="Document title" value="@Editor.Session.Story.Metadata.Title"
+                   @onchange='e => Do(() => Editor.Execute("Title", new SetDocumentTitle((string)e.Value!)))' />
+            <span class="sp-spacer"></span>
+            <button type="button" disabled="@(!Editor.HasSlide)" title="Present from the current slide" @onclick="() => Present(false)"><Icon Name="present" />Present</button>
+            <button type="button" class="@(chatOpen ? "on" : "")" aria-expanded="@(chatOpen ? "true" : "false")" @onclick="() => chatOpen = !chatOpen"><Icon Name="assistant" />Assistant</button>
+        </div>
+        <div class="sp-tabs" role="tablist" aria-label="Toolbars">
+            @foreach (var name in Tabs)
+            {
+                <button type="button" role="tab" data-tab="@name" aria-selected="@(tab == name ? "true" : "false")" @onclick="() => tab = name">@name</button>
+            }
+        </div>
+        <div class="sp-panel" data-panel="File" role="toolbar" aria-label="File" hidden="@(tab != "File")">
+            <button type="button" @onclick="() => Guard(Editor.NewDocument)"><Icon Name="new" />New</button>
+            <button type="button" @onclick="() => Show(Dialog.Open)"><Icon Name="open" />Open…</button>
+            <button type="button" @onclick="() => Show(Dialog.SaveAs)"><Icon Name="save" />Save as…</button>
             <span class="sp-separator"></span>
-            <button type="button" @onclick="() => Do(Editor.InsertText)">Text</button>
-            <select aria-label="Insert shape" value="" @onchange="e => Do(() => Editor.InsertShape((string)e.Value!))" @key="@($"shape-{Editor.Session.Version}")">
-                <option value="" disabled selected>Shape…</option>
-                @foreach (var geometry in PropertyBar.Geometries)
-                {
-                    <option value="@geometry">@geometry</option>
-                }
-            </select>
-            <button type="button" @onclick="() => Do(() => Editor.InsertLine(false))">Line</button>
-            <button type="button" @onclick="() => Do(() => Editor.InsertLine(true))">Arrow</button>
-            <button type="button" @onclick="() => Do(Editor.InsertCode)">Code</button>
-            <label class="sp-file">Image…<InputFile OnChange="InsertImage" accept="image/png,image/jpeg,image/gif,image/webp" @key="imageInput" /></label>
-            <span class="sp-separator"></span>
-            <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Ctrl+C" @onclick="() => Do(Editor.Copy)">Copy</button>
-            <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Ctrl+X" @onclick="() => Do(Editor.Cut)">Cut</button>
-            <button type="button" disabled="@(!Editor.CanPaste)" title="Ctrl+V" @onclick="() => Do(Editor.Paste)">Paste</button>
-            <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Ctrl+D" @onclick="() => Do(Editor.Duplicate)">Duplicate</button>
-            <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Delete" @onclick="() => Do(Editor.DeleteSelection)">Delete</button>
-            <span class="sp-separator"></span>
-            <select aria-label="Arrange" value="" disabled="@(Editor.Selection.Count == 0)" @onchange="Arrange" @key="@($"arrange-{arrangeCount}")">
-                <option value="" disabled selected>Arrange…</option>
-                <optgroup label="Order">
-                    <option value="order:Front">Bring to front</option>
-                    <option value="order:Forward">Bring forward</option>
-                    <option value="order:Backward">Send backward</option>
-                    <option value="order:Back">Send to back</option>
-                </optgroup>
-                <optgroup label="Align">
-                    @foreach (var mode in Enum.GetValues<AlignMode>())
+            <button type="button" @onclick="ShowPowerPoint"><Icon Name="powerpoint" />PowerPoint…</button>
+        </div>
+        <div class="sp-panel" data-panel="Home" role="toolbar" aria-label="Home" hidden="@(tab != "Home")">
+            @if (Editor.Mode == EditorMode.Slide)
+            {
+                <button type="button" disabled="@(!Editor.CanPaste)" title="Ctrl+V" @onclick="() => Do(Editor.Paste)"><Icon Name="paste" />Paste</button>
+                <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Ctrl+C" @onclick="() => Do(Editor.Copy)"><Icon Name="copy" />Copy</button>
+                <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Ctrl+X" @onclick="() => Do(Editor.Cut)"><Icon Name="cut" />Cut</button>
+                <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Ctrl+D" @onclick="() => Do(Editor.Duplicate)"><Icon Name="duplicate" />Duplicate</button>
+                <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Delete" @onclick="() => Do(Editor.DeleteSelection)"><Icon Name="delete" />Delete</button>
+                <span class="sp-separator"></span>
+                <button type="button" @onclick="() => Do(Editor.InsertText)"><Icon Name="text" />Text</button>
+                <select aria-label="Insert shape" value="" @onchange="e => Do(() => Editor.InsertShape((string)e.Value!))" @key="@($"shape-{Editor.Session.Version}")">
+                    <option value="" disabled selected>Shape…</option>
+                    @foreach (var geometry in PropertyBar.Geometries)
                     {
-                        <option value="@($"align:{mode}")">Align @mode.ToString().ToLowerInvariant()</option>
+                        <option value="@geometry">@geometry</option>
                     }
-                </optgroup>
-                <optgroup label="Distribute">
-                    <option value="distribute:Horizontal" disabled="@(Editor.Selection.Count < 3)">Distribute horizontally</option>
-                    <option value="distribute:Vertical" disabled="@(Editor.Selection.Count < 3)">Distribute vertically</option>
-                </optgroup>
-            </select>
-            <button type="button" disabled="@(Editor.Selection.Count < 2)" title="Ctrl+G" @onclick="() => Do(Editor.GroupSelection)">Group</button>
-            <button type="button" disabled="@(!Editor.Selected.Any(s => s.Local is GroupObject))" title="Ctrl+Shift+G" @onclick="() => Do(Editor.UngroupSelection)">Ungroup</button>
-            <button type="button" disabled="@(Editor.Selection.Count != 1)" @onclick="() => Show(Dialog.Meaning)">Meaning…</button>
-            <button type="button" disabled="@(!Editor.HasSlide)" @onclick="() => Show(Dialog.Animations)">Animations…</button>
-        }
-        <span class="sp-separator"></span>
-        <button type="button" disabled="@(NotesTarget is null)" @onclick="() => ShowNotes(NotesTarget!)">Notes…</button>
-        @if (Editor.Mode == EditorMode.Slide)
-        {
-            <button type="button" disabled="@(!Editor.HasSlide)" @onclick="() => Show(Dialog.Slide)">Slide…</button>
-        }
-        <button type="button" @onclick="() => Show(Dialog.Styles)">Styles…</button>
-        <button type="button" @onclick="() => Show(Dialog.Rules)">Rules…</button>
-        <button type="button" @onclick="() => Show(Dialog.Scripts)">Scripts…</button>
-        <button type="button" @onclick="ShowPowerPoint">PowerPoint…</button>
-        <button type="button" @onclick="() => Show(Dialog.Find)">Find…</button>
-        <span class="sp-separator"></span>
-        <button type="button" class="@(chatOpen ? "on" : "")" aria-expanded="@(chatOpen ? "true" : "false")" @onclick="() => chatOpen = !chatOpen">✦ Assistant</button>
-    </div>
+                </select>
+                <button type="button" @onclick="() => Do(() => Editor.InsertLine(false))"><Icon Name="line" />Line</button>
+                <button type="button" @onclick="() => Do(() => Editor.InsertLine(true))"><Icon Name="arrow" />Arrow</button>
+                <button type="button" @onclick="() => Do(Editor.InsertCode)"><Icon Name="code" />Code</button>
+                <label class="sp-file"><Icon Name="image" />Image…<InputFile OnChange="InsertImage" accept="image/png,image/jpeg,image/gif,image/webp" @key="imageInput" /></label>
+                <span class="sp-separator"></span>
+                <select aria-label="Arrange" value="" disabled="@(Editor.Selection.Count == 0)" @onchange="Arrange" @key="@($"arrange-{arrangeCount}")">
+                    <option value="" disabled selected>Arrange…</option>
+                    <optgroup label="Order">
+                        <option value="order:Front">Bring to front</option>
+                        <option value="order:Forward">Bring forward</option>
+                        <option value="order:Backward">Send backward</option>
+                        <option value="order:Back">Send to back</option>
+                    </optgroup>
+                    <optgroup label="Align">
+                        @foreach (var mode in Enum.GetValues<AlignMode>())
+                        {
+                            <option value="@($"align:{mode}")">Align @mode.ToString().ToLowerInvariant()</option>
+                        }
+                    </optgroup>
+                    <optgroup label="Distribute">
+                        <option value="distribute:Horizontal" disabled="@(Editor.Selection.Count < 3)">Distribute horizontally</option>
+                        <option value="distribute:Vertical" disabled="@(Editor.Selection.Count < 3)">Distribute vertically</option>
+                    </optgroup>
+                </select>
+                <button type="button" disabled="@(Editor.Selection.Count < 2)" title="Ctrl+G" @onclick="() => Do(Editor.GroupSelection)"><Icon Name="group" />Group</button>
+                <button type="button" disabled="@(!Editor.Selected.Any(s => s.Local is GroupObject))" title="Ctrl+Shift+G" @onclick="() => Do(Editor.UngroupSelection)"><Icon Name="ungroup" />Ungroup</button>
+            }
+            else
+            {
+                <span class="sp-hint">Objects are added and arranged on a single slide: open the editor from View, or double-click a slide.</span>
+            }
+        </div>
+        <div class="sp-panel" data-panel="Design" role="toolbar" aria-label="Design" hidden="@(tab != "Design")">
+            @if (Editor.Mode == EditorMode.Slide)
+            {
+                <button type="button" disabled="@(!Editor.HasSlide)" @onclick="() => Show(Dialog.Slide)"><Icon Name="size" />Slide…</button>
+                <button type="button" disabled="@(Editor.Selection.Count != 1)" @onclick="() => Show(Dialog.Meaning)"><Icon Name="meaning" />Meaning…</button>
+            }
+            <button type="button" @onclick="() => Show(Dialog.Styles)"><Icon Name="styles" />Styles…</button>
+            <button type="button" @onclick="() => Show(Dialog.Rules)"><Icon Name="rules" />Rules…</button>
+        </div>
+        <div class="sp-panel" data-panel="Animate" role="toolbar" aria-label="Animate" hidden="@(tab != "Animate")">
+            <button type="button" disabled="@(Editor.Mode != EditorMode.Slide || !Editor.HasSlide)" @onclick="() => Show(Dialog.Animations)"><Icon Name="animate" />Animations…</button>
+        </div>
+        <div class="sp-panel" data-panel="Develop" role="toolbar" aria-label="Develop" hidden="@(tab != "Develop")">
+            <button type="button" @onclick="() => Show(Dialog.Scripts)"><Icon Name="code" />Scripts…</button>
+        </div>
+        <div class="sp-panel" data-panel="Slide Show" role="toolbar" aria-label="Slide Show" hidden="@(tab != "Slide Show")">
+            <button type="button" disabled="@(!Editor.HasSlide)" title="Present from the first slide" @onclick="() => Present(true)"><Icon Name="slides" />From start</button>
+            <button type="button" @onclick="() => Show(Dialog.Presentation)"><Icon Name="screen" />Screen…</button>
+        </div>
+        <div class="sp-panel" data-panel="View" role="toolbar" aria-label="View" hidden="@(tab != "View")">
+            <button type="button" class="@(Editor.Mode == EditorMode.Slide ? "on" : "")" @onclick="() => Do(() => Editor.ShowSlide())"><Icon Name="editor" />Editor</button>
+            <button type="button" class="@(Editor.Mode == EditorMode.Sections ? "on" : "")" @onclick="() => Do(Editor.ShowSections)"><Icon Name="sections" />Sections</button>
+            <button type="button" class="@(Editor.Mode == EditorMode.Pages ? "on" : "")" @onclick="() => Do(Editor.ShowPages)"><Icon Name="pages" />Pages</button>
+            <span class="sp-separator"></span>
+            <button type="button" disabled="@(NotesTarget is null)" @onclick="() => ShowNotes(NotesTarget!)"><Icon Name="notes" />Notes…</button>
+            <button type="button" @onclick="() => Show(Dialog.Find)"><Icon Name="find" />Find…</button>
+        </div>
+    </header>
 
     <div class="sp-body">
     <div class="sp-view">
@@ -103,11 +127,11 @@
         <div class="sp-main">
             <nav class="sp-thumbnails" aria-label="Slides">
                 <div class="sp-slide-actions">
-                    <button type="button" title="Add slide" @onclick="() => Do(Editor.AddSlide)">＋</button>
-                    <button type="button" title="Duplicate slide" @onclick="() => Do(Editor.DuplicateSlide)">⧉</button>
-                    <button type="button" title="Move slide earlier" @onclick="() => Do(() => Editor.ShiftSlide(-1))">▲</button>
-                    <button type="button" title="Move slide later" @onclick="() => Do(() => Editor.ShiftSlide(1))">▼</button>
-                    <button type="button" title="Delete slide" @onclick="() => Do(Editor.DeleteSlide)">🗑</button>
+                    <button type="button" title="Add slide" aria-label="Add slide" @onclick="() => Do(Editor.AddSlide)"><Icon Name="plus" /></button>
+                    <button type="button" title="Duplicate slide" aria-label="Duplicate slide" @onclick="() => Do(Editor.DuplicateSlide)"><Icon Name="duplicate" /></button>
+                    <button type="button" title="Move slide earlier" aria-label="Move slide earlier" @onclick="() => Do(() => Editor.ShiftSlide(-1))"><Icon Name="up" /></button>
+                    <button type="button" title="Move slide later" aria-label="Move slide later" @onclick="() => Do(() => Editor.ShiftSlide(1))"><Icon Name="down" /></button>
+                    <button type="button" title="Delete slide" aria-label="Delete slide" @onclick="() => Do(Editor.DeleteSlide)"><Icon Name="delete" /></button>
                 </div>
                 @{ var number = 0; }
                 @foreach (var section in Editor.Session.Story.Sections)
@@ -145,9 +169,15 @@
     }
     </div>
 
-    <div class="sp-bar sp-status">
-        <input class="sp-title" aria-label="Document title" value="@Editor.Session.Story.Metadata.Title"
-               @onchange='e => Do(() => Editor.Execute("Title", new SetDocumentTitle((string)e.Value!)))' />
+    <footer class="sp-status">
+        @if (Editor.Mode == EditorMode.Slide && Editor.HasSlide)
+        {
+            <span>Slide @SlideNumber of @Editor.SlideCount</span>
+        }
+        else
+        {
+            <span>@Editor.SlideCount slides</span>
+        }
         <span>@(Editor.DocumentName ?? "not saved yet")@(Editor.Session.IsDirty ? " — unsaved changes" : "")</span>
         @if (Editor.OpenElsewhere)
         {
@@ -155,18 +185,24 @@
         }
         <span class="sp-message @(Editor.MessageIsError ? "error" : "")" role="status">@Editor.Message</span>
         <span class="sp-spacer"></span>
+        <span class="sp-group" role="group" aria-label="Views">
+            <button type="button" title="Editor view" aria-label="Editor view" class="@(Editor.Mode == EditorMode.Slide ? "on" : "")" @onclick="() => Do(() => Editor.ShowSlide())"><Icon Name="editor" /></button>
+            <button type="button" title="Sections view" aria-label="Sections view" class="@(Editor.Mode == EditorMode.Sections ? "on" : "")" @onclick="() => Do(Editor.ShowSections)"><Icon Name="sections" /></button>
+            <button type="button" title="Page view" aria-label="Page view" class="@(Editor.Mode == EditorMode.Pages ? "on" : "")" @onclick="() => Do(Editor.ShowPages)"><Icon Name="pages" /></button>
+            <button type="button" title="Present from the first slide" aria-label="Slide show" disabled="@(!Editor.HasSlide)" @onclick="() => Present(true)"><Icon Name="slides" /></button>
+        </span>
         @if (Editor.Mode == EditorMode.Slide)
         {
             @if (Editor.HasSlide)
             {
                 <span>@N(Editor.Slide.Size.Width) × @N(Editor.Slide.Size.Height)</span>
             }
-            <button type="button" title="Zoom out" @onclick="() => Do(() => Editor.SetZoom((Editor.Zoom ?? 1) / 1.25))">−</button>
+            <button type="button" title="Zoom out" aria-label="Zoom out" @onclick="() => Do(() => Editor.SetZoom((Editor.Zoom ?? 1) / 1.25))"><Icon Name="minus" /></button>
             <button type="button" class="@(Editor.Zoom is null ? "on" : "")" @onclick="() => Do(() => Editor.SetZoom(null))">Fit</button>
-            <button type="button" title="Zoom in" @onclick="() => Do(() => Editor.SetZoom((Editor.Zoom ?? 1) * 1.25))">＋</button>
+            <button type="button" title="Zoom in" aria-label="Zoom in" @onclick="() => Do(() => Editor.SetZoom((Editor.Zoom ?? 1) * 1.25))"><Icon Name="plus" /></button>
             <span>@(Editor.Zoom is { } z ? $"{z * 100:0}%" : "")</span>
         }
-    </div>
+    </footer>
 
     }
 
@@ -351,6 +387,13 @@
         Editor.Mode != EditorMode.Slide
             ? (Editor.SlideSelection.Count == 1 ? Editor.SlideSelection[0] : null)
             : (Editor.HasSlide ? Editor.Slide.Id : null);
+
+    // ───── toolbars ─────
+
+    private static readonly string[] Tabs = ["File", "Home", "Design", "Animate", "Develop", "Slide Show", "View"];
+    private string tab = "Home";
+
+    private int SlideNumber => Editor.Session.Story.Slides.TakeWhile(s => s.Id != Editor.Slide.Id).Count() + 1;
 
     // ───── assistant ─────
 
