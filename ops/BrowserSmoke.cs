@@ -851,6 +851,20 @@ await Check("double click on a page opens the slide in the editor", async () =>
     return await Count("svg.sp-canvas") == 1;
 });
 
+// ───── assistant, with no provider configured ─────
+
+await Check("the chat opens beside the views and says that it is not configured", async () =>
+{
+    await Button("✦ Assistant").ClickAsync(); await Settle();
+    var opened = await Count(".sp-chat") == 1;
+    var text = await page.Locator(".sp-chat").InnerTextAsync();
+    var canvas = await page.Locator("svg.sp-canvas").BoundingBoxAsync();
+    var panel = await page.Locator(".sp-chat").BoundingBoxAsync();
+    await Shot("26-chat-unconfigured");
+    var beside = canvas!.X + canvas.Width <= panel!.X + 1;
+    await page.Locator(".sp-chat button[title='Close the assistant']").ClickAsync(); await Settle();
+    return opened && text.Contains("not configured") && await Count(".sp-chat textarea") == 0 && beside && await Count(".sp-chat") == 0;
+});
 // The window checks below start from an unsaved document of their own.
 await Button("New").ClickAsync(); await Settle();
 if (await Count(".sp-dialog") > 0) await Dialog("Discard changes");

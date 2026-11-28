@@ -2,6 +2,8 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.AspNetCore.Components;
+using StoryPoint.AI;
+using StoryPoint.AI.AgentFramework;
 using StoryPoint.Application;
 using StoryPoint.Export.Pdf;
 using StoryPoint.Highlighting;
@@ -34,6 +36,18 @@ builder.Services.AddSingleton<PageRenderer>();
 builder.Services.AddSingleton<IPdfExporter, PdfExporter>();
 builder.Services.AddSingleton<AssetStore>();
 builder.Services.AddSingleton<SlideMarkup>();
+// Settings of the model service kept in a file elsewhere on this computer can be pointed to by its path. Only the
+// section of that provider is read; the file and its keys never enter the repository or a document.
+if (builder.Configuration["StoryPoint:AiConfigFile"] is { Length: > 0 } aiFile && File.Exists(aiFile))
+{
+    var external = new ConfigurationBuilder().AddJsonFile(Path.GetFullPath(aiFile), optional: false).Build();
+    builder.Configuration.AddInMemoryCollection(external.GetSection(FoundryAssistant.Section).AsEnumerable().Where(p => p.Value is not null));
+}
+builder.Services.AddSingleton<IAssistant>(_ => FoundryAssistant.Create(builder.Configuration));
+builder.Services.AddSingleton(services => new AssistantTurn(
+    services.GetRequiredService<IAssistant>(),
+    services.GetRequiredService<FontLibrary>().Families,
+    (styles, text) => services.GetRequiredService<SlideRenderer>().LayoutText(styles, text).Overflows));
 builder.Services.AddSingleton<DocumentLocks>();
 builder.Services.AddSingleton(new RecoveryStore(recovery));
 // One editor per browser window; disposing it with the window keeps unsaved work recoverable.
@@ -87,4 +101,7 @@ app.MapRazorComponents<App>()
 
 app.Logger.LogInformation("Documents are kept in {Workspace}", workspace);
 app.Logger.LogInformation("Recovery copies are kept in {Recovery}", recovery);
+var assistant = app.Services.GetRequiredService<IAssistant>();
+if (assistant.Unavailable is { } reason) app.Logger.LogInformation("{Reason}", reason);
+else app.Logger.LogInformation("The assistant uses the model {Model}", assistant.Name);
 app.Run();

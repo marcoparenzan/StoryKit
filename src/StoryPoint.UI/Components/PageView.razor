@@ -199,13 +199,13 @@
     private async Task Export()
     {
         if (Editor.ExportPdf(Exporter) is not { } result) return;
-        var title = new string([.. Editor.Session.Story.Metadata.Title.Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' ? c : '-')]).Trim();
+
         try
         {
             await using var module = await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryPoint.UI/editor.js");
             using var stream = new MemoryStream(result.Bytes);
             using var reference = new DotNetStreamReference(stream);
-            await module.InvokeVoidAsync("download", (title.Length == 0 ? "story" : title) + ".pdf", reference);
+            await module.InvokeVoidAsync("download", FileNames.Pdf(Editor.Session.Story.Metadata.Title), reference);
         }
         catch (JSDisconnectedException)
         {

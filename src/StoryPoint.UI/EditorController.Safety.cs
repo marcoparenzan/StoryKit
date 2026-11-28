@@ -58,6 +58,7 @@ public sealed partial class EditorController : IDisposable
     /// <summary>Ends the editor. Unsaved changes stay available as a recovery copy.</summary>
     public void Dispose()
     {
+        asking?.Cancel();
         recovery?.Dispose();
         locks?.Release(this);
     }

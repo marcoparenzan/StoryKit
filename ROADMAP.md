@@ -17,11 +17,14 @@ Acceptance criteria: [docs/PROPOSAL.md](docs/PROPOSAL.md), section 10.3.
   - [x] Role, level, description, tags and relations of objects; search
   - [x] Structured rules with document, section and slide scope, applied as one undoable change
 - [x] Phase 3 — presentation mode: first or current slide, keys, full screen, background color or picture
-- [x] Phase 4 — page view, layout engine, PDF export: **phases 3 and 4 wait for the owner's review**
+- [x] Phase 4 — page view, layout engine, PDF export
   - [x] A3, A4, A5 and custom pages, margins, gaps, grid and flow, breaks, section breaks, overflow warnings
   - [x] Resizing slides on the page, borders with shared styles, live preview
   - [x] PDF with the same layout, fonts and shaping; no descriptions or notes
-- [ ] Phase 5 — AI chat (also: metadata suggestions, rules written from their instruction)
+- [x] Phase 5 — AI chat: **waiting for the owner's review**
+  - [x] Agent Framework orchestration, provider-neutral tools, Azure AI Foundry
+  - [x] One undo step per answer, stale-change check, stop, token count
+  - [x] Slide from description, describe slide, meanings, rule placements, recompose after a size change, PDF offer
 - [ ] Phase 6 — scripting (CodeSharp contract, C# scripting first) and animations; static state in PDF
 - [ ] Phase 7 — PPTX and speech input
 

@@ -5,6 +5,8 @@
     <Project Path="src/StoryPoint.Geometry/StoryPoint.Geometry.csproj" />
     <Project Path="src/StoryPoint.Commands/StoryPoint.Commands.csproj" />
     <Project Path="src/StoryPoint.Rules/StoryPoint.Rules.csproj" />
+    <Project Path="src/StoryPoint.AI/StoryPoint.AI.csproj" />
+    <Project Path="src/StoryPoint.AI.AgentFramework/StoryPoint.AI.AgentFramework.csproj" />
     <Project Path="src/StoryPoint.Layout/StoryPoint.Layout.csproj" />
     <Project Path="src/StoryPoint.Export.Pdf/StoryPoint.Export.Pdf.csproj" />
     <Project Path="src/StoryPoint.Application/StoryPoint.Application.csproj" />

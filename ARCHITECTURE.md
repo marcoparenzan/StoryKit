@@ -1,4 +1,4 @@
-# StoryPoint — Architecture (as implemented, phases 1 to 4)
+# StoryPoint — Architecture (as implemented, phases 1 to 5)
 
 ## Projects
 
@@ -17,8 +17,10 @@ All under `src/`, prefixed `StoryPoint.`; one test project, `tests/StoryPoint.Te
 | `Rendering` | Display lists of slides and pages, style resolution, SVG writer, export contract | Model, Geometry, Text, Layout |
 | `Export.Pdf` | PDF writer | Rendering; SkiaSharp |
 | `Highlighting` | `ICodeHighlighter` with TextMate grammars | Rendering; TextMateSharp |
-| `UI` | `EditorController`, Blazor components, one JavaScript module | Application, Rendering, Rules |
-| `Server` | Blazor Server host and composition root | UI, Highlighting, Export.Pdf |
+| `AI` | Assistant contract, tools, draft of a turn. No framework, no provider | Application, Rules, Layout; Microsoft.Extensions.AI.Abstractions |
+| `AI.AgentFramework` | Microsoft Agent Framework orchestration and the Foundry adapter | AI; Microsoft.Agents.AI |
+| `UI` | `EditorController`, Blazor components, one JavaScript module | Application, Rendering, Rules, AI |
+| `Server` | Blazor Server host and composition root | UI, Highlighting, Export.Pdf, AI.AgentFramework |
 
 Only `UI` and `Server` know about Blazor.
 
@@ -64,6 +66,20 @@ The PDF writer shapes text with the same font files and the same HarfBuzz calls 
 every glyph; a test compares positions read from the file with those of the layout. Only `Server` knows the PDF
 writer, through `IPdfExporter`.
 
+## An assistant turn
+
+```text
+message + context ─> AssistantTurn ─> IAssistant (Agent Framework ─> model)
+                           │                 │ tool calls, one at a time, at most 30 rounds
+                           │                 └─> StoryTools ─> AssistantDraft (a copy: commands, validated)
+                           └─> one CommandBatch(origin Assistant, base version) ─> DocumentSession.Execute
+```
+
+The tools reach only the draft: no files, network or code execution. A refused command goes back to the model as an
+error. A failure or a stop discards the draft. The batch is checked against changes made meanwhile. Text from the
+document is given to the model as data, with an instruction not to obey it; because that instruction cannot be
+relied upon, what limits the damage is that the tools can only make undoable changes to the open document.
+
 ## Decisions
 
 | Decision | Reason |
@@ -84,6 +100,10 @@ writer, through `IPdfExporter`.
 | Images are decoded completely before reaching the PDF canvas | With SkiaSharp 4.158 a deferred image ends the process, for damaged files and for valid ones. It also bounds the pixel count. |
 | In a grid, slides are centred in their cells | The alignment settings apply to flow rows only. |
 | Presentation is a state of the editor, not a view | Ending it returns to the view used before; it cannot change the document. |
+| Changes of a turn are applied at its end | One undo step and no partial state; the user sees them when the answer arrives. |
+| Deleting needs no confirmation | Every change is undoable as one step. Exporting does need the user: the tool only offers a button. |
+| Responses interface for Foundry | The configured GPT deployment accepts tools only there. |
+| Agent Framework brings Microsoft.Extensions.AI 10.11 | The core `AI` project uses the same version. |
 | Images served by content hash from `/_res/` with a sandbox policy | Documents may contain SVG. |
 | Resource bytes kept in memory (the proposal said a working folder) | Simpler; limits very large documents. |
 | xunit.v3 on Microsoft.Testing.Platform (`global.json`) | Required by the .NET 11 `dotnet test`. |
@@ -92,4 +112,5 @@ writer, through `IPdfExporter`.
 
 Documents are untrusted input: limits and strict parsing in `Format`; safe relative paths; all document text escaped
 in generated markup; workspace names are single path segments; the host listens on localhost, checks the `Host`
-header and refuses non-loopback callers. Nothing in a document is executed.
+header and refuses non-loopback callers. Nothing in a document is executed. Keys of the model service are read by the
+server from configuration and are never sent to the browser, written to documents or logged by the application.

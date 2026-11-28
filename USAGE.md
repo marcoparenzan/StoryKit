@@ -25,6 +25,35 @@ Build output goes to `D:\Dev\BuildArtifacts\StoryPoint` (see `Directory.Build.pr
 
 The server is for **one user on the same machine**. It has no authentication and refuses remote callers.
 
+### The assistant (optional)
+
+The chat needs a model deployed on Azure AI Foundry. Give these settings to the server, **never** in the repository:
+
+| Setting | Meaning |
+|---|---|
+| `AzureAIFoundry:Endpoint` | Resource or project address (https) |
+| `AzureAIFoundry:ApiKey` | Key |
+| `AzureAIFoundry:ModelId` | Deployment name; it must support tool calls |
+| `AzureAIFoundry:Api` | `responses` (default) or `chat` |
+
+With user secrets:
+
+```text
+dotnet user-secrets set "AzureAIFoundry:ApiKey" "<key>" --project src/StoryPoint.Server
+```
+
+or point to a JSON file that already has an `AzureAIFoundry` section (only that section is read):
+
+```text
+dotnet user-secrets set "StoryPoint:AiConfigFile" "<path of the file>" --project src/StoryPoint.Server
+```
+
+Environment variables work too (`AzureAIFoundry__ApiKey`, `StoryPoint__AiConfigFile`). User secrets are read only
+in the Development environment. The server log says which model is used, or what is missing.
+
+**Requests cost money** and send your message and the content of the document to that service. A request used
+about 11,000 to 25,000 tokens in the tests; the chat shows the count of each answer.
+
 ## The editor
 
 | To | Do |
@@ -95,6 +124,20 @@ Open **Pages**. What you see is what is exported.
 | Problems | Slides that do not fit are listed and outlined in red; nothing is shrunk or reordered |
 | Export | **Export PDF** downloads the file. Descriptions and notes are not in it |
 
+## Assistant
+
+Open **✦ Assistant**. Write what you want; Enter sends, Shift+Enter starts a new line.
+
+- It knows the view, the current slide, the selection and the page layout.
+- It can read and search the document; add, change, arrange and delete slides, sections and objects; set meanings,
+  descriptions, notes, rules, styles and the page layout; and offer the PDF as a download button.
+- Everything one answer changes is applied together when it finishes, as **one undo step** (also from the chat).
+  If you change the same things while it works, nothing is applied and it says so. **Stop** cancels.
+- Buttons: generate the slide from its description, describe the slide, suggest meanings. The slide size dialog can
+  ask it to recompose a slide; a rule can have its placements written from its instruction.
+- It cannot run code, create pictures, play or edit animations, or handle PowerPoint files.
+- The conversation lasts as long as the window and the document; it is not saved.
+
 ## Saving and unsaved work
 
 - **Save as…** stores a folder or a `.storypoint` ZIP file in the workspace. Opening or creating a document with
@@ -109,6 +152,13 @@ Open **Pages**. What you see is what is exported.
 
 ```text
 dotnet test
+```
+
+Tests that call a real model are skipped. To run them (they cost money), set `STORYPOINT_AI_CONFIG` to a JSON file
+with an `AzureAIFoundry` section, then:
+
+```text
+dotnet test --filter-class "StoryPoint.Tests.RealAssistantTests" --output Detailed
 ```
 
 ### Browser check

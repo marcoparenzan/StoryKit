@@ -21,9 +21,9 @@
             {
                 <div class="sp-choices">
                     <p>The surface changes. What happens to the content?</p>
-                    <label><input type="radio" name="resize" checked="@(mode == ResizeMode.Keep)" @onchange="() => mode = ResizeMode.Keep" /> Keep it as it is</label>
-                    <label><input type="radio" name="resize" checked="@(mode == ResizeMode.Scale)" @onchange="() => mode = ResizeMode.Scale" /> Scale it proportionally</label>
-                    <label class="sp-disabled"><input type="radio" name="resize" disabled /> Ask the assistant to recompose it (not available yet)</label>
+                    <label><input type="radio" name="resize" checked="@(!recompose && mode == ResizeMode.Keep)" @onchange="() => (mode, recompose) = (ResizeMode.Keep, false)" /> Keep it as it is</label>
+                    <label><input type="radio" name="resize" checked="@(!recompose && mode == ResizeMode.Scale)" @onchange="() => (mode, recompose) = (ResizeMode.Scale, false)" /> Scale it proportionally</label>
+                    <label class="@(Editor.AssistantUnavailable is null ? "" : "sp-disabled")"><input type="radio" name="resize" checked="@recompose" disabled="@(Editor.AssistantUnavailable is not null || Editor.AssistantBusy)" @onchange="() => (mode, recompose) = (ResizeMode.Keep, true)" /> Ask the assistant to recompose it@(Editor.AssistantUnavailable is null ? "" : " (not configured)")</label>
                 </div>
             }
             <label><input type="checkbox" @bind="useForNew" /> Use this size for new slides</label>
@@ -71,6 +71,9 @@
 
 @code {
     [Parameter] public EventCallback Close { get; set; }
+    [Parameter] public EventCallback<string> Recompose { get; set; }
+
+    private bool recompose;
 
     private string title = "";
     private double width, height;
@@ -107,6 +110,8 @@
         if (size != slide.Size) commands.Add(new ResizeSlide(slide.Id, size, mode));
         if (useForNew && size != Editor.Session.Story.Metadata.DefaultSlideSize) commands.Add(new SetDefaultSlideSize(size));
 
-        if (commands.Count == 0 || Editor.Execute("Slide properties", [.. commands])) await Close.InvokeAsync();
+        if (commands.Count != 0 && !Editor.Execute("Slide properties", [.. commands])) return;
+        if (recompose && size != slide.Size) await Recompose.InvokeAsync(slide.Id);
+        else await Close.InvokeAsync();
     }
 }

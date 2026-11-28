@@ -115,6 +115,11 @@ export async function download(name, stream) {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+// Keeps the newest message of the chat in sight.
+export function scrollToEnd(element) {
+    if (element) element.scrollTop = element.scrollHeight;
+}
+
 // ---- the editor ----
 
 export function attach(root, dotnet) {
@@ -240,6 +245,12 @@ export function attach(root, dotnet) {
         const ctrl = event.ctrlKey || event.metaKey;
         const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
         const target = event.target.closest ? event.target : null;
+        // In the chat, Enter sends and Shift+Enter starts a new line.
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && target && target.matches('.sp-chat textarea')) {
+            event.preventDefault();
+            target.closest('.sp-chat').querySelector('[data-send]').click();
+            return;
+        }
         // While presenting, the keys move through the slides; focused buttons must not react to them.
         if (root.querySelector('.sp-presentation')) {
             if (!ctrl && presentationKeys.has(key)) {

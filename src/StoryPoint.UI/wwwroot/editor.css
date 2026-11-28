@@ -148,3 +148,22 @@ input[type="color"] { width: 30px; height: 26px; padding: 1px; }
 .sp-controls { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 20px; background: rgb(20 24 30 / 80%); color: #fff; opacity: 0.35; transition: opacity 0.2s; white-space: nowrap; }
 .sp-controls:hover, .sp-controls:focus-within { opacity: 1; }
 .sp-controls button { background: transparent; color: #fff; border-color: rgb(255 255 255 / 35%); }
+
+/* Views and the assistant beside them */
+.sp-body { flex: 1; display: flex; min-height: 0; }
+.sp-view { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.sp-chat { width: 360px; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--bar); border-left: 1px solid var(--line); }
+.sp-chat header { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.sp-chat header .sp-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-chat-log { flex: 1; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.sp-chat-log > p { margin: 0; }
+.sp-message-bubble { background: var(--bg); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 95%; flex: none; }
+.sp-message-bubble.user { align-self: flex-end; background: #dceef7; }
+.sp-message-bubble.failed { background: #fdecea; }
+.sp-message-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sp-message-bubble ul { margin: 4px 0 0; padding-left: 18px; }
+.sp-busy { display: flex; align-items: center; gap: 10px; color: var(--faint); flex: none; }
+.sp-quick { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px 0; }
+.sp-chat-input { display: flex; gap: 6px; padding: 8px 10px 10px; align-items: flex-end; }
+.sp-chat-input textarea { flex: 1; resize: vertical; }
+@media (max-width: 1000px) { .sp-chat { width: 280px; } }

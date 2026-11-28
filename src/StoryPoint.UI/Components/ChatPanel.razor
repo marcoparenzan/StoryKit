@@ -1,0 +1,143 @@
+@* The conversation with the assistant, in an area that can be closed. *@
+@implements IAsyncDisposable
+@inject EditorController Editor
+@inject IPdfExporter Exporter
+@inject IJSRuntime Js
+
+<aside class="sp-chat" aria-label="Assistant">
+    <header>
+        <strong>Assistant</strong>
+        <span class="sp-hint sp-grow">@(Editor.AssistantUnavailable is null ? Editor.AssistantName : "")</span>
+        <button type="button" title="Forget the conversation" disabled="@(Editor.Chat.Count == 0 || Editor.AssistantBusy)" @onclick="Editor.ClearChat">Clear</button>
+        <button type="button" title="Close the assistant" aria-label="Close the assistant" @onclick="Close">✕</button>
+    </header>
+
+    <div class="sp-chat-log" @ref="log" aria-live="polite">
+        @if (Editor.AssistantUnavailable is { } reason)
+        {
+            <p class="sp-hint">@reason</p>
+        }
+        else if (Editor.Chat.Count == 0)
+        {
+            <p class="sp-hint">Ask for changes in your words: “Create a square slide”, “Move the title to the top”, “Reformat all the C# code”, “Put these slides on A4”. Every answer that changes the document can be undone.</p>
+            <p class="sp-hint">Your message and the content of the document are sent to the model service configured on this computer.</p>
+        }
+        @foreach (var entry in Editor.Chat)
+        {
+            <div class="sp-message-bubble @(entry.FromUser ? "user" : "") @(entry.Failed ? "failed" : "")">
+                <div class="sp-message-text">@entry.Text</div>
+                @if (entry.Actions.Count > 0)
+                {
+                    <details>
+                        <summary>@entry.Actions.Count change(s) applied</summary>
+                        <ul>
+                            @foreach (var action in entry.Actions)
+                            {
+                                <li>@action</li>
+                            }
+                        </ul>
+                    </details>
+                }
+                @if (Editor.CanUndo(entry))
+                {
+                    <button type="button" @onclick="Editor.Undo">↶ Undo these changes</button>
+                }
+                @if (entry.Tokens > 0)
+                {
+                    <small class="sp-hint">@entry.Tokens.ToString("N0") tokens</small>
+                }
+                @if (entry.OfferPdf)
+                {
+                    <button type="button" class="primary" @onclick="Download">Download PDF</button>
+                }
+            </div>
+        }
+        @if (Editor.AssistantBusy)
+        {
+            <div class="sp-busy" role="status">
+                <span>@Editor.AssistantActivity…</span>
+                <button type="button" @onclick="Editor.StopAssistant">Stop</button>
+            </div>
+        }
+    </div>
+
+    @if (Editor.AssistantUnavailable is null)
+    {
+        <div class="sp-quick">
+            <button type="button" disabled="@(Editor.AssistantBusy || Editor.Slide.Description is not { IsEmpty: false })"
+                    title="Needs a description of the current slide" @onclick="() => Run(Editor.GenerateFromDescription)">Generate slide from description</button>
+            <button type="button" disabled="@(Editor.AssistantBusy || !Editor.HasSlide)" @onclick="() => Run(Editor.DescribeSlide)">Describe this slide</button>
+            <button type="button" disabled="@(Editor.AssistantBusy || !Editor.HasSlide)" @onclick="() => Run(Editor.SuggestMeanings)">Suggest meanings</button>
+        </div>
+        <div class="sp-chat-input">
+            <textarea rows="3" aria-label="Message to the assistant" placeholder="Ask for a change… (Enter sends, Shift+Enter new line)"
+                      @bind="message" @bind:event="oninput"></textarea>
+            <button type="button" class="primary" data-send disabled="@(Editor.AssistantBusy || string.IsNullOrWhiteSpace(message))" @onclick="Send">Send</button>
+        </div>
+    }
+</aside>
+
+@code {
+    /// <summary>Changes at every render of the parent, so that the panel is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    /// <summary>Runs a request after the text being edited on the canvas has been stored.</summary>
+    [Parameter, EditorRequired] public Func<Func<Task>, Task> Run { get; set; } = default!;
+
+    private ElementReference log;
+    private IJSObjectReference? module;
+    private string message = "";
+    private (int Count, string? Activity) shown;
+
+    private Task Send()
+    {
+        if (Editor.AssistantBusy || string.IsNullOrWhiteSpace(message)) return Task.CompletedTask;
+        var text = message;
+        message = "";
+        return Run(() => Editor.AskAsync(text));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var now = (Editor.Chat.Count, Editor.AssistantActivity);
+        if (now == shown) return;
+        shown = now;
+        try
+        {
+            module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryPoint.UI/editor.js");
+            await module.InvokeVoidAsync("scrollToEnd", log);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser went away while rendering.
+        }
+    }
+
+    private async Task Download()
+    {
+        if (Editor.ExportPdf(Exporter) is not { } result) return;
+        try
+        {
+            module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryPoint.UI/editor.js");
+            using var stream = new MemoryStream(result.Bytes);
+            using var reference = new DotNetStreamReference(stream);
+            await module.InvokeVoidAsync("download", FileNames.Pdf(Editor.Session.Story.Metadata.Title), reference);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser went away before receiving the file.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (module is not null) await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Nothing left to release.
+        }
+    }
+}

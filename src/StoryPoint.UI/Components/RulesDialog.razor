@@ -28,7 +28,7 @@
             <label class="sp-block">Instruction in your words
                 <textarea rows="2" @bind="draft.Prompt" placeholder="Titles at the top left; code on the right, explanation on the left"></textarea>
             </label>
-            <p class="sp-hint">The instruction is kept as a note. Only the placements below are applied; the assistant that writes them from the instruction is not available yet.</p>
+            <p class="sp-hint">The instruction is kept as a note. Only the placements below are applied; the assistant can write them from the instruction.</p>
             <div class="sp-row">
                 <label>Applies to
                     <select value="@draft.Scope" @onchange="e => ChangeScope(Enum.Parse<RuleScope>((string)e.Value!))">
@@ -110,6 +110,10 @@
         else
         {
             <button type="button" class="primary" @onclick="Save">Save rule</button>
+        @if (Editor.AssistantUnavailable is null)
+        {
+            <button type="button" disabled="@(Editor.AssistantBusy || string.IsNullOrWhiteSpace(draft.Prompt))" @onclick="SaveAndAsk">Write the placements from the instruction</button>
+        }
             <button type="button" @onclick="() => draft = null">Back</button>
         }
     </Buttons>
@@ -137,6 +141,14 @@
     }
 
     [Parameter] public EventCallback Close { get; set; }
+    [Parameter] public EventCallback<string> WriteRule { get; set; }
+
+    private async Task SaveAndAsk()
+    {
+        var id = draft!.Original.Id;
+        Save();
+        if (draft is null) await WriteRule.InvokeAsync(id);
+    }
 
     private Draft? draft;
     private string? problem;

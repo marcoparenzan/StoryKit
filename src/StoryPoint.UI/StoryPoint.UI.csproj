@@ -5,5 +5,6 @@
     <ProjectReference Include="../StoryPoint.Application/StoryPoint.Application.csproj" />
     <ProjectReference Include="../StoryPoint.Rendering/StoryPoint.Rendering.csproj" />
     <ProjectReference Include="../StoryPoint.Rules/StoryPoint.Rules.csproj" />
+    <ProjectReference Include="../StoryPoint.AI/StoryPoint.AI.csproj" />
   </ItemGroup>
 </Project>

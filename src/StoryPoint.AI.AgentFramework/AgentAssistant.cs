@@ -1,0 +1,86 @@
+using System.ClientModel;
+using Microsoft.Agents.AI;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Configuration;
+using OpenAI;
+
+namespace StoryPoint.AI.AgentFramework;
+
+/// <summary>The conversation is run by Microsoft Agent Framework over any chat client.</summary>
+public sealed class AgentAssistant : IAssistant
+{
+    /// <summary>How many times the model may come back after calling tools within one turn.</summary>
+    public const int MaxRounds = 30;
+
+    private readonly IChatClient client;
+
+    public AgentAssistant(IChatClient client, string name)
+    {
+        // Tools run one at a time: they share the draft of the turn.
+        this.client = client.AsBuilder()
+            .UseFunctionInvocation(configure: f =>
+            {
+                f.MaximumIterationsPerRequest = MaxRounds;
+                f.AllowConcurrentInvocation = false;
+            })
+            .Build();
+        Name = name;
+    }
+
+    public string? Unavailable => null;
+    public string Name { get; }
+
+    public async Task<AssistantReply> ReplyAsync(string instructions, IReadOnlyList<ChatTurn> conversation, IReadOnlyList<AITool> tools,
+        CancellationToken cancellationToken)
+    {
+        var agent = new ChatClientAgent(client, instructions: instructions, name: "StoryPoint", tools: [.. tools]);
+        var messages = conversation.Select(t => new ChatMessage(t.FromUser ? ChatRole.User : ChatRole.Assistant, t.Text)).ToList();
+        var response = await agent.RunAsync(messages, cancellationToken: cancellationToken);
+        return new AssistantReply(response.Text, response.Usage?.InputTokenCount ?? 0, response.Usage?.OutputTokenCount ?? 0);
+    }
+}
+
+/// <summary>
+/// Models deployed on Azure AI Foundry, through its OpenAI-compatible interface. Settings, all outside the document
+/// and the repository: <c>AzureAIFoundry:Endpoint</c>, <c>AzureAIFoundry:ApiKey</c>, <c>AzureAIFoundry:ModelId</c>
+/// and optionally <c>AzureAIFoundry:Api</c> ("responses", the default, or "chat").
+/// </summary>
+public static class FoundryAssistant
+{
+    public const string Section = "AzureAIFoundry";
+
+    public static IAssistant Create(IConfiguration configuration)
+    {
+        var settings = configuration.GetSection(Section);
+        var (endpoint, key, model) = (settings["Endpoint"], settings["ApiKey"], settings["ModelId"]);
+        var missing = new[] { ("Endpoint", endpoint), ("ApiKey", key), ("ModelId", model) }
+            .Where(s => string.IsNullOrWhiteSpace(s.Item2)).Select(s => $"{Section}:{s.Item1}").ToList();
+        if (missing.Count > 0)
+            return new UnavailableAssistant($"The assistant is not configured. Missing: {string.Join(", ", missing)}. See USAGE.md.");
+        if (!Uri.TryCreate(endpoint!.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            return new UnavailableAssistant($"{Section}:Endpoint must be an https address.");
+
+        var openAi = new OpenAIClient(new ApiKeyCredential(key!),
+            new OpenAIClientOptions { Endpoint = OpenAiEndpoint(uri), NetworkTimeout = TimeSpan.FromMinutes(5) });
+        // Recent GPT deployments accept tools only on the Responses interface.
+#pragma warning disable OPENAI001
+        var chat = string.Equals(settings["Api"], "chat", StringComparison.OrdinalIgnoreCase)
+            ? openAi.GetChatClient(model).AsIChatClient()
+            : openAi.GetResponsesClient().AsIChatClient(model);
+#pragma warning restore OPENAI001
+        return new AgentAssistant(chat, model!);
+    }
+
+    /// <summary>
+    /// A project address (…/api/projects/name) has no model routes under it: they are on the resource, at /openai/v1/.
+    /// </summary>
+    public static Uri OpenAiEndpoint(Uri uri)
+    {
+        if (uri.Host.EndsWith(".services.ai.azure.com", StringComparison.OrdinalIgnoreCase)
+            && uri.AbsolutePath.StartsWith("/api/projects/", StringComparison.OrdinalIgnoreCase))
+            return new Uri($"{uri.Scheme}://{uri.Authority}/openai/v1/");
+        var address = uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
+        if (!address.EndsWith("/openai/v1", StringComparison.OrdinalIgnoreCase)) address += "/openai/v1";
+        return new Uri(address + "/");
+    }
+}

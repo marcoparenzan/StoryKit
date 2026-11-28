@@ -25,10 +25,15 @@ public sealed partial class EditorController
     private readonly DocumentLocks? locks;
     private readonly RecoveryStore? store;
 
+    private readonly AI.AssistantTurn? assistant;
+
     /// <param name="locks">Shared by all the editors of a process.</param>
     /// <param name="store">Where copies of unsaved work are kept; none are made without it.</param>
-    public EditorController(Workspace workspace, DocumentLocks? locks = null, RecoveryStore? store = null)
+    /// <param name="assistant">The chat assistant; without it the chat explains that none is configured.</param>
+    public EditorController(Workspace workspace, DocumentLocks? locks = null, RecoveryStore? store = null,
+        AI.AssistantTurn? assistant = null)
     {
+        this.assistant = assistant;
         Workspace = workspace;
         this.locks = locks;
         this.store = store;
@@ -84,6 +89,10 @@ public sealed partial class EditorController
         OpenElsewhere = session.Location is not null && locks?.TryHold(this, session.Location) == false;
         ChangedOnDisk = false;
         recovery?.Track(session, () => DocumentName, recovered);
+        // The conversation was about the previous document.
+        asking?.Cancel();
+        asking = null;
+        chat.Clear();
         Mode = EditorMode.Slide;
         slideSelection.Clear();
         EditVersion++;

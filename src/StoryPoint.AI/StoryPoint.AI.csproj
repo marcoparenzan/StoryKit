@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../StoryPoint.Application/StoryPoint.Application.csproj" />
+    <ProjectReference Include="../StoryPoint.Rules/StoryPoint.Rules.csproj" />
+    <ProjectReference Include="../StoryPoint.Layout/StoryPoint.Layout.csproj" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="10.11.0" />
+  </ItemGroup>
+</Project>

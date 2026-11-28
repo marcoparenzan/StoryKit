@@ -1,8 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>storypoint-server</UserSecretsId>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../StoryPoint.UI/StoryPoint.UI.csproj" />
     <ProjectReference Include="../StoryPoint.Highlighting/StoryPoint.Highlighting.csproj" />
     <ProjectReference Include="../StoryPoint.Export.Pdf/StoryPoint.Export.Pdf.csproj" />
+    <ProjectReference Include="../StoryPoint.AI.AgentFramework/StoryPoint.AI.AgentFramework.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="../../assets/fonts/*" Link="fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

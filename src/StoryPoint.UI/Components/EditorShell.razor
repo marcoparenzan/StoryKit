@@ -86,8 +86,12 @@
         <button type="button" @onclick="() => Show(Dialog.Styles)">Styles…</button>
         <button type="button" @onclick="() => Show(Dialog.Rules)">Rules…</button>
         <button type="button" @onclick="() => Show(Dialog.Find)">Find…</button>
+        <span class="sp-separator"></span>
+        <button type="button" class="@(chatOpen ? "on" : "")" aria-expanded="@(chatOpen ? "true" : "false")" @onclick="() => chatOpen = !chatOpen">✦ Assistant</button>
     </div>
 
+    <div class="sp-body">
+    <div class="sp-view">
     @if (Editor.Mode == EditorMode.Slide)
     {
         <PropertyBar Do="Do" Format="FormatText" Paragraph="FormatParagraph" ToggleFormat="Toggle" EditCode="() => Show(Dialog.Code)" />
@@ -130,6 +134,12 @@
     {
         <PageView Revision="++revision" EditBorder="() => Show(Dialog.Border)" />
     }
+    </div>
+    @if (chatOpen)
+    {
+        <ChatPanel Revision="++revision" Run="Ask" Close="() => chatOpen = false" />
+    }
+    </div>
 
     <div class="sp-bar sp-status">
         <input class="sp-title" aria-label="Document title" value="@Editor.Session.Story.Metadata.Title"
@@ -254,7 +264,7 @@
             break;
 
         case Dialog.Slide:
-            <SlideDialog Close="CloseDialog" />
+            <SlideDialog Close="CloseDialog" Recompose="id => Ask(() => Editor.Recompose(id))" />
             break;
 
         case Dialog.Styles:
@@ -274,7 +284,7 @@
             break;
 
         case Dialog.Rules:
-            <RulesDialog Close="CloseDialog" />
+            <RulesDialog Close="CloseDialog" WriteRule="id => Ask(() => Editor.WriteRule(id))" />
             break;
 
         case Dialog.Find:
@@ -320,6 +330,20 @@
         Editor.Mode != EditorMode.Slide
             ? (Editor.SlideSelection.Count == 1 ? Editor.SlideSelection[0] : null)
             : (Editor.HasSlide ? Editor.Slide.Id : null);
+
+    // ───── assistant ─────
+
+    private bool chatOpen;
+
+    /// <summary>Shows the chat and sends a request, after storing the text being edited.</summary>
+    private async Task Ask(Func<Task> request)
+    {
+        chatOpen = true;
+        CloseDialog();
+        await Do(() => { });
+        await request();
+        StateHasChanged();
+    }
 
     // ───── presentation ─────
 

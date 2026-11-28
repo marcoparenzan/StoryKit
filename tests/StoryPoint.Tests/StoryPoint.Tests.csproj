@@ -6,10 +6,12 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.3" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0" />
     <ProjectReference Include="../../src/StoryPoint.Application/StoryPoint.Application.csproj" />
     <ProjectReference Include="../../src/StoryPoint.Highlighting/StoryPoint.Highlighting.csproj" />
     <ProjectReference Include="../../src/StoryPoint.UI/StoryPoint.UI.csproj" />
     <ProjectReference Include="../../src/StoryPoint.Export.Pdf/StoryPoint.Export.Pdf.csproj" />
+    <ProjectReference Include="../../src/StoryPoint.AI.AgentFramework/StoryPoint.AI.AgentFramework.csproj" />
   </ItemGroup>
   <ItemGroup><Using Include="Xunit" /></ItemGroup>
 </Project>

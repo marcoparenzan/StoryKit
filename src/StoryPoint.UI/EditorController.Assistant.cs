@@ -1,0 +1,135 @@
+using StoryPoint.AI;
+
+namespace StoryPoint.UI;
+
+/// <summary>A message shown in the chat. The history belongs to the window, not to the document.</summary>
+public sealed record ChatEntry(bool FromUser, string Text)
+{
+    /// <summary>The changes that were applied because of this answer.</summary>
+    public IReadOnlyList<string> Actions { get; init; } = [];
+    public bool Failed { get; init; }
+    public bool OfferPdf { get; init; }
+    /// <summary>Tokens the service counted for this answer.</summary>
+    public long Tokens { get; init; }
+    /// <summary>The document version right after the changes: they can be undone from the chat while it is current.</summary>
+    public long? AppliedVersion { get; init; }
+}
+
+public sealed partial class EditorController
+{
+    private const int MessageLimit = 20_000;
+
+    private readonly List<ChatEntry> chat = [];
+    private CancellationTokenSource? asking;
+
+    public IReadOnlyList<ChatEntry> Chat => chat;
+    public bool AssistantBusy => asking is not null;
+    /// <summary>What the assistant is doing right now.</summary>
+    public string? AssistantActivity { get; private set; }
+    public string? AssistantUnavailable => assistant is null ? "No assistant is configured." : assistant.Assistant.Unavailable;
+    public string AssistantName => assistant?.Assistant.Name ?? "";
+
+    /// <summary>Raised with the error of a failed turn, for the log of the host.</summary>
+    public event Action<Exception>? AssistantFailed;
+
+    /// <summary>
+    /// Sends a message. The changes the assistant makes are applied together at the end, as one step, and only if the
+    /// parts of the document they touch have not changed meanwhile.
+    /// </summary>
+    public async Task AskAsync(string message)
+    {
+        message = message.Trim();
+        if (message.Length == 0 || AssistantBusy || AssistantUnavailable is not null) return;
+        if (message.Length > MessageLimit)
+        {
+            Report("The message is too long.", error: true);
+            return;
+        }
+
+        var session = Session;
+        var context = new AssistantContext(Mode.ToString().ToLowerInvariant(), HasSlide ? Slide.Id : null, [.. selection], [.. slideSelection]);
+        var history = chat.Where(e => !e.Failed).Select(e => new ChatTurn(e.FromUser, e.Text)).ToList();
+        chat.Add(new ChatEntry(true, message));
+        using var cancellation = asking = new CancellationTokenSource();
+        AssistantActivity = "Thinking";
+        Notify();
+        try
+        {
+            var (story, version) = (session.Story, session.Version);
+            var result = await assistant!.RunAsync(story, version, context, history, message, activity =>
+            {
+                AssistantActivity = activity;
+                Notify();
+            }, cancellation.Token);
+            // Another document was opened meanwhile: the answer is about one that is gone.
+            if (!ReferenceEquals(session, Session)) return;
+
+            var tokens = result.InputTokens + result.OutputTokens;
+            if (result.Batch is not { } batch) chat.Add(new ChatEntry(false, result.Text) { OfferPdf = result.PdfRequested, Tokens = tokens });
+            else
+            {
+                var outcome = session.Execute(batch);
+                if (!outcome.Success)
+                    chat.Add(new ChatEntry(false, $"Nothing was changed: the document changed while I was working. Ask again. ({outcome.Error})") { Failed = true });
+                else
+                {
+                    Prune();
+                    EditVersion++;
+                    chat.Add(new ChatEntry(false, result.Text) { Actions = result.Actions, AppliedVersion = session.Version, OfferPdf = result.PdfRequested, Tokens = tokens });
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            if (ReferenceEquals(session, Session)) chat.Add(new ChatEntry(false, "Stopped. Nothing was changed.") { Failed = true });
+        }
+        // A provider can fail in many ways (network, quota, refusal); none of them may end the editor.
+        catch (Exception e)
+        {
+            AssistantFailed?.Invoke(e);
+            var reason = e.Message.ReplaceLineEndings(" ");
+            if (ReferenceEquals(session, Session))
+                chat.Add(new ChatEntry(false, $"The assistant could not answer. Nothing was changed. {(reason.Length > 300 ? reason[..300] + "…" : reason)}") { Failed = true });
+        }
+        finally
+        {
+            if (ReferenceEquals(asking, cancellation)) asking = null;
+            AssistantActivity = null;
+            Notify();
+        }
+    }
+
+    public void StopAssistant() => asking?.Cancel();
+
+    public void ClearChat()
+    {
+        chat.Clear();
+        Notify();
+    }
+
+    /// <summary>Whether the changes of an answer are the last thing that happened to the document.</summary>
+    public bool CanUndo(ChatEntry entry) => entry.AppliedVersion == Session.Version;
+
+    // ───── requests made from other parts of the editor ─────
+
+    private Task AskFromButton(string request) => AskAsync(request + " Reply in the language of the document.");
+
+    public Task GenerateFromDescription() => AskFromButton(
+        $"Generate the content of slide {Slide.Id} from its description: add or update objects so that the slide shows what the " +
+        "description says. Keep the objects that are already there unless they contradict it.");
+
+    public Task DescribeSlide() => AskFromButton(
+        $"Write or update the description of slide {Slide.Id} from what it shows. Do not change anything else.");
+
+    public Task SuggestMeanings() => AskFromButton(
+        $"Give a meaning (role, short description, relations) to the objects of slide {Slide.Id} that lack one. " +
+        "Do not change meanings already set, or anything else.");
+
+    public Task Recompose(string slideId) => AskFromButton(
+        $"The surface of slide {slideId} now has a different size and the objects were left where they were. " +
+        "Rearrange and resize them so that the slide is well composed for the new proportions. Keep their content.");
+
+    public Task WriteRule(string ruleId) => AskFromButton(
+        $"Read rule {ruleId} and set its structured placements (and condition) from its instruction, keeping the instruction " +
+        "and scope. Save it without applying it.");
+}
