@@ -4,6 +4,7 @@
     <Project Path="src/StoryPoint.Format/StoryPoint.Format.csproj" />
     <Project Path="src/StoryPoint.Geometry/StoryPoint.Geometry.csproj" />
     <Project Path="src/StoryPoint.Commands/StoryPoint.Commands.csproj" />
+    <Project Path="src/StoryPoint.Rules/StoryPoint.Rules.csproj" />
     <Project Path="src/StoryPoint.Application/StoryPoint.Application.csproj" />
     <Project Path="src/StoryPoint.Text/StoryPoint.Text.csproj" />
     <Project Path="src/StoryPoint.Rendering/StoryPoint.Rendering.csproj" />

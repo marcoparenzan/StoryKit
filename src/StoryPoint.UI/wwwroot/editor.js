@@ -1,5 +1,109 @@
-// Browser-only parts of the editor: pointer and keyboard events, and the text editing surface.
+// Browser-only parts of the editor: pointer and keyboard events, drag and drop support, and text editing surfaces.
 // All geometry and all document logic live in C#.
+
+// ---- text editing surfaces (the one on the canvas and the fields of dialogs) ----
+
+const surfaces = '.sp-text-editor, .sp-rich';
+
+// Visits text and line breaks of a paragraph in order. A final <br> only keeps an empty line visible.
+function walk(block, visit) {
+    let last = block;
+    while (last.lastChild) last = last.lastChild;
+    const visitNode = node => {
+        if (node.nodeType === Node.TEXT_NODE) visit(node, node.data);
+        else if (node.nodeName === 'BR') { if (node !== last) visit(node, '\n'); }
+        else node.childNodes.forEach(visitNode);
+    };
+    visitNode(block);
+}
+
+function blocks(text) {
+    return [...text.childNodes].filter(n => n.nodeType === Node.ELEMENT_NODE || (n.nodeType === Node.TEXT_NODE && n.data.length));
+}
+
+function position(list, node, offset) {
+    const index = list.findIndex(b => b === node || b.contains(node));
+    if (index < 0) return null;
+    const range = document.createRange();
+    range.setStart(node, offset);
+    let count = 0;
+    walk(list[index], (child, value) => {
+        if (child === node) count += child.nodeType === Node.TEXT_NODE ? offset : 0;
+        else if (range.comparePoint(child, 0) < 0) count += value.length;
+    });
+    return { paragraph: index, offset: count };
+}
+
+function selectedRange(text) {
+    const selection = document.getSelection();
+    if (!selection.rangeCount || !text.contains(selection.anchorNode) || !text.contains(selection.focusNode)) return null;
+    const range = selection.getRangeAt(0);
+    const list = blocks(text);
+    if (!list.length) return null;
+    const length = block => {
+        let count = 0;
+        walk(block, (_, value) => { count += value.length; });
+        return count;
+    };
+    // A selection of the whole surface starts and ends on the surface itself.
+    const resolve = (node, offset) => {
+        if (node !== text) return position(list, node, offset);
+        if (offset >= text.childNodes.length) return { paragraph: list.length - 1, offset: length(list[list.length - 1]) };
+        return { paragraph: Math.max(list.indexOf(text.childNodes[offset]), 0), offset: 0 };
+    };
+    const start = resolve(range.startContainer, range.startOffset);
+    const end = resolve(range.endContainer, range.endOffset);
+    if (!start || !end) return null;
+    return { startParagraph: start.paragraph, startOffset: start.offset, endParagraph: end.paragraph, endOffset: end.offset };
+}
+
+// The paragraphs of a surface, each run tagged with the element it came from, and the selected range.
+export function readElement(text) {
+    if (!text) return null;
+    const paragraphs = blocks(text).map(block => {
+        const runs = [];
+        walk(block, (node, value) => {
+            const parent = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+            const span = parent && parent.closest('[data-r]');
+            runs.push({ text: value, source: span && text.contains(span) ? span.dataset.r : null });
+        });
+        const source = block.dataset && block.dataset.p !== undefined ? Number(block.dataset.p) : null;
+        return { source, runs };
+    });
+    return { paragraphs, range: selectedRange(text) ?? text.lastRange ?? null };
+}
+
+function point(list, paragraph, offset) {
+    const block = list[Math.min(paragraph, list.length - 1)];
+    let result = null;
+    let count = 0;
+    walk(block, (node, value) => {
+        if (!result && node.nodeType === Node.TEXT_NODE && offset <= count + value.length) result = [node, offset - count];
+        count += value.length;
+    });
+    return result ?? [block, block.childNodes.length];
+}
+
+// Focuses a surface and selects a range of it, or all of it.
+export function focusElement(text, range) {
+    if (!text) return;
+    text.focus({ preventScroll: true });
+    const list = blocks(text);
+    if (!list.length) return;
+    const selection = document.getSelection();
+    const dom = document.createRange();
+    if (range) {
+        dom.setStart(...point(list, range.startParagraph, range.startOffset));
+        dom.setEnd(...point(list, range.endParagraph, range.endOffset));
+    } else {
+        dom.selectNodeContents(text);
+    }
+    selection.removeAllRanges();
+    selection.addRange(dom);
+    text.lastRange = range;
+}
+
+// ---- the editor ----
 
 export function attach(root, dotnet) {
     const queue = [];
@@ -8,7 +112,6 @@ export function attach(root, dotnet) {
     // The mapping from screen to slide is fixed for the whole gesture, even if the page moves meanwhile.
     let frozen = null;
     let lastDown = { time: 0, x: 0, y: 0 };
-    let lastRange = null;
     let dirty = false;
 
     // Events are delivered one at a time and in order; consecutive moves are merged.
@@ -30,17 +133,18 @@ export function attach(root, dotnet) {
 
     const canvas = () => root.querySelector('svg.sp-canvas');
     const editor = () => root.querySelector('.sp-text-editor');
+    const readText = () => readElement(editor());
 
     function pointer(event) {
         const svg = canvas();
         const matrix = frozen ?? svg.getScreenCTM();
-        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+        const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
         const chain = [];
         for (let node = event.target; node && node !== svg && node !== root; node = node.parentNode)
             if (node.dataset && node.dataset.id) chain.push(node.dataset.id);
         const handle = event.target.closest ? event.target.closest('[data-handle]') : null;
         return {
-            x: point.x, y: point.y,
+            x: at.x, y: at.y,
             topId: chain.length ? chain[chain.length - 1] : null,
             deepId: chain.length ? chain[0] : null,
             handle: handle ? handle.dataset.handle : null,
@@ -85,19 +189,20 @@ export function attach(root, dotnet) {
         frozen = null;
     }
 
-    const editorKeys = new Set(['b', 'i', 'u']);
+    const formatKeys = new Set(['b', 'i', 'u']);
     const shortcuts = new Set(['z', 'y', 'a', 'c', 'x', 'v', 'd', 'g', 's']);
     const plainKeys = new Set(['Delete', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape']);
 
     function onKeyDown(event) {
         const ctrl = event.ctrlKey || event.metaKey;
         const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+        const target = event.target.closest ? event.target : null;
         const text = editor();
         if (text && text.contains(event.target)) {
             if (event.key === 'Escape') {
                 event.preventDefault();
                 send('OnLeaveText', readText());
-            } else if (ctrl && editorKeys.has(key)) {
+            } else if (ctrl && formatKeys.has(key)) {
                 event.preventDefault();
                 send('OnToggle', key);
             } else if (ctrl && key === 's') {
@@ -106,10 +211,16 @@ export function attach(root, dotnet) {
             }
             return;
         }
+        // In a dialog field the buttons do the formatting, so the browser never adds markup of its own.
+        const field = target && target.closest('.sp-rich-field');
+        if (field && ctrl && formatKeys.has(key)) {
+            event.preventDefault();
+            field.querySelector(`[data-format="${key}"]`).click();
+            return;
+        }
         if (ctrl && key === 's') event.preventDefault();
         if (root.querySelector('.sp-backdrop')) return;
         // Fields keep their own editing keys. A list keeps the arrows but not the shortcuts of the editor.
-        const target = event.target.closest ? event.target : null;
         if (target && target.closest('input:not([type=checkbox], [type=radio], [type=color], [type=file]), textarea, [contenteditable="true"]')) return;
         if (!ctrl && target && target.closest('select')) return;
         if (ctrl ? !shortcuts.has(key) : !plainKeys.has(key)) return;
@@ -117,112 +228,31 @@ export function attach(root, dotnet) {
         send('OnKey', { key: event.key, ctrl, shift: event.shiftKey });
     }
 
-    // ---- text editing surface ----
-
-    // Visits text and line breaks of a paragraph in order. A final <br> only keeps an empty line visible.
-    function walk(block, visit) {
-        const last = (() => {
-            let node = block;
-            while (node.lastChild) node = node.lastChild;
-            return node;
-        })();
-        const visitNode = node => {
-            if (node.nodeType === Node.TEXT_NODE) visit(node, node.data);
-            else if (node.nodeName === 'BR') { if (node !== last) visit(node, '\n'); }
-            else node.childNodes.forEach(visitNode);
-        };
-        visitNode(block);
-    }
-
-    function blocks(text) {
-        return [...text.childNodes].filter(n => n.nodeType === Node.ELEMENT_NODE || (n.nodeType === Node.TEXT_NODE && n.data.length));
-    }
-
-    function position(list, node, offset) {
-        const index = list.findIndex(b => b === node || b.contains(node));
-        if (index < 0) return null;
-        const range = document.createRange();
-        range.setStart(node, offset);
-        let count = 0;
-        walk(list[index], (child, value) => {
-            if (child === node) count += child.nodeType === Node.TEXT_NODE ? offset : 0;
-            else if (range.comparePoint(child, 0) < 0) count += value.length;
-        });
-        return { paragraph: index, offset: count };
-    }
-
-    function selectedRange() {
-        const text = editor();
-        const selection = document.getSelection();
-        if (!text || !selection.rangeCount || !text.contains(selection.anchorNode) || !text.contains(selection.focusNode)) return null;
-        const range = selection.getRangeAt(0);
-        const list = blocks(text);
-        const start = position(list, range.startContainer, range.startOffset);
-        const end = position(list, range.endContainer, range.endOffset);
-        if (!start || !end) return null;
-        return { startParagraph: start.paragraph, startOffset: start.offset, endParagraph: end.paragraph, endOffset: end.offset };
-    }
-
-    function readText() {
-        const text = editor();
-        if (!text) return null;
-        const paragraphs = blocks(text).map(block => {
-            const runs = [];
-            walk(block, (node, value) => {
-                const parent = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-                const span = parent && parent.closest('[data-r]');
-                runs.push({ text: value, source: span && text.contains(span) ? span.dataset.r : null });
-            });
-            const source = block.dataset && block.dataset.p !== undefined ? Number(block.dataset.p) : null;
-            return { source, runs };
-        });
-        return { paragraphs, range: selectedRange() ?? lastRange };
-    }
-
-    function point(list, paragraph, offset) {
-        const block = list[Math.min(paragraph, list.length - 1)];
-        let result = null;
-        let count = 0;
-        walk(block, (node, value) => {
-            if (!result && node.nodeType === Node.TEXT_NODE && offset <= count + value.length) result = [node, offset - count];
-            count += value.length;
-        });
-        return result ?? [block, block.childNodes.length];
-    }
-
-    function focusText(range) {
-        const text = editor();
-        if (!text) return;
-        text.focus({ preventScroll: true });
-        const list = blocks(text);
-        if (!list.length) return;
-        const selection = document.getSelection();
-        const dom = document.createRange();
-        if (range) {
-            dom.setStart(...point(list, range.startParagraph, range.startOffset));
-            dom.setEnd(...point(list, range.endParagraph, range.endOffset));
-        } else {
-            dom.selectNodeContents(text);
-        }
-        selection.removeAllRanges();
-        selection.addRange(dom);
-        lastRange = range;
-    }
-
+    // Remembers the selection of a surface, which a click on a button or a list takes away.
     function onSelectionChange() {
-        const range = selectedRange();
-        if (range) lastRange = range;
+        const node = document.getSelection().anchorNode;
+        const element = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+        const text = element && element.closest(surfaces);
+        if (!text) return;
+        const range = selectedRange(text);
+        if (range) text.lastRange = range;
     }
 
     // Only plain text comes in, so no foreign markup enters the document.
     function onPaste(event) {
-        if (!event.target.closest || !event.target.closest('.sp-text-editor')) return;
+        if (!event.target.closest || !event.target.closest(surfaces)) return;
         event.preventDefault();
         document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
     }
 
     function onDrop(event) {
-        if (event.target.closest && event.target.closest('.sp-text-editor')) event.preventDefault();
+        if (event.target.closest && event.target.closest(surfaces)) event.preventDefault();
+    }
+
+    // Some browsers start a drag only when it carries data. What is moved is decided in C#.
+    function onDragStart(event) {
+        const tile = event.target.closest && event.target.closest('[data-slide]');
+        if (tile) event.dataTransfer.setData('text/plain', tile.dataset.slide);
     }
 
     function onBeforeUnload(event) {
@@ -232,6 +262,7 @@ export function attach(root, dotnet) {
     root.addEventListener('pointerdown', onPointerDown);
     root.addEventListener('paste', onPaste);
     root.addEventListener('drop', onDrop);
+    root.addEventListener('dragstart', onDragStart);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
@@ -241,12 +272,13 @@ export function attach(root, dotnet) {
 
     return {
         readText,
-        focusText,
+        focusText: range => focusElement(editor(), range),
         setDirty: value => { dirty = value; },
         dispose: () => {
             root.removeEventListener('pointerdown', onPointerDown);
             root.removeEventListener('paste', onPaste);
             root.removeEventListener('drop', onDrop);
+            root.removeEventListener('dragstart', onDragStart);
             window.removeEventListener('pointermove', onPointerMove);
             window.removeEventListener('pointerup', onPointerUp);
             window.removeEventListener('pointercancel', onPointerUp);

@@ -1,0 +1,218 @@
+@inject EditorController Editor
+
+<Modal Title="Rules" Wide="true" Close="Close">
+    <ChildContent>
+        @if (draft is null)
+        {
+            var rules = Editor.Session.Story.Rules;
+            <p class="sp-hint">A rule places and styles objects according to their role. Applying it changes the objects, so the document keeps the result.</p>
+            @if (rules.IsEmpty)
+            {
+                <p>No rule yet.</p>
+            }
+            <ul class="sp-list">
+                @foreach (var rule in rules)
+                {
+                    <li class="sp-row" @key="rule.Id">
+                        <label title="Enabled"><input type="checkbox" checked="@rule.Enabled" @onchange="e => Editor.SaveRule(rule with { Enabled = (bool)e.Value! })" /></label>
+                        <span class="sp-grow"><strong>@Title(rule)</strong> <span class="sp-hint">@Where(rule) · @rule.Apply.Length placement(s)</span></span>
+                        <button type="button" disabled="@(!rule.Enabled)" @onclick="() => Editor.ApplyRules([rule.Id])">Apply</button>
+                        <button type="button" @onclick="() => Edit(rule)">Edit</button>
+                        <button type="button" title="Delete rule" @onclick="() => Editor.DeleteRule(rule.Id)">🗑</button>
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <label class="sp-block">Instruction in your words
+                <textarea rows="2" @bind="draft.Prompt" placeholder="Titles at the top left; code on the right, explanation on the left"></textarea>
+            </label>
+            <p class="sp-hint">The instruction is kept as a note. Only the placements below are applied; the assistant that writes them from the instruction is not available yet.</p>
+            <div class="sp-row">
+                <label>Applies to
+                    <select value="@draft.Scope" @onchange="e => ChangeScope(Enum.Parse<RuleScope>((string)e.Value!))">
+                        <option value="@RuleScope.Document">the whole document</option>
+                        <option value="@RuleScope.Section">one section</option>
+                        <option value="@RuleScope.Slide">one slide</option>
+                    </select>
+                </label>
+                @if (draft.Scope == RuleScope.Section)
+                {
+                    <select @bind="draft.Target" aria-label="Section">
+                        @foreach (var section in Editor.Session.Story.Sections)
+                        {
+                            <option value="@section.Id">@section.Name</option>
+                        }
+                    </select>
+                }
+                else if (draft.Scope == RuleScope.Slide)
+                {
+                    <select @bind="draft.Target" aria-label="Slide">
+                        @foreach (var slide in Editor.Session.Story.Slides)
+                        {
+                            <option value="@slide.Id">@slide.Title</option>
+                        }
+                    </select>
+                }
+                <label>Only slides containing the role <input list="sp-rule-roles" @bind="draft.When" placeholder="any slide" /></label>
+            </div>
+            <datalist id="sp-rule-roles">
+                @foreach (var name in Roles.WellKnown)
+                {
+                    <option value="@name"></option>
+                }
+            </datalist>
+            <table class="sp-table">
+                <thead><tr><th>Role</th><th>Left %</th><th>Top %</th><th>Width %</th><th>Height %</th><th>Style</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var row in draft.Rows)
+                    {
+                        <tr @key="row">
+                            <td><input list="sp-rule-roles" @bind="row.Role" aria-label="Role" /></td>
+                            <td><input class="sp-percent" @bind="row.X" aria-label="Left" /></td>
+                            <td><input class="sp-percent" @bind="row.Y" aria-label="Top" /></td>
+                            <td><input class="sp-percent" @bind="row.Width" aria-label="Width" /></td>
+                            <td><input class="sp-percent" @bind="row.Height" aria-label="Height" /></td>
+                            <td>
+                                <select @bind="row.Style" aria-label="Style">
+                                    <option value="">unchanged</option>
+                                    @foreach (var style in Editor.Session.Story.Styles.Text.Select(s => s.Id).Concat(Editor.Session.Story.Styles.Shapes.Select(s => s.Id)))
+                                    {
+                                        <option value="@style">@style</option>
+                                    }
+                                </select>
+                            </td>
+                            <td><button type="button" title="Remove placement" @onclick="() => draft.Rows.Remove(row)">✕</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <p class="sp-hint">Percentages of the slide, so a rule works for every format. An empty value is left unchanged.</p>
+            <button type="button" @onclick="() => draft.Rows.Add(new Row())">Add placement</button>
+            @if (problem is not null)
+            {
+                <p class="sp-message error">@problem</p>
+            }
+        }
+        @if (draft is null && Editor.Message is { Length: > 0 })
+        {
+            <p class="sp-message @(Editor.MessageIsError ? "error" : "")" role="status">@Editor.Message</p>
+        }
+    </ChildContent>
+    <Buttons>
+        @if (draft is null)
+        {
+            <button type="button" @onclick="() => Edit(null)">New rule</button>
+            <button type="button" class="primary" disabled="@(!Editor.Session.Story.Rules.Any(r => r.Enabled))" @onclick="() => Editor.ApplyRules()">Apply all</button>
+            <button type="button" @onclick="Close">Close</button>
+        }
+        else
+        {
+            <button type="button" class="primary" @onclick="Save">Save rule</button>
+            <button type="button" @onclick="() => draft = null">Back</button>
+        }
+    </Buttons>
+</Modal>
+
+@code {
+    private sealed class Row
+    {
+        public string Role { get; set; } = "";
+        public string X { get; set; } = "";
+        public string Y { get; set; } = "";
+        public string Width { get; set; } = "";
+        public string Height { get; set; } = "";
+        public string Style { get; set; } = "";
+    }
+
+    private sealed class Draft
+    {
+        public required Rule Original { get; init; }
+        public string Prompt { get; set; } = "";
+        public RuleScope Scope { get; set; }
+        public string Target { get; set; } = "";
+        public string When { get; set; } = "";
+        public List<Row> Rows { get; } = [];
+    }
+
+    [Parameter] public EventCallback Close { get; set; }
+
+    private Draft? draft;
+    private string? problem;
+
+    private static string Title(Rule rule) => string.IsNullOrWhiteSpace(rule.Prompt) ? "Rule without text" : rule.Prompt;
+
+    private string Where(Rule rule) => rule.Scope switch
+    {
+        RuleScope.Section => "section " + Editor.Session.Story.Sections.FirstOrDefault(s => s.Id == rule.Target)?.Name,
+        RuleScope.Slide => "slide " + Editor.Session.Story.FindSlide(rule.Target ?? "")?.Title,
+        _ => "whole document",
+    };
+
+    private void Edit(Rule? rule)
+    {
+        var original = rule ?? new Rule { Id = Ids.New("rule") };
+        draft = new Draft
+        {
+            Original = original, Prompt = original.Prompt ?? "", Scope = original.Scope,
+            Target = original.Target ?? "", When = original.WhenSlideHasRole ?? "",
+        };
+        draft.Rows.AddRange(original.Apply.Select(a => new Row
+        {
+            Role = a.Role, X = Percent(a.X), Y = Percent(a.Y), Width = Percent(a.Width), Height = Percent(a.Height), Style = a.Style ?? "",
+        }));
+        if (rule is null) draft.Rows.Add(new Row { Role = "title" });
+        problem = null;
+        Editor.Report("");
+    }
+
+    private void ChangeScope(RuleScope scope)
+    {
+        draft!.Scope = scope;
+        draft.Target = scope switch
+        {
+            RuleScope.Section => Editor.Session.Story.SectionOf(Editor.Slide.Id)?.Id ?? Editor.Session.Story.Sections[0].Id,
+            RuleScope.Slide => Editor.Slide.Id,
+            _ => "",
+        };
+    }
+
+    private static string Percent(double? value) => value is { } v ? Math.Round(v * 100, 3).ToString(CultureInfo.InvariantCulture) : "";
+
+    private bool TryFraction(string text, out double? value)
+    {
+        value = null;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        if (!double.TryParse(text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var percent) || percent is < 0 or > 100) return false;
+        value = percent / 100;
+        return true;
+    }
+
+    private void Save()
+    {
+        var placements = new List<RulePlacement>();
+        foreach (var row in draft!.Rows.Where(r => !string.IsNullOrWhiteSpace(r.Role)))
+        {
+            if (!TryFraction(row.X, out var x) || !TryFraction(row.Y, out var y) || !TryFraction(row.Width, out var width) || !TryFraction(row.Height, out var height))
+            {
+                problem = "Positions and sizes are numbers between 0 and 100.";
+                return;
+            }
+            placements.Add(new RulePlacement
+            {
+                Role = row.Role.Trim(), X = x, Y = y, Width = width, Height = height, Style = row.Style.Length == 0 ? null : row.Style,
+            });
+        }
+        var rule = draft.Original with
+        {
+            Prompt = string.IsNullOrWhiteSpace(draft.Prompt) ? null : draft.Prompt.Trim().ReplaceLineEndings("\n"),
+            Scope = draft.Scope,
+            Target = draft.Scope == RuleScope.Document ? null : draft.Target,
+            WhenSlideHasRole = string.IsNullOrWhiteSpace(draft.When) ? null : draft.When.Trim(),
+            Apply = [.. placements],
+        };
+        if (Editor.SaveRule(rule)) draft = null;
+        else problem = Editor.Message;
+    }
+}

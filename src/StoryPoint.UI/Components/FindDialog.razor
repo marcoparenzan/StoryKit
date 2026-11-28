@@ -1,0 +1,83 @@
+@using StoryPoint.Rules
+@inject EditorController Editor
+
+<Modal Title="Find objects" Wide="true" Close="Close">
+    <ChildContent>
+        <div class="sp-row">
+            <label>Text <input @bind="text" @bind:event="oninput" /></label>
+            <label>Role <input list="sp-find-roles" @bind="role" @bind:event="oninput" /></label>
+            <datalist id="sp-find-roles">
+                @foreach (var name in Roles.WellKnown)
+                {
+                    <option value="@name"></option>
+                }
+            </datalist>
+            <label>Type
+                <select @bind="type">
+                    <option value="">any</option>
+                    @foreach (var name in ObjectQuery.TypeNames)
+                    {
+                        <option value="@name">@name</option>
+                    }
+                </select>
+            </label>
+            <label>Language <input @bind="language" @bind:event="oninput" size="10" /></label>
+            <label>Tag <input @bind="tag" @bind:event="oninput" size="10" /></label>
+            <label>Section
+                <select @bind="section">
+                    <option value="">all</option>
+                    @foreach (var item in Editor.Session.Story.Sections)
+                    {
+                        <option value="@item.Id">@item.Name</option>
+                    }
+                </select>
+            </label>
+            <label><input type="checkbox" @bind="thisSlide" /> This slide only</label>
+        </div>
+        @{ var found = Query.Run(Editor.Session.Story).Take(Limit + 1).ToList(); }
+        <p class="sp-hint" role="status">@(found.Count > Limit ? $"More than {Limit} results; the first {Limit} are shown." : $"{found.Count} result(s).")</p>
+        <ul class="sp-list sp-results">
+            @foreach (var match in found.Take(Limit))
+            {
+                <li @key="match.Object.Id">
+                    <button type="button" @onclick="() => Go(match.Slide.Id, match.Object.Id)">
+                        <strong>@Describe(match.Slide, match.Object)</strong>
+                        <span>@match.Section.Name</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    </ChildContent>
+    <Buttons><button type="button" @onclick="Close">Close</button></Buttons>
+</Modal>
+
+@code {
+    private const int Limit = 100;
+
+    [Parameter] public EventCallback Close { get; set; }
+
+    private string text = "", role = "", type = "", language = "", tag = "", section = "";
+    private bool thisSlide;
+
+    private ObjectQuery Query => new()
+    {
+        Text = text, Role = role, Type = type, Language = language, Tag = tag,
+        SectionId = section.Length == 0 ? null : section,
+        SlideId = thisSlide ? Editor.Slide.Id : null,
+    };
+
+    /// <summary>One line that identifies an object.</summary>
+    public static string Describe(Slide slide, VisualObject o)
+    {
+        var words = (o.Name ?? ObjectQuery.ContentOf(o) ?? "").ReplaceLineEndings(" ").Trim();
+        if (words.Length > 40) words = words[..40] + "…";
+        var role = o.Semantics?.Role is { } r ? $" ({r})" : "";
+        return $"{slide.Title} · {ObjectQuery.TypeOf(o)}{role}{(words.Length > 0 ? " · " + words : "")}";
+    }
+
+    private async Task Go(string slide, string id)
+    {
+        Editor.Reveal(slide, id);
+        await Close.InvokeAsync();
+    }
+}

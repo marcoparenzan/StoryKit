@@ -89,5 +89,40 @@ input[type="color"] { width: 30px; height: 26px; padding: 1px; }
 .sp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .sp-list button { width: 100%; display: flex; justify-content: space-between; gap: 12px; text-align: left; }
 .sp-list span { color: var(--faint); }
+.sp-list li.sp-row button { width: auto; }
+.sp-list li.sp-row { padding: 2px 0; }
 
 #blazor-error-ui { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: #fff3cd; padding: 10px 16px; z-index: 20; }
+
+/* Sections view */
+.sp-grid { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; user-select: none; }
+.sp-section { background: var(--bar); border: 1px solid var(--line); border-radius: 8px; flex: none; }
+.sp-section.over { border-color: var(--accent); }
+.sp-section header { display: flex; align-items: center; gap: 8px; padding: 8px 10px; flex-wrap: wrap; }
+.sp-section-name { font-weight: 600; min-width: 220px; }
+.sp-tiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding: 4px 12px 12px; min-height: 60px; }
+/* The width is also used by SlideGrid.razor to decide on which side of a tile a drop lands. */
+.sp-tile { position: relative; width: 200px; padding: 6px; border: 2px solid transparent; border-radius: 6px; cursor: grab; display: flex; flex-direction: column; gap: 4px; }
+.sp-tile.selected { border-color: var(--accent); background: #e8f3f8; }
+.sp-tile .sp-preview { height: 130px; align-items: center; }
+.sp-tile .sp-preview svg { width: 100%; height: 100%; max-height: none; box-shadow: none; filter: drop-shadow(0 0 2px rgb(0 0 0 / 30%)); }
+.sp-tile > .sp-preview, .sp-tile > .sp-caption { pointer-events: none; }
+.sp-caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-has-notes { position: absolute; top: 4px; right: 4px; padding: 0 6px; }
+.sp-notes-mark { display: block; color: var(--accent); }
+.sp-badge { background: #fff3cd; border: 1px solid #e0b84c; border-radius: 10px; padding: 1px 9px; white-space: nowrap; }
+
+/* Dialog fields */
+.sp-rich-field { display: flex; flex-direction: column; gap: 5px; }
+.sp-rich { border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; min-height: 90px; max-height: 220px; overflow: auto; user-select: text; flex: none; }
+.sp-rich:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.sp-rich p { position: relative; margin: 0; white-space: pre-wrap; overflow-wrap: break-word; min-height: 1em; }
+.sp-rich p[data-marker]::before { content: attr(data-marker); position: absolute; margin-left: calc(-1 * var(--indent)); }
+.sp-block { display: flex; flex-direction: column; gap: 4px; }
+.sp-grow { flex: 1; min-width: 0; }
+.sp-table { border-collapse: collapse; }
+.sp-table th { text-align: left; font-weight: 600; color: var(--faint); padding: 2px 6px 2px 0; }
+.sp-table td { padding: 2px 6px 2px 0; }
+.sp-table td:first-child input { width: 150px; }
+.sp-percent { width: 62px; }
+.sp-results { max-height: 45vh; overflow: auto; }

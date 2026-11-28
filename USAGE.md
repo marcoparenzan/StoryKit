@@ -20,6 +20,7 @@ Build output goes to `D:\Dev\BuildArtifacts\StoryPoint` (see `Directory.Build.pr
 | Setting | Meaning | Default |
 |---|---|---|
 | `StoryPoint:Workspace` (`StoryPoint__Workspace`) | Folder where documents are opened and saved | `Documents\StoryPoint` |
+| `StoryPoint:Recovery` (`StoryPoint__Recovery`) | Folder for copies of unsaved work | `%LOCALAPPDATA%\StoryPoint\recovery` |
 | `Urls` | Address of the server | `http://localhost:5210` |
 
 The server is for **one user on the same machine**. It has no authentication and refuses remote callers.
@@ -48,8 +49,32 @@ Ctrl+G / Ctrl+Shift+G group and ungroup, Delete, arrows (Shift: 10 units), Ctrl+
 
 The clipboard is internal to the application: it does not exchange content with other programs.
 
-**Saving.** "Save as…" stores a folder or a `.storypoint` ZIP file in the workspace. Opening or creating a document
-with unsaved changes asks first. There is no automatic save.
+## Sections, notes, meaning and rules
+
+| To | Do |
+|---|---|
+| See all the slides | Toolbar: **Sections** (**Editor** goes back) |
+| Select slides | Click; Ctrl-click adds or removes; Shift-click selects a range; Ctrl+A all |
+| Reorder, move to another section | Drag. Dropping on the left half of a slide inserts before it, on the right half after it |
+| Duplicate, delete | Buttons, Ctrl+D, Delete |
+| Open a slide | Double-click, or Enter |
+| Sections | Add section; type a name; collapse; move up or down; choose its effect on the page; delete, keeping or removing its slides |
+| Description and notes | **Notes…** (or the ✎ mark on a slide). Basic formatting; Save or Cancel |
+| Say what an object is | Select it, **Meaning…**: role, level, description, tags, relations |
+| Find objects | **Find…**: by text, role, type, language, tag, section or current slide; click a result to go to it |
+| Rules | **Rules…**: an instruction in words, a scope, an optional condition, and placements by role in percent of the slide with an optional style. **Apply** changes the objects as one undoable step |
+
+The words of a rule are only a note for now: what is applied is the list of placements.
+
+## Saving and unsaved work
+
+- **Save as…** stores a folder or a `.storypoint` ZIP file in the workspace. Opening or creating a document with
+  unsaved changes asks first. There is no automatic save of the document itself.
+- A **recovery copy** of unsaved changes is kept apart from the document. If a window or the server ends before
+  saving, the next window offers to restore or delete it (also from "Open…" → "Unsaved work…").
+- A document open in two windows can be saved only by the first one; the other shows **open in another window**
+  and can save under another name.
+- If the stored document was changed by something else, saving asks before replacing it.
 
 ## Tests
 
@@ -66,5 +91,6 @@ empty workspace, then in a second terminal:
 dotnet run --file ops/BrowserSmoke.cs -- http://localhost:5210/ <workspaceFolder> <screenshotFolder>
 ```
 
-Pass the same workspace folder the server uses. The check creates documents there, so use a temporary folder.
+Pass the same workspace folder the server uses. The check creates documents there, so use a temporary folder, and
+give the server an empty recovery folder too (`StoryPoint__Recovery`).
 Rebuild the whole solution after changing files under `wwwroot`, otherwise the server serves a stale file list.

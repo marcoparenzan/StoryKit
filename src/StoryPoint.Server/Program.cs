@@ -21,12 +21,19 @@ var workspace = builder.Configuration["StoryPoint:Workspace"] is { Length: > 0 }
     ? configured
     : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "StoryPoint");
 
+var recovery = builder.Configuration["StoryPoint:Recovery"] is { Length: > 0 } folder
+    ? folder
+    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StoryPoint", "recovery");
+
 builder.Services.AddSingleton(new Workspace(workspace));
 builder.Services.AddSingleton(_ => new FontLibrary(Path.Combine(AppContext.BaseDirectory, "fonts")));
 builder.Services.AddSingleton<ICodeHighlighter, TextMateHighlighter>();
 builder.Services.AddSingleton<SlideRenderer>();
 builder.Services.AddSingleton<AssetStore>();
 builder.Services.AddSingleton<SlideMarkup>();
+builder.Services.AddSingleton<DocumentLocks>();
+builder.Services.AddSingleton(new RecoveryStore(recovery));
+// One editor per browser window; disposing it with the window keeps unsaved work recoverable.
 builder.Services.AddScoped<EditorController>();
 
 var app = builder.Build();
@@ -76,4 +83,5 @@ app.MapRazorComponents<App>()
     .AddAdditionalAssemblies(typeof(EditorController).Assembly);
 
 app.Logger.LogInformation("Documents are kept in {Workspace}", workspace);
+app.Logger.LogInformation("Recovery copies are kept in {Recovery}", recovery);
 app.Run();

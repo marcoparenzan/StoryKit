@@ -30,6 +30,18 @@ public static class PackageStore
     public static PackageKind KindOf(string path) =>
         path.EndsWith(ZipExtension, StringComparison.OrdinalIgnoreCase) ? PackageKind.Zip : PackageKind.Folder;
 
+    /// <summary>
+    /// Identifies the stored version of a document: the content of the archive, or of the main file of a folder.
+    /// Null when there is no document at the path.
+    /// </summary>
+    public static string? Fingerprint(string path, PackageKind kind)
+    {
+        var file = kind == PackageKind.Zip ? path : Path.Combine(path, StoryYaml.FileName);
+        if (!File.Exists(file)) return null;
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        return Convert.ToHexStringLower(SHA256.HashData(stream));
+    }
+
     public static LoadedPackage Load(string path, IEnumerable<IStoryMigration>? migrations = null, PackageLimits? limits = null)
     {
         limits ??= new();

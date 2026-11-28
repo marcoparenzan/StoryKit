@@ -10,6 +10,11 @@ public sealed record CommandOutcome(bool Success, string? Error = null)
     public static CommandOutcome Ok { get; } = new(true);
 }
 
+public sealed record SessionSnapshot(StoryPackage Package, string? Location, PackageKind Kind, string? Fingerprint);
+
+public sealed class DocumentChangedException(string path)
+    : IOException($"'{Path.GetFileName(path)}' was changed on disk after it was opened here.");
+
 /// <summary>
 /// An open document: the current value, its undo history, the bytes of its files and where it is saved.
 /// This is the only place where the current document changes.
@@ -24,6 +29,8 @@ public sealed class DocumentSession
     private readonly HashSet<string> imported = new(StringComparer.Ordinal);
     private ImmutableDictionary<string, ImmutableArray<byte>> files;
     private Story? saved;
+    /// <summary>Identifies the content of the document at <see cref="Location"/> as this session last saw it.</summary>
+    private string? stored;
 
     private DocumentSession(StoryPackage package, string? location, PackageKind kind, bool saved)
     {
@@ -75,8 +82,31 @@ public sealed class DocumentSession
 
     public static DocumentSession Open(string path)
     {
+        // Taken before reading: a change that arrives meanwhile is then noticed at the next save.
+        var kind = Directory.Exists(path) ? PackageKind.Folder : PackageKind.Zip;
+        var fingerprint = PackageStore.Fingerprint(path, kind);
         var loaded = PackageStore.Load(path);
-        return new(loaded.Package, Path.GetFullPath(path), loaded.Kind, saved: !loaded.Changed) { Warnings = loaded.Warnings };
+        return new(loaded.Package, Path.GetFullPath(path), loaded.Kind, saved: !loaded.Changed)
+        {
+            Warnings = loaded.Warnings, stored = fingerprint,
+        };
+    }
+
+    /// <summary>A document with unsaved changes that belongs to <paramref name="location"/>, if any.</summary>
+    public static DocumentSession Recover(StoryPackage package, string? location, PackageKind kind, string? fingerprint) =>
+        new(package, location, kind, saved: false) { stored = fingerprint };
+
+    /// <summary>What saving now would write, with the place it belongs to.</summary>
+    public SessionSnapshot Snapshot()
+    {
+        lock (gate)
+        {
+            // Files imported in this session and no longer referenced (for example after undo) are not written.
+            var referenced = Story.Resources.Select(r => r.Path).ToHashSet(StringComparer.Ordinal);
+            var kept = files.Where(f => referenced.Contains(f.Key) || !imported.Contains(f.Key))
+                .ToImmutableDictionary(StringComparer.Ordinal);
+            return new SessionSnapshot(new StoryPackage(Story, kept), Location, Kind, stored);
+        }
     }
 
     /// <summary>The bytes of a resource, by its id.</summary>
@@ -157,16 +187,19 @@ public sealed class DocumentSession
         foreach (var id in changed) revisions[id] = Version;
     }
 
-    public void Save(string path, PackageKind kind)
+    /// <param name="overwrite">Write even if the document at this location was changed by someone else.</param>
+    /// <exception cref="DocumentChangedException">It was, and <paramref name="overwrite"/> is false.</exception>
+    public void Save(string path, PackageKind kind, bool overwrite = false)
     {
         lock (gate)
         {
-            // Files imported in this session and no longer referenced (for example after undo) are not written.
-            var referenced = Story.Resources.Select(r => r.Path).ToHashSet(StringComparer.Ordinal);
-            var kept = files.Where(f => referenced.Contains(f.Key) || !imported.Contains(f.Key))
-                .ToImmutableDictionary(StringComparer.Ordinal);
-            PackageStore.Save(new StoryPackage(Story, kept), path, kind);
-            Location = Path.GetFullPath(path);
+            path = Path.GetFullPath(path);
+            if (!overwrite && string.Equals(path, Location, StringComparison.OrdinalIgnoreCase)
+                && PackageStore.Fingerprint(path, kind) is { } current && current != stored)
+                throw new DocumentChangedException(path);
+            PackageStore.Save(Snapshot().Package, path, kind);
+            stored = PackageStore.Fingerprint(path, kind);
+            Location = path;
             Kind = kind;
             saved = Story;
         }
@@ -181,6 +214,18 @@ public static class ChangeDetection
     {
         var changed = new HashSet<string>(StringComparer.Ordinal);
         if (before with { Sections = after.Sections } != after) changed.Add(after.Id);
+
+        // A section changed if its properties or its list of slides did.
+        var oldSections = before.Sections.ToDictionary(s => s.Id);
+        var newSections = after.Sections.ToDictionary(s => s.Id);
+        if (!oldSections.Keys.SequenceEqual(newSections.Keys)) changed.Add(after.Id);
+        foreach (var id in oldSections.Keys.Union(newSections.Keys))
+        {
+            oldSections.TryGetValue(id, out var a);
+            newSections.TryGetValue(id, out var b);
+            if (a is null || b is null || a with { Slides = b.Slides } != b
+                || !a.Slides.Select(s => s.Id).SequenceEqual(b.Slides.Select(s => s.Id))) changed.Add(id);
+        }
 
         var oldSlides = before.Slides.ToDictionary(s => s.Id);
         var newSlides = after.Slides.ToDictionary(s => s.Id);

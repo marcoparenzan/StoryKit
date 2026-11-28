@@ -1,0 +1,92 @@
+@using StoryPoint.Rules
+@inject EditorController Editor
+
+<Modal Title="Meaning of the object" Wide="true" Close="Close">
+    <ChildContent>
+        <p class="sp-hint">What the object stands for. Rules and searches use this; it does not change how the object looks.</p>
+        <div class="sp-row">
+            <label>Role <input list="sp-roles" @bind="role" /></label>
+            <datalist id="sp-roles">
+                @foreach (var name in Roles.WellKnown)
+                {
+                    <option value="@name"></option>
+                }
+            </datalist>
+            <label>Level <input type="number" min="0" @bind="level" /></label>
+            <label>Tags <input @bind="tags" placeholder="comma separated" size="30" /></label>
+        </div>
+        <label class="sp-block">Description <textarea rows="3" @bind="description"></textarea></label>
+        <fieldset>
+            <legend>Relations</legend>
+            @foreach (var relation in relations)
+            {
+                <div class="sp-row" @key="relation">
+                    <label>This object <input list="sp-relations" @bind="relation.Type" /></label>
+                    <select @bind="relation.Target" aria-label="Related object">
+                        <option value="">choose an object…</option>
+                        @foreach (var (id, name) in targets)
+                        {
+                            <option value="@id">@name</option>
+                        }
+                    </select>
+                    <button type="button" title="Remove relation" @onclick="() => relations.Remove(relation)">✕</button>
+                </div>
+            }
+            <datalist id="sp-relations"><option value="explains"></option><option value="illustrates"></option><option value="follows"></option></datalist>
+            <button type="button" @onclick="() => relations.Add(new Link())">Add relation</button>
+        </fieldset>
+        @if (Editor.MessageIsError)
+        {
+            <p class="sp-message error">@Editor.Message</p>
+        }
+    </ChildContent>
+    <Buttons>
+        <button type="button" class="primary" @onclick="Save">Save</button>
+        <button type="button" @onclick="Close">Cancel</button>
+    </Buttons>
+</Modal>
+
+@code {
+    private sealed class Link
+    {
+        public string Type { get; set; } = "explains";
+        public string Target { get; set; } = "";
+    }
+
+    [Parameter, EditorRequired] public string ObjectId { get; set; } = "";
+    [Parameter] public EventCallback Close { get; set; }
+
+    private string role = "", tags = "", description = "";
+    private int? level;
+    private readonly List<Link> relations = [];
+    private List<(string Id, string Name)> targets = [];
+
+    protected override void OnInitialized()
+    {
+        var semantics = Editor.Slide.FindObject(ObjectId)?.Semantics ?? new Semantics();
+        (role, level, description, tags) = (semantics.Role ?? "", semantics.Level, semantics.Description ?? "", string.Join(", ", semantics.Tags));
+        relations.AddRange(semantics.Relations.Select(r => new Link { Type = r.Type, Target = r.Target }));
+        // Objects of the current slide come first.
+        var current = Editor.Slide.Id;
+        targets = [.. new ObjectQuery().Run(Editor.Session.Story)
+            .Where(m => m.Object.Id != ObjectId)
+            .OrderBy(m => m.Slide.Id == current ? 0 : 1)
+            .Select(m => (m.Object.Id, FindDialog.Describe(m.Slide, m.Object)))];
+    }
+
+    private async Task Save()
+    {
+        static string? Empty(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        var semantics = new Semantics
+        {
+            Role = Empty(role),
+            Level = level,
+            Description = Empty(description),
+            Tags = [.. tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct()],
+            Relations = [.. relations.Where(r => r.Target.Length > 0 && Empty(r.Type) is not null).Select(r => new Relation(r.Type.Trim(), r.Target))],
+        };
+        var nothing = semantics.Role is null && semantics.Level is null && semantics.Description is null
+            && semantics.Tags.IsEmpty && semantics.Relations.IsEmpty;
+        if (Editor.SetSemantics(ObjectId, nothing ? null : semantics)) await Close.InvokeAsync();
+    }
+}

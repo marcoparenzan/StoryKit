@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../StoryPoint.Model/StoryPoint.Model.csproj" />
+    <ProjectReference Include="../StoryPoint.Commands/StoryPoint.Commands.csproj" />
+  </ItemGroup>
+</Project>

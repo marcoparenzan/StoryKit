@@ -3,9 +3,9 @@
 A programmable editor for presentations and visual stories: slides with their own sizes, comic-like page composition,
 semantic objects, animations, scripting and an AI chat. C#, .NET 11, Blazor.
 
-**Status: phase 1 of 7.** There is a working single-slide editor in a Blazor Server host. Section management,
-presentation, page view and PDF, AI chat, scripting, animation playback, PPTX, speech and the desktop host do not
-exist yet. See [ROADMAP.md](ROADMAP.md) and [OPENPOINTS.md](OPENPOINTS.md).
+**Status: phases 1 and 2 of 7.** In a Blazor Server host there are a single-slide editor, a sections view,
+descriptions and notes, object meaning, search, rules, and protection of unsaved work. Presentation, page view and
+PDF, AI chat, scripting, animation playback, PPTX, speech and the desktop host do not exist yet. See [ROADMAP.md](ROADMAP.md) and [OPENPOINTS.md](OPENPOINTS.md).
 
 ```text
 dotnet run --project src/StoryPoint.Server

@@ -20,8 +20,21 @@ public sealed record Placed(VisualObject Local, Rect Frame, double Rotation, dou
 /// The state and the actions of the single-slide editor, independent of the browser. All changes to the document go
 /// through commands; a gesture in progress is shown as a preview and executed once when it ends.
 /// </summary>
-public sealed partial class EditorController(Workspace workspace)
+public sealed partial class EditorController
 {
+    private readonly DocumentLocks? locks;
+    private readonly RecoveryStore? store;
+
+    /// <param name="locks">Shared by all the editors of a process.</param>
+    /// <param name="store">Where copies of unsaved work are kept; none are made without it.</param>
+    public EditorController(Workspace workspace, DocumentLocks? locks = null, RecoveryStore? store = null)
+    {
+        Workspace = workspace;
+        this.locks = locks;
+        this.store = store;
+        StartRecovery();
+    }
+
     private const double SnapPixels = 6;
     private const double DragPixels = 3;
     private const double DuplicateOffset = 16;
@@ -32,7 +45,7 @@ public sealed partial class EditorController(Workspace workspace)
     private ClipboardContent? clipboard;
     private string? slideId;
 
-    public Workspace Workspace { get; } = workspace;
+    public Workspace Workspace { get; }
     public DocumentSession Session { get; private set; } = DocumentSession.New();
     /// <summary>Name of the document in the workspace; null until saved.</summary>
     public string? DocumentName { get; private set; }
@@ -62,11 +75,18 @@ public sealed partial class EditorController(Workspace workspace)
 
     // ───── document ─────
 
-    private void Load(DocumentSession session, string? name)
+    private void Load(DocumentSession session, string? name, RecoveryStore.RecoverySlot? recovered = null)
     {
         Session = session;
         DocumentName = name;
         slideId = session.Story.Slides.FirstOrDefault()?.Id;
+        locks?.Release(this);
+        OpenElsewhere = session.Location is not null && locks?.TryHold(this, session.Location) == false;
+        ChangedOnDisk = false;
+        recovery?.Track(session, () => DocumentName, recovered);
+        Mode = EditorMode.Slide;
+        slideSelection.Clear();
+        EditVersion++;
         Reset();
     }
 
@@ -87,19 +107,29 @@ public sealed partial class EditorController(Workspace workspace)
     {
         var session = DocumentSession.Open(Workspace.PathOf(name, kind));
         Load(session, name);
-        Report(session.Warnings.Count == 0 ? $"Opened {name}." : $"Opened {name}. {string.Join(" ", session.Warnings)}");
+        var note = OpenElsewhere ? " It is open in another window: you can look and try changes, but save under another name." : "";
+        Report($"Opened {name}.{note} {string.Join(" ", session.Warnings)}".TrimEnd(), error: OpenElsewhere);
     });
 
     /// <summary>Saves under the current name, or under a new one.</summary>
-    public bool Save(string? name = null, PackageKind? kind = null) => Try(() =>
+    /// <param name="overwrite">Replace the stored document even if somebody else changed it.</param>
+    public bool Save(string? name = null, PackageKind? kind = null, bool overwrite = false)
     {
-        name ??= DocumentName ?? throw new ArgumentException("The document has no name yet.");
-        var format = kind ?? Session.Kind;
-        var path = Workspace.PathOf(name, format);
-        Session.Save(path, format);
-        DocumentName = Path.GetFileName(path);
-        Report($"Saved {DocumentName}.");
-    });
+        ChangedOnDisk = false;
+        return Try(() =>
+        {
+            name ??= DocumentName ?? throw new ArgumentException("The document has no name yet.");
+            var format = kind ?? Session.Kind;
+            var path = Workspace.PathOf(name, format);
+            if (locks?.IsHeldByOther(this, path) == true)
+                throw new IOException($"'{Path.GetFileName(path)}' is open in another window. Close it there or save under another name.");
+            Session.Save(path, format, overwrite);
+            locks?.TryHold(this, path);
+            OpenElsewhere = false;
+            DocumentName = Path.GetFileName(path);
+            Report($"Saved {DocumentName}.");
+        });
+    }
 
     private bool Try(Action action)
     {
@@ -110,6 +140,7 @@ public sealed partial class EditorController(Workspace workspace)
         }
         catch (Exception e) when (e is StoryFormatException or IOException or UnauthorizedAccessException or ArgumentException)
         {
+            ChangedOnDisk = e is DocumentChangedException;
             Report(e.Message, error: true);
             return false;
         }
@@ -135,6 +166,7 @@ public sealed partial class EditorController(Workspace workspace)
         if (slideId is null || Session.Story.FindSlide(slideId) is null) slideId = Session.Story.Slides.FirstOrDefault()?.Id;
         var slide = slideId is null ? null : Session.Story.FindSlide(slideId);
         selection.RemoveAll(id => slide?.FindObject(id) is null);
+        slideSelection.RemoveAll(id => Session.Story.FindSlide(id) is null);
         if (EditingId is not null && slide?.FindObject(EditingId) is null) EditingId = null;
     }
 
@@ -408,6 +440,7 @@ public sealed partial class EditorController(Workspace workspace)
 
     public bool Key(KeyInfo key)
     {
+        if (Mode == EditorMode.Sections) return SectionsKey(key);
         var step = key.Shift ? 10 : 1;
         switch (key.Key.Length == 1 ? key.Key.ToLowerInvariant() : key.Key, key.Ctrl)
         {

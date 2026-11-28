@@ -1,0 +1,136 @@
+@* All the slides as thumbnails, by section: select, drag, duplicate, delete, and organise the sections. *@
+@inject EditorController Editor
+
+<div class="sp-bar sp-properties">
+    <button type="button" @onclick="Editor.AddSection">Add section</button>
+    <span class="sp-separator"></span>
+    <button type="button" disabled="@(Editor.SlideSelection.Count == 0)" title="Ctrl+D" @onclick="Editor.DuplicateSelectedSlides">Duplicate slides</button>
+    <button type="button" disabled="@(Editor.SlideSelection.Count == 0)" title="Delete" @onclick="Editor.DeleteSelectedSlides">Delete slides</button>
+    <span class="sp-separator"></span>
+    <span class="sp-hint">@Editor.SlideSelection.Count selected · Ctrl-click and Shift-click select several · drag to reorder · double-click to edit</span>
+</div>
+
+<div class="sp-grid">
+    @{ var number = 0; }
+    @{ var sections = Editor.Session.Story.Sections; }
+    @for (var index = 0; index < sections.Length; index++)
+    {
+        var section = sections[index];
+        var position = index;
+        <section @key="section.Id" class="sp-section @(over == section.Id ? "over" : "")"
+                 @ondragover:preventDefault @ondragenter="() => over = section.Id" @ondrop="() => DropAtEnd(section.Id)">
+            <header>
+                <button type="button" title="@(section.Collapsed ? "Expand" : "Collapse")" aria-expanded="@(section.Collapsed ? "false" : "true")"
+                        @onclick="() => Editor.CollapseSection(section.Id, !section.Collapsed)">@(section.Collapsed ? "▸" : "▾")</button>
+                <input class="sp-section-name" aria-label="Section name" value="@section.Name"
+                       @onchange="e => Editor.RenameSection(section.Id, (string)e.Value!)" />
+                <span class="sp-hint">@section.Slides.Length slide(s)</span>
+                <span class="sp-spacer"></span>
+                <label>On the page
+                    <select value="@section.BreakBefore" @onchange="e => Editor.SetSectionBreak(section.Id, Enum.Parse<BreakKind>((string)e.Value!))">
+                        <option value="@BreakKind.None">continue</option>
+                        <option value="@BreakKind.Row">start a new row</option>
+                        <option value="@BreakKind.Page">start a new page</option>
+                    </select>
+                </label>
+                <button type="button" title="Add a slide to this section" @onclick="() => Editor.AddSlideTo(section.Id)">＋</button>
+                <button type="button" title="Move section earlier" disabled="@(position == 0)" @onclick="() => Editor.ShiftSection(section.Id, -1)">▲</button>
+                <button type="button" title="Move section later" disabled="@(position == sections.Length - 1)" @onclick="() => Editor.ShiftSection(section.Id, 1)">▼</button>
+                <button type="button" title="Delete section" disabled="@(sections.Length == 1)" @onclick="() => Delete(section)">🗑</button>
+            </header>
+            @if (!section.Collapsed)
+            {
+                <div class="sp-tiles">
+                    @foreach (var slide in section.Slides)
+                    {
+                        number++;
+                        <div @key="slide.Id" class="sp-tile @(Editor.SlideSelection.Contains(slide.Id) ? "selected" : "")" draggable="true"
+                             data-slide="@slide.Id" role="button" tabindex="0" aria-pressed="@(Editor.SlideSelection.Contains(slide.Id) ? "true" : "false")"
+                             @onclick="e => Editor.ClickSlide(slide.Id, e.CtrlKey || e.MetaKey, e.ShiftKey)"
+                             @ondblclick="() => Editor.ShowSlide(slide.Id)"
+                             @onkeydown="e => Open(e, slide.Id)"
+                             @ondragstart="() => Editor.StartDrag(slide.Id)"
+                             @ondragend="() => over = null"
+                             @ondragover:preventDefault
+                             @ondrop="e => DropOn(section.Id, slide.Id, e)" @ondrop:stopPropagation>
+                            <span class="sp-preview">@((MarkupString)Thumbnail(slide))</span>
+                            <span class="sp-caption"><span class="sp-index">@number</span> @slide.Title</span>
+                            @if (EditorController.HasTexts(slide))
+                            {
+                                <button type="button" class="sp-has-notes" title="Has a description or notes" aria-label="Description and notes"
+                                        @onclick="() => EditNotes.InvokeAsync(slide.Id)" @onclick:stopPropagation>✎</button>
+                            }
+                        </div>
+                    }
+                    @if (section.Slides.IsEmpty)
+                    {
+                        <p class="sp-hint">Drag slides here.</p>
+                    }
+                </div>
+            }
+            else
+            {
+                @* The numbering counts the slides of collapsed sections too. *@
+                number += section.Slides.Length;
+            }
+        </section>
+    }
+</div>
+
+@if (deleting is { } target)
+{
+    <Modal Title="Delete section" Close="() => deleting = null">
+        <ChildContent>
+            <p>"@target.Name" contains @target.Slides.Length slide(s). What happens to them?</p>
+        </ChildContent>
+        <Buttons>
+            <button type="button" class="primary" @onclick="() => Confirm(true)">Keep the slides</button>
+            <button type="button" @onclick="() => Confirm(false)">Delete the slides too</button>
+            <button type="button" @onclick="() => deleting = null">Cancel</button>
+        </Buttons>
+    </Modal>
+}
+
+@code {
+    /// <summary>Changes at every render of the parent, so that the grid is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+    [Parameter, EditorRequired] public Func<Slide, string> Thumbnail { get; set; } = default!;
+    [Parameter] public EventCallback<string> EditNotes { get; set; }
+
+    /// <summary>The width of a tile, as in the style sheet: dropping on its right half inserts after it.</summary>
+    private const double TileWidth = 200;
+
+    private Section? deleting;
+    private string? over;
+
+    private void Open(KeyboardEventArgs e, string slide)
+    {
+        if (e.Key == "Enter") Editor.ShowSlide(slide);
+        else if (e.Key == " ") Editor.ClickSlide(slide, e.CtrlKey, e.ShiftKey);
+    }
+
+    private void DropOn(string section, string slide, DragEventArgs e)
+    {
+        over = null;
+        if (e.OffsetX > TileWidth / 2) Editor.DropSlidesAfter(section, slide);
+        else Editor.DropSlides(section, slide);
+    }
+
+    private void DropAtEnd(string section)
+    {
+        over = null;
+        Editor.DropSlides(section, null);
+    }
+
+    private void Delete(Section section)
+    {
+        if (section.Slides.IsEmpty) Editor.DeleteSection(section.Id, keepSlides: true);
+        else deleting = section;
+    }
+
+    private void Confirm(bool keep)
+    {
+        Editor.DeleteSection(deleting!.Id, keep);
+        deleting = null;
+    }
+}

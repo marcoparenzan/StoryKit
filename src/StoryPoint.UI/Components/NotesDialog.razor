@@ -1,0 +1,30 @@
+@inject EditorController Editor
+
+@if (Editor.Session.Story.FindSlide(SlideId) is { } slide)
+{
+    <Modal Title="@($"Description and notes — {slide.Title}")" Wide="true" Close="Close">
+        <ChildContent>
+            <p class="sp-hint">The description says what the slide should show. Neither appears in the presentation or in the PDF.</p>
+            <RichTextField @ref="description" Label="Description" Value="@(slide.Description ?? RichText.Empty)" />
+            <RichTextField @ref="notes" Label="Notes" Value="@(slide.Notes ?? RichText.Empty)" />
+        </ChildContent>
+        <Buttons>
+            <button type="button" class="primary" @onclick="Save">Save</button>
+            <button type="button" @onclick="Close">Cancel</button>
+        </Buttons>
+    </Modal>
+}
+
+@code {
+    [Parameter, EditorRequired] public string SlideId { get; set; } = "";
+    [Parameter] public EventCallback Close { get; set; }
+
+    private RichTextField? description, notes;
+
+    private async Task Save()
+    {
+        var first = await description!.ReadAsync();
+        var second = await notes!.ReadAsync();
+        if (Editor.SetSlideTexts(SlideId, first, second)) await Close.InvokeAsync();
+    }
+}

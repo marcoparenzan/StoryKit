@@ -4,5 +4,6 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="11.0.0" />
     <ProjectReference Include="../StoryPoint.Application/StoryPoint.Application.csproj" />
     <ProjectReference Include="../StoryPoint.Rendering/StoryPoint.Rendering.csproj" />
+    <ProjectReference Include="../StoryPoint.Rules/StoryPoint.Rules.csproj" />
   </ItemGroup>
 </Project>

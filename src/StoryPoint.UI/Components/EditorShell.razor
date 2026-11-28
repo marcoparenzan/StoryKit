@@ -17,97 +17,126 @@
         <button type="button" disabled="@(Editor.Session.UndoLabel is null)" title="@($"Undo {Editor.Session.UndoLabel} (Ctrl+Z)")" @onclick="() => Do(Editor.Undo)">↶ Undo</button>
         <button type="button" disabled="@(Editor.Session.RedoLabel is null)" title="@($"Redo {Editor.Session.RedoLabel} (Ctrl+Y)")" @onclick="() => Do(Editor.Redo)">↷ Redo</button>
         <span class="sp-separator"></span>
-        <button type="button" @onclick="() => Do(Editor.InsertText)">Text</button>
-        <select aria-label="Insert shape" value="" @onchange="e => Do(() => Editor.InsertShape((string)e.Value!))" @key="@($"shape-{Editor.Session.Version}")">
-            <option value="" disabled selected>Shape…</option>
-            @foreach (var geometry in PropertyBar.Geometries)
-            {
-                <option value="@geometry">@geometry</option>
-            }
-        </select>
-        <button type="button" @onclick="() => Do(() => Editor.InsertLine(false))">Line</button>
-        <button type="button" @onclick="() => Do(() => Editor.InsertLine(true))">Arrow</button>
-        <button type="button" @onclick="() => Do(Editor.InsertCode)">Code</button>
-        <label class="sp-file">Image…<InputFile OnChange="InsertImage" accept="image/png,image/jpeg,image/gif,image/webp" @key="imageInput" /></label>
-        <span class="sp-separator"></span>
-        <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Ctrl+C" @onclick="() => Do(Editor.Copy)">Copy</button>
-        <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Ctrl+X" @onclick="() => Do(Editor.Cut)">Cut</button>
-        <button type="button" disabled="@(!Editor.CanPaste)" title="Ctrl+V" @onclick="() => Do(Editor.Paste)">Paste</button>
-        <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Ctrl+D" @onclick="() => Do(Editor.Duplicate)">Duplicate</button>
-        <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Delete" @onclick="() => Do(Editor.DeleteSelection)">Delete</button>
-        <span class="sp-separator"></span>
-        <select aria-label="Arrange" value="" disabled="@(Editor.Selection.Count == 0)" @onchange="Arrange" @key="@($"arrange-{arrangeCount}")">
-            <option value="" disabled selected>Arrange…</option>
-            <optgroup label="Order">
-                <option value="order:Front">Bring to front</option>
-                <option value="order:Forward">Bring forward</option>
-                <option value="order:Backward">Send backward</option>
-                <option value="order:Back">Send to back</option>
-            </optgroup>
-            <optgroup label="Align">
-                @foreach (var mode in Enum.GetValues<AlignMode>())
+        <span class="sp-group" role="group" aria-label="View">
+            <button type="button" class="@(Editor.Mode == EditorMode.Slide ? "on" : "")" @onclick="() => Do(() => Editor.ShowSlide())">Editor</button>
+            <button type="button" class="@(Editor.Mode == EditorMode.Sections ? "on" : "")" @onclick="() => Do(Editor.ShowSections)">Sections</button>
+        </span>
+        @if (Editor.Mode == EditorMode.Slide)
+        {
+            <span class="sp-separator"></span>
+            <button type="button" @onclick="() => Do(Editor.InsertText)">Text</button>
+            <select aria-label="Insert shape" value="" @onchange="e => Do(() => Editor.InsertShape((string)e.Value!))" @key="@($"shape-{Editor.Session.Version}")">
+                <option value="" disabled selected>Shape…</option>
+                @foreach (var geometry in PropertyBar.Geometries)
                 {
-                    <option value="@($"align:{mode}")">Align @mode.ToString().ToLowerInvariant()</option>
+                    <option value="@geometry">@geometry</option>
                 }
-            </optgroup>
-            <optgroup label="Distribute">
-                <option value="distribute:Horizontal" disabled="@(Editor.Selection.Count < 3)">Distribute horizontally</option>
-                <option value="distribute:Vertical" disabled="@(Editor.Selection.Count < 3)">Distribute vertically</option>
-            </optgroup>
-        </select>
-        <button type="button" disabled="@(Editor.Selection.Count < 2)" title="Ctrl+G" @onclick="() => Do(Editor.GroupSelection)">Group</button>
-        <button type="button" disabled="@(!Editor.Selected.Any(s => s.Local is GroupObject))" title="Ctrl+Shift+G" @onclick="() => Do(Editor.UngroupSelection)">Ungroup</button>
+            </select>
+            <button type="button" @onclick="() => Do(() => Editor.InsertLine(false))">Line</button>
+            <button type="button" @onclick="() => Do(() => Editor.InsertLine(true))">Arrow</button>
+            <button type="button" @onclick="() => Do(Editor.InsertCode)">Code</button>
+            <label class="sp-file">Image…<InputFile OnChange="InsertImage" accept="image/png,image/jpeg,image/gif,image/webp" @key="imageInput" /></label>
+            <span class="sp-separator"></span>
+            <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Ctrl+C" @onclick="() => Do(Editor.Copy)">Copy</button>
+            <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Ctrl+X" @onclick="() => Do(Editor.Cut)">Cut</button>
+            <button type="button" disabled="@(!Editor.CanPaste)" title="Ctrl+V" @onclick="() => Do(Editor.Paste)">Paste</button>
+            <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Ctrl+D" @onclick="() => Do(Editor.Duplicate)">Duplicate</button>
+            <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Delete" @onclick="() => Do(Editor.DeleteSelection)">Delete</button>
+            <span class="sp-separator"></span>
+            <select aria-label="Arrange" value="" disabled="@(Editor.Selection.Count == 0)" @onchange="Arrange" @key="@($"arrange-{arrangeCount}")">
+                <option value="" disabled selected>Arrange…</option>
+                <optgroup label="Order">
+                    <option value="order:Front">Bring to front</option>
+                    <option value="order:Forward">Bring forward</option>
+                    <option value="order:Backward">Send backward</option>
+                    <option value="order:Back">Send to back</option>
+                </optgroup>
+                <optgroup label="Align">
+                    @foreach (var mode in Enum.GetValues<AlignMode>())
+                    {
+                        <option value="@($"align:{mode}")">Align @mode.ToString().ToLowerInvariant()</option>
+                    }
+                </optgroup>
+                <optgroup label="Distribute">
+                    <option value="distribute:Horizontal" disabled="@(Editor.Selection.Count < 3)">Distribute horizontally</option>
+                    <option value="distribute:Vertical" disabled="@(Editor.Selection.Count < 3)">Distribute vertically</option>
+                </optgroup>
+            </select>
+            <button type="button" disabled="@(Editor.Selection.Count < 2)" title="Ctrl+G" @onclick="() => Do(Editor.GroupSelection)">Group</button>
+            <button type="button" disabled="@(!Editor.Selected.Any(s => s.Local is GroupObject))" title="Ctrl+Shift+G" @onclick="() => Do(Editor.UngroupSelection)">Ungroup</button>
+            <button type="button" disabled="@(Editor.Selection.Count != 1)" @onclick="() => Show(Dialog.Meaning)">Meaning…</button>
+        }
         <span class="sp-separator"></span>
-        <button type="button" disabled="@(!Editor.HasSlide)" @onclick="() => Show(Dialog.Slide)">Slide…</button>
+        <button type="button" disabled="@(NotesTarget is null)" @onclick="() => ShowNotes(NotesTarget!)">Notes…</button>
+        @if (Editor.Mode == EditorMode.Slide)
+        {
+            <button type="button" disabled="@(!Editor.HasSlide)" @onclick="() => Show(Dialog.Slide)">Slide…</button>
+        }
         <button type="button" @onclick="() => Show(Dialog.Styles)">Styles…</button>
+        <button type="button" @onclick="() => Show(Dialog.Rules)">Rules…</button>
+        <button type="button" @onclick="() => Show(Dialog.Find)">Find…</button>
     </div>
 
-    <PropertyBar Do="Do" Format="FormatText" Paragraph="FormatParagraph" ToggleFormat="Toggle" EditCode="() => Show(Dialog.Code)" />
+    @if (Editor.Mode == EditorMode.Slide)
+    {
+        <PropertyBar Do="Do" Format="FormatText" Paragraph="FormatParagraph" ToggleFormat="Toggle" EditCode="() => Show(Dialog.Code)" />
 
-    <div class="sp-main">
-        <nav class="sp-thumbnails" aria-label="Slides">
-            <div class="sp-slide-actions">
-                <button type="button" title="Add slide" @onclick="() => Do(Editor.AddSlide)">＋</button>
-                <button type="button" title="Duplicate slide" @onclick="() => Do(Editor.DuplicateSlide)">⧉</button>
-                <button type="button" title="Move slide earlier" @onclick="() => Do(() => Editor.ShiftSlide(-1))">▲</button>
-                <button type="button" title="Move slide later" @onclick="() => Do(() => Editor.ShiftSlide(1))">▼</button>
-                <button type="button" title="Delete slide" @onclick="() => Do(Editor.DeleteSlide)">🗑</button>
-            </div>
-            @{ var number = 0; }
-            @foreach (var section in Editor.Session.Story.Sections)
-            {
-                @if (Editor.Session.Story.Sections.Length > 1)
+        <div class="sp-main">
+            <nav class="sp-thumbnails" aria-label="Slides">
+                <div class="sp-slide-actions">
+                    <button type="button" title="Add slide" @onclick="() => Do(Editor.AddSlide)">＋</button>
+                    <button type="button" title="Duplicate slide" @onclick="() => Do(Editor.DuplicateSlide)">⧉</button>
+                    <button type="button" title="Move slide earlier" @onclick="() => Do(() => Editor.ShiftSlide(-1))">▲</button>
+                    <button type="button" title="Move slide later" @onclick="() => Do(() => Editor.ShiftSlide(1))">▼</button>
+                    <button type="button" title="Delete slide" @onclick="() => Do(Editor.DeleteSlide)">🗑</button>
+                </div>
+                @{ var number = 0; }
+                @foreach (var section in Editor.Session.Story.Sections)
                 {
-                    <h3 @key="@("h-" + section.Id)">@section.Name</h3>
+                    @if (Editor.Session.Story.Sections.Length > 1)
+                    {
+                        <h3 @key="@("h-" + section.Id)">@section.Name</h3>
+                    }
+                    @foreach (var slide in section.Slides)
+                    {
+                        number++;
+                        <button type="button" @key="slide.Id" class="sp-thumbnail @(slide.Id == Editor.Slide.Id ? "current" : "")"
+                                title="@slide.Title" @onclick="() => Do(() => Editor.SelectSlide(slide.Id))">
+                            <span class="sp-index">@number@if (EditorController.HasTexts(slide)) {<span class="sp-notes-mark" title="Has a description or notes">✎</span>}</span>
+                            <span class="sp-preview">@((MarkupString)Thumbnail(slide))</span>
+                        </button>
+                    }
                 }
-                @foreach (var slide in section.Slides)
-                {
-                    number++;
-                    <button type="button" @key="slide.Id" class="sp-thumbnail @(slide.Id == Editor.Slide.Id ? "current" : "")"
-                            title="@slide.Title" @onclick="() => Do(() => Editor.SelectSlide(slide.Id))">
-                        <span class="sp-index">@number</span>
-                        <span class="sp-preview">@((MarkupString)Thumbnail(slide))</span>
-                    </button>
-                }
-            }
-        </nav>
-        <Canvas Revision="++revision" />
-    </div>
+            </nav>
+            <Canvas Revision="++revision" />
+        </div>
+    }
+    else
+    {
+        <SlideGrid Revision="++revision" Thumbnail="Thumbnail" EditNotes="ShowNotes" />
+    }
 
     <div class="sp-bar sp-status">
         <input class="sp-title" aria-label="Document title" value="@Editor.Session.Story.Metadata.Title"
                @onchange='e => Do(() => Editor.Execute("Title", new SetDocumentTitle((string)e.Value!)))' />
         <span>@(Editor.DocumentName ?? "not saved yet")@(Editor.Session.IsDirty ? " — unsaved changes" : "")</span>
+        @if (Editor.OpenElsewhere)
+        {
+            <span class="sp-badge" title="Save under another name, or close the other window first">open in another window</span>
+        }
         <span class="sp-message @(Editor.MessageIsError ? "error" : "")" role="status">@Editor.Message</span>
         <span class="sp-spacer"></span>
-        @if (Editor.HasSlide)
+        @if (Editor.Mode == EditorMode.Slide)
         {
-            <span>@N(Editor.Slide.Size.Width) × @N(Editor.Slide.Size.Height)</span>
+            @if (Editor.HasSlide)
+            {
+                <span>@N(Editor.Slide.Size.Width) × @N(Editor.Slide.Size.Height)</span>
+            }
+            <button type="button" title="Zoom out" @onclick="() => Do(() => Editor.SetZoom((Editor.Zoom ?? 1) / 1.25))">−</button>
+            <button type="button" class="@(Editor.Zoom is null ? "on" : "")" @onclick="() => Do(() => Editor.SetZoom(null))">Fit</button>
+            <button type="button" title="Zoom in" @onclick="() => Do(() => Editor.SetZoom((Editor.Zoom ?? 1) * 1.25))">＋</button>
+            <span>@(Editor.Zoom is { } z ? $"{z * 100:0}%" : "")</span>
         }
-        <button type="button" title="Zoom out" @onclick="() => Do(() => Editor.SetZoom((Editor.Zoom ?? 1) / 1.25))">−</button>
-        <button type="button" class="@(Editor.Zoom is null ? "on" : "")" @onclick="() => Do(() => Editor.SetZoom(null))">Fit</button>
-        <button type="button" title="Zoom in" @onclick="() => Do(() => Editor.SetZoom((Editor.Zoom ?? 1) * 1.25))">＋</button>
-        <span>@(Editor.Zoom is { } z ? $"{z * 100:0}%" : "")</span>
     </div>
 
     @switch (dialog)
@@ -132,21 +161,59 @@
                         }
                     </ul>
                 </ChildContent>
-                <Buttons><button type="button" @onclick="CloseDialog">Cancel</button></Buttons>
+                <Buttons>
+                    <button type="button" @onclick="ShowRecovery">Unsaved work…</button>
+                    <button type="button" @onclick="CloseDialog">Cancel</button>
+                </Buttons>
+            </Modal>
+            break;
+
+        case Dialog.Recovery:
+            <Modal Title="Unsaved work" Close="CloseDialog">
+                <ChildContent>
+                    @if (recoverable.Count == 0)
+                    {
+                        <p>There is no unsaved work to recover.</p>
+                    }
+                    else
+                    {
+                        <p>These documents had changes that were not saved when their window ended.</p>
+                    }
+                    <ul class="sp-list">
+                        @foreach (var entry in recoverable)
+                        {
+                            <li class="sp-row" @key="entry.Id">
+                                <span class="sp-grow"><strong>@entry.Title</strong>
+                                    <span class="sp-hint">@(entry.DocumentName ?? "never saved") · @entry.Saved.ToLocalTime().ToString("g")</span></span>
+                                <button type="button" class="primary" @onclick="() => Guard(() => Editor.Restore(entry.Id))">Restore</button>
+                                <button type="button" @onclick="() => Discard(entry.Id)">Delete</button>
+                            </li>
+                        }
+                    </ul>
+                    @if (Editor.MessageIsError)
+                    {
+                        <p class="sp-message error">@Editor.Message</p>
+                    }
+                </ChildContent>
+                <Buttons><button type="button" @onclick="CloseDialog">Later</button></Buttons>
             </Modal>
             break;
 
         case Dialog.SaveAs:
             <Modal Title="Save as" Close="CloseDialog">
                 <ChildContent>
-                    <label>Name <input @bind="saveName" @bind:event="oninput" /></label>
+                    <label>Name <input @bind="saveName" @bind:event="oninput" @bind:after="() => overwrite = false" /></label>
                     <label><input type="radio" name="kind" checked="@(saveKind == PackageKind.Folder)" @onchange="() => (saveKind, overwrite) = (PackageKind.Folder, false)" /> Folder</label>
                     <label><input type="radio" name="kind" checked="@(saveKind == PackageKind.Zip)" @onchange="() => (saveKind, overwrite) = (PackageKind.Zip, false)" /> ZIP file (@PackageStore.ZipExtension)</label>
-                    @if (overwrite)
+                    @if (overwrite && !Editor.ChangedOnDisk)
                     {
                         <p class="sp-message error">A document with this name exists. Press Replace to overwrite it.</p>
                     }
-                    @if (Editor.MessageIsError)
+                    @if (Editor.ChangedOnDisk)
+                    {
+                        <p class="sp-message error">@Editor.Message Press Replace to overwrite it with this version, or choose another name.</p>
+                    }
+                    else if (Editor.MessageIsError)
                     {
                         <p class="sp-message error">@Editor.Message</p>
                     }
@@ -180,11 +247,27 @@
         case Dialog.Code when Editor.Selected.FirstOrDefault()?.Local is CodeObject block:
             <CodeDialog ObjectId="@block.Id" Close="CloseDialog" />
             break;
+
+        case Dialog.Notes:
+            <NotesDialog SlideId="@notesSlide" Close="CloseDialog" />
+            break;
+
+        case Dialog.Meaning when Editor.Selected.FirstOrDefault() is { } chosen:
+            <MeaningDialog ObjectId="@chosen.Local.Id" Close="CloseDialog" />
+            break;
+
+        case Dialog.Rules:
+            <RulesDialog Close="CloseDialog" />
+            break;
+
+        case Dialog.Find:
+            <FindDialog Close="CloseDialog" />
+            break;
     }
 </div>
 
 @code {
-    private enum Dialog { None, Open, SaveAs, Confirm, Slide, Styles, Code }
+    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find }
 
     /// <summary>What the editing surface contains and which text is selected.</summary>
     public sealed record EditorState(EditedParagraph[] Paragraphs, TextRange? Range);
@@ -196,6 +279,8 @@
     private Dialog dialog;
     private Action? pending;
     private string saveName = "";
+    private string notesSlide = "";
+    private IReadOnlyList<RecoveryEntry> recoverable = [];
     private PackageKind saveKind;
     private bool overwrite;
     private int imageInput, arrangeCount, revision;
@@ -204,6 +289,12 @@
     private string? shownEditing;
     private TextRange? restore;
     private readonly Dictionary<string, (Slide Slide, Styles Styles, string Svg)> thumbnails = new();
+
+    /// <summary>The slide whose description and notes the toolbar opens.</summary>
+    private string? NotesTarget =>
+        Editor.Mode == EditorMode.Sections
+            ? (Editor.SlideSelection.Count == 1 ? Editor.SlideSelection[0] : null)
+            : (Editor.HasSlide ? Editor.Slide.Id : null);
 
     protected override void OnInitialized()
     {
@@ -228,6 +319,9 @@
                 module = await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryPoint.UI/editor.js");
                 self = DotNetObjectReference.Create(this);
                 binding = await module.InvokeAsync<IJSObjectReference>("attach", root, self);
+                // Offer unsaved work once, when the editor appears.
+                recoverable = Editor.Recoverable();
+                if (recoverable.Count > 0) dialog = Dialog.Recovery;
                 StateHasChanged();
             }
             if (binding is null) return;
@@ -400,8 +494,27 @@
     private Task Show(Dialog which) => Do(() =>
     {
         if (which == Dialog.SaveAs) PrepareSaveAs();
+        else Editor.Report("");
         dialog = which;
     });
+
+    private Task ShowNotes(string slide)
+    {
+        notesSlide = slide;
+        return Show(Dialog.Notes);
+    }
+
+    private Task ShowRecovery()
+    {
+        recoverable = Editor.Recoverable();
+        return Show(Dialog.Recovery);
+    }
+
+    private void Discard(string id)
+    {
+        Editor.DeleteRecovery(id);
+        recoverable = Editor.Recoverable();
+    }
 
     private void PrepareSaveAs()
     {
@@ -423,17 +536,23 @@
         pending = null;
     }
 
-    private async Task Save()
+    private Task Save() => Do(() =>
     {
-        await Do(() =>
+        if (Editor.DocumentName is null)
         {
-            if (Editor.DocumentName is not null) Editor.Save();
-            else
-            {
-                PrepareSaveAs();
-                dialog = Dialog.SaveAs;
-            }
-        });
+            PrepareSaveAs();
+            dialog = Dialog.SaveAs;
+        }
+        else if (!Editor.Save()) AskAnotherName();
+    });
+
+    /// <summary>After a refused save, offers to replace the stored document or to use another name.</summary>
+    private void AskAnotherName()
+    {
+        saveName = Editor.DocumentName ?? Slug(Editor.Session.Story.Metadata.Title);
+        saveKind = Editor.Session.Kind;
+        overwrite = Editor.ChangedOnDisk;
+        dialog = Dialog.SaveAs;
     }
 
     private void SaveAs()
@@ -444,6 +563,7 @@
         {
             if (!same && !overwrite && Editor.Workspace.Exists(saveName, saveKind))
             {
+                Editor.Report("");
                 overwrite = true;
                 return;
             }
@@ -453,7 +573,11 @@
             Editor.Report(e.Message, error: true);
             return;
         }
-        if (!Editor.Save(saveName, saveKind)) return;
+        if (!Editor.Save(saveName, saveKind, overwrite))
+        {
+            overwrite = Editor.ChangedOnDisk;
+            return;
+        }
         var next = pending;
         CloseDialog();
         next?.Invoke();
@@ -489,7 +613,7 @@
             dialog = Dialog.SaveAs;
         }
         else if (Editor.Save()) Continue();
-        else dialog = Dialog.None;
+        else AskAnotherName();
     }
 
     private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);

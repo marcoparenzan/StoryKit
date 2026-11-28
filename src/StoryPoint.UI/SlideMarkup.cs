@@ -29,6 +29,13 @@ public sealed class SlideMarkup(SlideRenderer renderer, FontLibrary fonts, Asset
     public string Thumbnail(DocumentSession session, Slide slide) =>
         Writer(session, "t-" + slide.Id).Document(Render(session, session.Story, slide));
 
+    /// <summary>Editable HTML for text that is not on a slide, such as notes, at the size of the interface.</summary>
+    public string RichEditor(Story story, RichText text) => TextEditor(story, new TextObject
+    {
+        Id = "rich", Frame = default, Props = new TextProps { Size = 14 },
+        Body = text.Paragraphs.IsEmpty ? RichText.Empty : text,
+    });
+
     /// <summary>
     /// Editable HTML for a text box. Elements carry the position they come from, so that the edited result can keep
     /// the formatting of the original.

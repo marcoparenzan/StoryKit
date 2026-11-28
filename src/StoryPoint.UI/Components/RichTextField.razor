@@ -1,0 +1,109 @@
+@* A text with basic formatting, edited as a draft: nothing reaches the document until the dialog saves it. *@
+@implements IAsyncDisposable
+@inject EditorController Editor
+@inject SlideMarkup Markup
+@inject IJSRuntime Js
+
+<div class="sp-rich-field">
+    <div class="sp-row">
+        <strong>@Label</strong>
+        <span class="sp-group">
+            <button type="button" data-format="b" title="Bold (Ctrl+B)" @onmousedown:preventDefault @onclick="() => Toggle(p => p.Bold, v => new TextProps { Bold = v })"><b>B</b></button>
+            <button type="button" data-format="i" title="Italic (Ctrl+I)" @onmousedown:preventDefault @onclick="() => Toggle(p => p.Italic, v => new TextProps { Italic = v })"><i>I</i></button>
+            <button type="button" data-format="u" title="Underline (Ctrl+U)" @onmousedown:preventDefault @onclick="() => Toggle(p => p.Underline, v => new TextProps { Underline = v })"><u>U</u></button>
+        </span>
+        <button type="button" title="Bulleted list" @onmousedown:preventDefault @onclick="() => List(ListKind.Bullet)">• List</button>
+        <button type="button" title="Numbered list" @onmousedown:preventDefault @onclick="() => List(ListKind.Number)">1. List</button>
+    </div>
+    <div @key="version" @ref="element" class="sp-rich" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="@Label">@((MarkupString)html)</div>
+</div>
+
+@code {
+    private sealed record State(EditedParagraph[] Paragraphs, TextRange? Range);
+
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    /// <summary>The text when the dialog opened.</summary>
+    [Parameter, EditorRequired] public RichText Value { get; set; } = RichText.Empty;
+
+    private ElementReference element;
+    private IJSObjectReference? module;
+    private RichText draft = RichText.Empty;
+    private string html = "";
+    private int version, shown;
+    private TextRange? restore;
+
+    protected override void OnInitialized() => Show(Value);
+
+    private void Show(RichText text)
+    {
+        draft = text.Paragraphs.IsEmpty ? RichText.Empty : text;
+        html = Markup.RichEditor(Editor.Session.Story, draft);
+        version++;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryPoint.UI/editor.js");
+            if (version != shown && shown != 0) await module.InvokeVoidAsync("focusElement", element, restore);
+            shown = version;
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser went away while rendering.
+        }
+    }
+
+    /// <summary>The text as it is now in the field.</summary>
+    public async Task<RichText> ReadAsync() => (await Read()).Text;
+
+    private async Task<(RichText Text, TextRange? Range)> Read()
+    {
+        if (module is null) return (draft, null);
+        try
+        {
+            var state = await module.InvokeAsync<State?>("readElement", element);
+            return state is null ? (draft, null) : (EditorController.Rebuild(draft, state.Paragraphs), state.Range);
+        }
+        catch (JSDisconnectedException)
+        {
+            return (draft, null);
+        }
+    }
+
+    private async Task Toggle(Func<TextProps, bool?> get, Func<bool, TextProps> set)
+    {
+        var (text, range) = await Read();
+        if (range is not { IsEmpty: false } r || r.EndParagraph >= text.Paragraphs.Length) return;
+        // The state of the first selected character decides whether to switch on or off.
+        var position = 0;
+        var first = text.Paragraphs[r.StartParagraph].Runs.FirstOrDefault(run => (position += run.Text.Length) > r.StartOffset);
+        restore = r;
+        Show(RichTextEdit.Format(text, r, set(get(first?.Props ?? TextProps.None) != true)));
+    }
+
+    private async Task List(ListKind kind)
+    {
+        var (text, range) = await Read();
+        var (from, to) = range is { } r ? (r.StartParagraph, r.EndParagraph) : (0, text.Paragraphs.Length - 1);
+        var on = from < text.Paragraphs.Length && text.Paragraphs[from].List != kind;
+        restore = range;
+        Show(text with
+        {
+            Paragraphs = [.. text.Paragraphs.Select((p, i) => i < from || i > to ? p : p with { List = on ? kind : null })],
+        });
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (module is not null) await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Nothing left to release.
+        }
+    }
+}

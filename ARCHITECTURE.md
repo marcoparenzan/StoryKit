@@ -1,4 +1,4 @@
-# StoryPoint — Architecture (as implemented, phase 1)
+# StoryPoint — Architecture (as implemented, phases 1 and 2)
 
 ## Projects
 
@@ -10,11 +10,12 @@ All under `src/`, prefixed `StoryPoint.`; one test project, `tests/StoryPoint.Te
 | `Format` | YAML reader and writer, migrations, folder and ZIP packages | Model; YamlDotNet |
 | `Geometry` | Rotated frames, resize, align, distribute, snapping | Model |
 | `Commands` | Every change to a document; batches; cloning | Model, Geometry |
-| `Application` | `DocumentSession` (undo, versions, files), clipboard, workspace | Commands, Format |
+| `Application` | `DocumentSession` (undo, versions, files), clipboard, workspace, locks, recovery | Commands, Format |
+| `Rules` | Search by meaning; evaluation of structured rules into commands | Model, Commands |
 | `Text` | Bundled fonts, shaping, line breaking | Model, Geometry; HarfBuzzSharp |
 | `Rendering` | Display list, style resolution, SVG writer | Model, Geometry, Text |
 | `Highlighting` | `ICodeHighlighter` with TextMate grammars | Rendering; TextMateSharp |
-| `UI` | `EditorController`, Blazor components, one JavaScript module | Application, Rendering |
+| `UI` | `EditorController`, Blazor components, one JavaScript module | Application, Rendering, Rules |
 | `Server` | Blazor Server host and composition root | UI, Highlighting |
 
 Only `UI` and `Server` know about Blazor.
@@ -34,6 +35,21 @@ browser event ─> EditorController ─> command batch ─> DocumentSession.Exec
   with the AI chat.
 - Dirty means "the current value is not the saved one".
 
+## Protection of work
+
+| Mechanism | What it does |
+|---|---|
+| `DocumentLocks` (one per process) | One editor holds each document; the others cannot save to it |
+| Fingerprint of the stored document | A save over a document that changed since it was read or written is refused unless confirmed |
+| `RecoveryTracker` | Writes a ZIP copy and a small description shortly after a change; removes it when the document is saved or left on purpose; keeps it when the editor ends dirty |
+| Lock file held while a copy is in use | A copy whose lock is free is offered for recovery, also across processes and after a killed server |
+
+## Rules
+
+`RuleEvaluator` is a pure function from the document to commands. Rules run from the least to the most specific
+scope, so the more specific one wins; only real changes are issued, so applying twice changes nothing. The result
+lives in the objects.
+
 ## Decisions
 
 | Decision | Reason |
@@ -46,6 +62,9 @@ browser event ─> EditorController ─> command batch ─> DocumentSession.Exec
 | One JavaScript module, `editor.js` | Pointer, keyboard and the `contenteditable` surface only. The screen-to-slide mapping is frozen during a gesture. |
 | Text editing: `contenteditable` inside the SVG, read back as runs tagged with their origin | Formatting stays in the C# model; paste is plain text. |
 | Property bar of fixed height | The canvas must not move when the selection changes. |
+| Every slide stays inside a section; deleting one keeps the reading order | Section order is presentation order. |
+| Dialog texts are edited as drafts and saved by one command | Save and Cancel as asked by the requirements. |
+| Drag and drop uses the browser events through Blazor | Only the data needed to start a drag is set in JavaScript. |
 | A display list between the model and SVG | A second writer will produce PDF in phase 4. |
 | Images served by content hash from `/_res/` with a sandbox policy | Documents may contain SVG. |
 | Resource bytes kept in memory (the proposal said a working folder) | Simpler; limits very large documents. |
