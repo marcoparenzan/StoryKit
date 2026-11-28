@@ -1,0 +1,64 @@
+@* The three moments of a run: the question before it, the wait, and the outcome. *@
+@inject EditorController Editor
+
+@if (Editor.PendingRun is { } pending)
+{
+    <Modal Title="Run code?" Wide="true" Close="Editor.DeclineRun">
+        <ChildContent>
+            <p>You asked to run @pending.Title (@pending.Language). This is the code:</p>
+            <textarea class="sp-code" readonly rows="12" aria-label="Code to run" value="@pending.Source"></textarea>
+            <p class="sp-message error" role="alert">@Editor.ScriptWarning</p>
+        </ChildContent>
+        <Buttons>
+            <button type="button" class="primary" @onclick="Editor.ApproveRun">Run this code</button>
+            <button type="button" @onclick="Editor.DeclineRun">Don't run</button>
+        </Buttons>
+    </Modal>
+}
+else if (Editor.CurrentRun is { } running)
+{
+    <Modal Title="Running" Close="Editor.StopScript">
+        <ChildContent><p role="status">Running @running.Title…</p></ChildContent>
+        <Buttons><button type="button" @onclick="Editor.StopScript">Stop</button></Buttons>
+    </Modal>
+}
+else if (Editor.LastReport is { } report)
+{
+    <Modal Title="@(report.Success ? "Script finished" : "Script failed")" Wide="true" Close="Editor.DismissReport">
+        <ChildContent>
+            <p role="status">
+                @if (report.Success)
+                {
+                    @(report.Changes == 0 ? $"Ran {report.Title}; the document was not changed." : $"Ran {report.Title}; {report.Changes} change(s) applied as one step.")
+                }
+                else
+                {
+                    @($"Ran {report.Title}; the document was not changed.")
+                }
+            </p>
+            @foreach (var error in report.Errors)
+            {
+                <p class="sp-message error">@error</p>
+            }
+            @if (report.Output.Length > 0)
+            {
+                <pre class="sp-output" aria-label="Output">@report.Output</pre>
+            }
+        </ChildContent>
+        <Buttons>
+            @if (report.AppliedVersion == Editor.Session.Version)
+            {
+                <button type="button" @onclick="Undo">↶ Undo these changes</button>
+            }
+            <button type="button" class="primary" @onclick="Editor.DismissReport">@(report.Play is null ? "Close" : "Close and play")</button>
+        </Buttons>
+    </Modal>
+}
+
+@code {
+    private void Undo()
+    {
+        Editor.Undo();
+        Editor.DismissReport();
+    }
+}

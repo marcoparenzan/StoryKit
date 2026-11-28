@@ -46,6 +46,10 @@
                 {
                     <small class="sp-hint">@entry.Tokens.ToString("N0") tokens</small>
                 }
+                @if (entry.OfferRun is { } runId)
+                {
+                    <button type="button" class="primary" disabled="@Editor.AssistantBusy" @onclick="() => Run(() => Editor.RunProposed(runId))">▶ Run @runId…</button>
+                }
                 @if (entry.OfferPdf)
                 {
                     <button type="button" class="primary" @onclick="Download">Download PDF</button>

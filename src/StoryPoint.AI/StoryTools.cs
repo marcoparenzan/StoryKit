@@ -13,6 +13,16 @@ public sealed record FrameInput(string ObjectId, double? X = null, double? Y = n
 
 public sealed record RelationInput(string Type, string TargetObjectId);
 
+public sealed record AnimationInput(
+    string ObjectId,
+    [property: Description("x, y, width, height, rotation or opacity")] string Property,
+    double From, double To, double DurationMs, double DelayMs = 0,
+    [property: Description("linear, ease-in, ease-out or ease-in-out")] string Easing = "ease-in-out");
+
+public sealed record SequenceInput(
+    [property: Description("enter, advance or command")] string Trigger,
+    [property: Description("Steps run one after another; the animations of a step run together")] AnimationInput[][] Steps);
+
 public sealed record PlacementInput(
     [property: Description("Role of the objects the placement concerns")] string Role,
     [property: Description("Left, as a fraction 0..1 of the slide width")] double? X = null,
@@ -44,6 +54,8 @@ public sealed class StoryTools(AssistantDraft draft, AssistantContext context, I
             Tool(SetMeaning, "set_meaning"), Tool(SetSlideTexts, "set_slide_description_and_notes"),
             Tool(SaveRule, "save_rule"), Tool(ApplyRules, "apply_rules"), Tool(DeleteRule, "delete_rule"),
             Tool(PutColor, "put_palette_color"), Tool(PutTextStyle, "put_text_style"), Tool(PutShapeStyle, "put_shape_style"),
+            Tool(SetAnimations, "set_slide_animations"), Tool(SetTransition, "set_slide_transition"), Tool(SetContinuity, "set_continuity"),
+            Tool(PutScript, "put_script"), Tool(DeleteScript, "delete_script"), Tool(SetRunAction, "set_code_run_action"), Tool(OfferRun, "offer_script_run"), Tool(ScriptHelp, "get_script_api"),
             Tool(SetPage, "set_page_layout"), Tool(PlaceSlides, "place_slides_on_pages"), Tool(RequestPdf, "offer_pdf_export"),
         ];
     }
@@ -429,6 +441,61 @@ public sealed class StoryTools(AssistantDraft draft, AssistantContext context, I
             var style = new ShapeStyle(styleId, paint);
             return border ? [new PutSlideBorderStyle(style)] : [new PutShapeStyle(style)];
         });
+
+    // ───── animations and scripts ─────
+
+    [Description("Replaces the animations of a slide. Properties are those of the object frame in slide units, degrees, or opacity 0..1. An empty list removes them.")]
+    private string SetAnimations(string slideId, SequenceInput[] sequences) => Change("Set animations", _ =>
+        [new SetTimeline(slideId, [.. sequences.Select(q => new AnimationSequence
+        {
+            Id = Ids.New("seq"), Trigger = Parse<SequenceTrigger>(q.Trigger, "trigger"),
+            Steps = [.. q.Steps.Select(step => new AnimationStep
+            {
+                Animations = [.. step.Select(a => new Animate
+                {
+                    Target = a.ObjectId, Property = Parse<AnimatedProperty>(a.Property, "property"), DurationMs = a.DurationMs,
+                    DelayMs = a.DelayMs, Easing = a.Easing, Keys = [new Keyframe(0, a.From), new Keyframe(1, a.To)],
+                })],
+            })],
+        })])]);
+
+    [Description("How a slide is entered: kind 'continuity' moves objects with the same continuity name from the previous slide; 'none' removes it. staticState is what the PDF shows: initial or final.")]
+    private string SetTransition(string slideId, string kind = "continuity", double durationMs = 600, string? staticState = null) =>
+        Change("Set transition", story =>
+        {
+            var slide = SlideOf(story, slideId);
+            var transition = kind.Equals("none", StringComparison.OrdinalIgnoreCase) ? null
+                : new Transition { Kind = kind, DurationMs = durationMs, Easing = "ease-in-out" };
+            return [new SetSlidePlayback(slideId, transition, staticState ?? slide.StaticState)];
+        });
+
+    [Description("Gives objects on consecutive slides the same continuity name, so that a transition moves one into the other.")]
+    private string SetContinuity(string[] objectIds, string name) =>
+        Change("Set continuity", _ => objectIds.Select(id => (ICommand)new SetContinuity(id, name.Length == 0 ? null : name)));
+
+    [Description("What a script can use: the members of `story`, of its slides and of their objects.")]
+    private string ScriptHelp() => AssistantDraft.Reply(new { api = Scripting.ScriptApiHelp.Text });
+
+    [Description("Creates or replaces a script of the document. Storing it does not run it.")]
+    private string PutScript(string scriptId, [Description("csharp or pysharp")] string language, string source) =>
+        Change($"Script '{scriptId}'", _ => [new PutScript(new Script { Id = scriptId, Language = language, Source = source.ReplaceLineEndings("\n") })]);
+
+    [Description("Deletes a script of the document.")]
+    private string DeleteScript(string scriptId) => Change("Delete script", _ => [new DeleteScript(scriptId)]);
+
+    [Description("Lets a code block be run: its own source, or a script of the document. outputObjectId names the text box that receives what is printed.")]
+    private string SetRunAction(string objectId, string? scriptId = null, string? outputObjectId = null, bool remove = false) =>
+        Change("Set run action", _ => [new SetRunAction(objectId, remove ? null : new RunAction { Script = scriptId, Output = outputObjectId })]);
+
+    [Description("Offers the person a button to run a script (give its id) or a runnable code block (give the object id). You cannot run it yourself.")]
+    private string OfferRun(string id)
+    {
+        progress?.Invoke("Offer to run a script");
+        if (Story.Scripts.All(s => s.Id != id) && Story.FindObject(id)?.Object is not CodeObject { Run: not null })
+            return AssistantDraft.Error($"'{id}' is neither a script nor a code block that can be run.");
+        draft.RunRequested = id;
+        return AssistantDraft.Reply(new { ok = true, note = "The person must press the button and approve the code." });
+    }
 
     // ───── pages ─────
 

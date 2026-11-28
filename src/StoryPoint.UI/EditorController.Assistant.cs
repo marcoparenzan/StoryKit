@@ -9,6 +9,8 @@ public sealed record ChatEntry(bool FromUser, string Text)
     public IReadOnlyList<string> Actions { get; init; } = [];
     public bool Failed { get; init; }
     public bool OfferPdf { get; init; }
+    /// <summary>A script or code block the assistant proposes to run; only the person can start it.</summary>
+    public string? OfferRun { get; init; }
     /// <summary>Tokens the service counted for this answer.</summary>
     public long Tokens { get; init; }
     /// <summary>The document version right after the changes: they can be undone from the chat while it is current.</summary>
@@ -65,7 +67,7 @@ public sealed partial class EditorController
             if (!ReferenceEquals(session, Session)) return;
 
             var tokens = result.InputTokens + result.OutputTokens;
-            if (result.Batch is not { } batch) chat.Add(new ChatEntry(false, result.Text) { OfferPdf = result.PdfRequested, Tokens = tokens });
+            if (result.Batch is not { } batch) chat.Add(new ChatEntry(false, result.Text) { OfferPdf = result.PdfRequested, OfferRun = result.RunRequested, Tokens = tokens });
             else
             {
                 var outcome = session.Execute(batch);
@@ -75,7 +77,7 @@ public sealed partial class EditorController
                 {
                     Prune();
                     EditVersion++;
-                    chat.Add(new ChatEntry(false, result.Text) { Actions = result.Actions, AppliedVersion = session.Version, OfferPdf = result.PdfRequested, Tokens = tokens });
+                    chat.Add(new ChatEntry(false, result.Text) { Actions = result.Actions, AppliedVersion = session.Version, OfferPdf = result.PdfRequested, OfferRun = result.RunRequested, Tokens = tokens });
                 }
             }
         }
@@ -100,6 +102,10 @@ public sealed partial class EditorController
     }
 
     public void StopAssistant() => asking?.Cancel();
+
+    /// <summary>Runs what an answer proposed: a script of the document, or a code block with a run action.</summary>
+    public Task RunProposed(string id) =>
+        Session.Story.Scripts.Any(s => s.Id == id) ? RunScript(id) : RunCode(id);
 
     public void ClearChat()
     {

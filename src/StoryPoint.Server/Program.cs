@@ -8,6 +8,7 @@ using StoryPoint.Application;
 using StoryPoint.Export.Pdf;
 using StoryPoint.Highlighting;
 using StoryPoint.Rendering;
+using StoryPoint.Scripting;
 using StoryPoint.Server.Components;
 using StoryPoint.Text;
 using StoryPoint.UI;
@@ -50,6 +51,9 @@ builder.Services.AddSingleton(services => new AssistantTurn(
     (styles, text) => services.GetRequiredService<SlideRenderer>().LayoutText(styles, text).Overflows));
 builder.Services.AddSingleton<DocumentLocks>();
 builder.Services.AddSingleton(new RecoveryStore(recovery));
+// Scripts run in a separate process, limited in time and memory, and only when the user agrees.
+builder.Services.AddSingleton<IScriptRunner>(_ =>
+    new ProcessScriptRunner(Path.Combine(AppContext.BaseDirectory, "StoryPoint.ScriptWorker.dll"), ScriptLimits.Default));
 // One editor per browser window; disposing it with the window keeps unsaved work recoverable.
 builder.Services.AddScoped<EditorController>();
 

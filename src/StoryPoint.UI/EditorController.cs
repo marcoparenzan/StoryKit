@@ -26,14 +26,17 @@ public sealed partial class EditorController
     private readonly RecoveryStore? store;
 
     private readonly AI.AssistantTurn? assistant;
+    private readonly Scripting.IScriptRunner? scripts;
 
     /// <param name="locks">Shared by all the editors of a process.</param>
     /// <param name="store">Where copies of unsaved work are kept; none are made without it.</param>
     /// <param name="assistant">The chat assistant; without it the chat explains that none is configured.</param>
+    /// <param name="scripts">Runs scripts; without it none can be run.</param>
     public EditorController(Workspace workspace, DocumentLocks? locks = null, RecoveryStore? store = null,
-        AI.AssistantTurn? assistant = null)
+        AI.AssistantTurn? assistant = null, Scripting.IScriptRunner? scripts = null)
     {
         this.assistant = assistant;
+        this.scripts = scripts;
         Workspace = workspace;
         this.locks = locks;
         this.store = store;
@@ -93,6 +96,10 @@ public sealed partial class EditorController
         asking?.Cancel();
         asking = null;
         chat.Clear();
+        // Approvals and runs belong to the document that was open.
+        scriptRunning?.Cancel();
+        (scriptRunning, CurrentRun, PendingRun, LastReport) = (null, null, null, null);
+        approved.Clear();
         Mode = EditorMode.Slide;
         slideSelection.Clear();
         EditVersion++;
@@ -104,6 +111,7 @@ public sealed partial class EditorController
         selection.Clear();
         (gesture, preview, Marquee, EditingId) = (null, null, null, null);
         pageGesture = null;
+        playing = null;
         Guides = [];
     }
 
@@ -296,6 +304,7 @@ public sealed partial class EditorController
 
     private void SlidePointerDown(PointerInfo p)
     {
+        playing = null;
         if (!HasSlide) return;
         var point = new Vec(p.X, p.Y);
         (Message, MessageIsError) = (null, false);
@@ -476,6 +485,11 @@ public sealed partial class EditorController
         if (IsPresenting) return PresentationKey(key);
         if (Mode == EditorMode.Sections) return SectionsKey(key);
         if (Mode == EditorMode.Pages) return PagesKey(key);
+        if (IsPreviewing)
+        {
+            StopPreview();
+            if (key.Key == "Escape") return true;
+        }
         var step = key.Shift ? 10 : 1;
         switch (key.Key.Length == 1 ? key.Key.ToLowerInvariant() : key.Key, key.Ctrl)
         {

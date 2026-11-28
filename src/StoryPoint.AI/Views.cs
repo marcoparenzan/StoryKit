@@ -43,7 +43,18 @@ internal static class Views
         description = Cut(slide.Description?.PlainText, 4000),
         notes = Cut(slide.Notes?.PlainText, 4000),
         border = slide.Border is { } b ? new { style = b.Style, b.Paint.Stroke, b.Paint.StrokeWidth } : null,
-        animatedObjects = slide.Timeline.Length > 0 ? true : (bool?)null,
+        staticState = slide.StaticState,
+        transition = slide.Transition is { } tr ? new { tr.Kind, tr.DurationMs } : null,
+        animations = slide.Timeline.Length == 0 ? null : slide.Timeline.Select(q => new
+        {
+            id = q.Id,
+            trigger = Name(q.Trigger),
+            steps = q.Steps.Select(s => s.Animations.Select(a => new
+            {
+                target = a.Target, property = Name(a.Property), a.DurationMs, a.DelayMs, a.Easing,
+                keys = a.Keys.Select(k => new[] { k.At, k.Value }),
+            })),
+        }),
         objectsBackToFront = slide.Objects.Select(Object),
     };
 
@@ -52,6 +63,8 @@ internal static class Views
         id = o.Id,
         type = Rules.ObjectQuery.TypeOf(o),
         name = o.Name,
+        continuity = o.Continuity,
+        runnable = o is CodeObject { Run: not null } ? true : (bool?)null,
         frame = new[] { R(o.Frame.X), R(o.Frame.Y), R(o.Frame.Width), R(o.Frame.Height) },
         rotation = o.Rotation == 0 ? null : (double?)R(o.Rotation),
         opacity = o.Opacity == 1 ? null : (double?)R(o.Opacity),
@@ -88,6 +101,7 @@ internal static class Views
         textStyles = story.Styles.Text.Select(s => new { s.Id, s.Props.Font, s.Props.Size, s.Props.Bold, s.Props.Italic, s.Props.Color }),
         shapeStyles = story.Styles.Shapes.Select(s => new { s.Id, s.Paint.Fill, s.Paint.Stroke, s.Paint.StrokeWidth }),
         slideBorderStyles = story.Styles.SlideBorders.Select(s => new { s.Id, s.Paint.Stroke, s.Paint.StrokeWidth }),
+        scripts = story.Scripts.Select(s => new { s.Id, s.Language, source = Cut(s.Source ?? "(kept in a file of the document)", 3000) }),
         rules = story.Rules.Select(r => new
         {
             r.Id, scope = Name(r.Scope), r.Target, r.Enabled, instruction = r.Prompt, r.WhenSlideHasRole,

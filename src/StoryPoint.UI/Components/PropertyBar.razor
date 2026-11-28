@@ -95,6 +95,10 @@
         @if (local is CodeObject)
         {
             <button type="button" @onclick="EditCode">Edit code…</button>
+            @if (((CodeObject)local).Run is not null)
+            {
+                <button type="button" class="primary" @onclick="() => RunCode.InvokeAsync(local.Id)">▶ Run…</button>
+            }
         }
 
         @if (local is ShapeObject or LineObject or ImageObject or TextObject)
@@ -178,6 +182,7 @@
     [Parameter, EditorRequired] public Func<Func<ImmutableArray<string>, FormatParagraphs>, Task> Paragraph { get; set; } = default!;
     [Parameter] public EventCallback<string> ToggleFormat { get; set; }
     [Parameter] public EventCallback EditCode { get; set; }
+    [Parameter] public EventCallback<string> RunCode { get; set; }
 
     private Placed? First => Editor.Selected.FirstOrDefault();
 

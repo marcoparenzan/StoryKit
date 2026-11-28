@@ -37,17 +37,36 @@
   assistant can write the placements from the instruction.
 - Rules do not move objects inside groups. A rule can place by role and set a style, nothing else.
 - Search does not read code kept in resource files.
-- Animations are preserved in the file but cannot be edited or played (phase 6).
 
 ### Presentation
 
-- Animations and transitions are not played (phase 6).
+- Code cannot be run while presenting; the output box shows what the last run stored.
 - No presenter view, no second screen support, no closing screen after the last slide.
 - A background picture fills the screen and may be cropped.
 
-### Pages and PDF
+### Animations
 
-- **The PDF shows the stored positions.** The chosen static state of animations is not applied yet (phase 6).
+- Only x, y, width, height, rotation and opacity; no color, path or text animations. No video export.
+- The dialog edits the first and last value of an animation; values in between are kept but cannot be edited.
+- One kind of transition, "continuity", between objects placed directly on the slide. Moving back plays none.
+- Leaving objects fade only when both slides fit the screen at the same scale; text does not scale while an object
+  changes size.
+- Frames are drawn on the server, about 30 a second, each one rendering the whole slide: not smooth on a slow
+  connection and not measured on large slides.
+- Removing an object removes its animations; undo restores both.
+
+### Scripts
+
+- **No sandbox:** a script has the user's rights over files and network, including configuration files with keys.
+- Windows only. The time (30 s) and memory (768 MB) limits are not configurable in the settings file.
+- No interactive input; output is shown at the end and cut after 64 KB.
+- Scripts cannot add pictures or other files, and cannot start other processes.
+- No editor help (completion, error marks) and no check before running.
+- Each C# run compiles from scratch and takes a few seconds.
+- Rules that name a script do not run it.
+- A run blocks the window: the document cannot be edited meanwhile.
+
+### Pages and PDF
 - Slides are reordered in the Sections view, not on the pages.
 - The corner handle works in flow mode with one slide selected.
 - In grid mode individual widths and alignment settings are ignored (slides are centred in their cells).
@@ -69,7 +88,8 @@
 - The conversation is lost when the window is reloaded or another document is opened.
 - Text typed on the canvas and not yet stored while an answer is running is not protected by the stale check.
 - The stale check covers what a turn writes, not what it only read.
-- Tools do not exist yet for scripts, animations, presentation start and PowerPoint (phases 6 and 7).
+- Tools do not exist for presentation start and PowerPoint. The tools for animations and scripts were tested with a
+  simulated model only.
 - Replies are shown as plain text.
 
 ### General
@@ -85,6 +105,9 @@
 - Browsers other than Microsoft Edge (drag and drop included); touch and pen; input methods for East Asian
   languages; screen readers.
 - The browser's "leave page" question is accepted automatically by the browser check, not examined.
+- Animations with continuity between slides of different shapes by eye; command animations and run actions chosen
+  through the dialog in the browser (covered by controller tests only).
+- Scripts started from the assistant's button in the browser.
 - Editing text inside a group or a rotated object in the browser (moving inside groups is tested).
 - Dark code theme and the wrap and shrink overflow modes by eye.
 - Line wrapping of long paragraphs compared between the editing surface and the rendered slide.
@@ -98,8 +121,9 @@
 
 ## Waiting for the owner
 
-- D2 Speech SDK licence (needed for phase 7), D4 script isolation (needed next, for phase 6), D5 MAUI workload. See [docs/PROPOSAL.md](docs/PROPOSAL.md), section 0.
-- Whether PySharp is still wanted as a second scripting language besides C# (§17 requires it).
+- D2 Speech SDK licence (needed for speech input), D5 MAUI workload. See [docs/PROPOSAL.md](docs/PROPOSAL.md),
+  section 0.
+- Whether a stronger script sandbox (AppContainer) is wanted.
 
 ## Dependencies
 
@@ -114,6 +138,6 @@
 
 - SkiaSharp 4.158.0: drawing a deferred (encoded) image on a PDF canvas ends the process with an access violation.
   Avoided here by decoding first. Not reported to its authors.
-- CodeSharp has no C# implementation.
+- CodeSharp has no C# implementation; the adapter is in `StoryPoint.Scripting.CSharp` and could move to the suite.
 - `PySharp.CodeSharp` cannot cancel a running script and has no separate error stream.
 - PySharp scripts can load .NET assemblies through `clr`: isolation must be at process or OS level.

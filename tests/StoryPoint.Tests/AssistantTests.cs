@@ -262,6 +262,58 @@ public class AssistantTests
     }
 
     [Fact]
+    public async Task Animations_and_scripts_are_edited_but_a_run_is_only_offered()
+    {
+        var box = "";
+        var code = "";
+        var slide = "";
+        var model = new ScriptedModel((_, round) => round == 0
+            ? Calls(
+                ScriptedModel.Call("get_script_api", new { }),
+                ScriptedModel.Call("set_slide_animations", new
+                {
+                    slideId = slide,
+                    sequences = new[] { new { Trigger = "advance", Steps = new[] { new[] { new { ObjectId = box, Property = "opacity", From = 0.0, To = 1.0, DurationMs = 300.0 } } } } },
+                }),
+                ScriptedModel.Call("set_slide_transition", new { slideId = slide, durationMs = 400, staticState = "initial" }),
+                ScriptedModel.Call("set_continuity", new { objectIds = new[] { box }, name = "hero" }),
+                ScriptedModel.Call("put_script", new { scriptId = "grid", language = "csharp", source = "story.Title = \"x\";" }),
+                ScriptedModel.Call("set_code_run_action", new { objectId = code, scriptId = "grid", outputObjectId = box }),
+                ScriptedModel.Call("offer_script_run", new { id = "grid" }),
+                ScriptedModel.Call("offer_script_run", new { id = box }),
+                ScriptedModel.Call("get_slide", new { slideId = slide }))
+            : Say("Ready to run."));
+        var runner = new FakeRunner();
+        var editor = new EditorController(new Workspace(TestData.NewTemporaryFolder()),
+            assistant: new AssistantTurn(new AgentAssistant(model, "scripted"), [FontLibrary.Sans]), scripts: runner);
+        editor.InsertText();
+        box = editor.Selection.Single();
+        editor.InsertCode();
+        code = editor.Selection.Single();
+        slide = editor.Slide.Id;
+        var version = editor.Session.Version;
+
+        await editor.AskAsync("Anima il testo e prepara uno script");
+
+        // The only refusal is the offer to run something that cannot be run.
+        Assert.Single(model.Results, r => r.Contains("\"error\""));
+        Assert.Contains("story.AddSlide", model.Results[0]);
+        Assert.Contains("hero", model.Results[^1]);
+        var changed = editor.Slide;
+        Assert.Equal(SequenceTrigger.Advance, changed.Timeline.Single().Trigger);
+        Assert.Equal((400d, "initial", "hero"), (changed.Transition!.DurationMs, changed.StaticState, changed.FindObject(box)!.Continuity));
+        Assert.Equal("grid", ((CodeObject)changed.FindObject(code)!).Run!.Script);
+        Assert.Equal(version + 1, editor.Session.Version);
+        Assert.Equal("grid", editor.Chat[^1].OfferRun);
+        Assert.Empty(runner.Requests);
+
+        await editor.RunProposed("grid");
+
+        Assert.Empty(runner.Requests);
+        Assert.NotNull(editor.PendingRun);
+    }
+
+    [Fact]
     public async Task Without_a_provider_nothing_is_sent_and_the_reason_is_given()
     {
         var editor = new EditorController(new Workspace(TestData.NewTemporaryFolder()),

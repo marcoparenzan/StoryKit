@@ -1,0 +1,354 @@
+@* The animations of the current slide, how it is entered, and what static outputs show. *@
+@using StoryPoint.Animation
+@inject EditorController Editor
+
+<Modal Title="Animations" Wide="true" Close="Close">
+    <ChildContent>
+        <div class="sp-animations">
+            <fieldset>
+                <legend>Add an animation</legend>
+                <div class="sp-row">
+                    <label>Object
+                        <select @bind="target">
+                            @foreach (var item in Objects)
+                            {
+                                <option value="@item.Id">@Describe(item)</option>
+                            }
+                        </select>
+                    </label>
+                    <label>Effect
+                        <select @bind="preset">
+                            <option value="fade">Fade in</option>
+                            <option value="left">Move in from the left</option>
+                            <option value="up">Move in from below</option>
+                            <option value="grow">Grow</option>
+                            <option value="spin">Spin</option>
+                        </select>
+                    </label>
+                    <label>Starts
+                        <select @bind="trigger">
+                            <option value="@SequenceTrigger.Enter">when the slide is shown</option>
+                            <option value="@SequenceTrigger.Advance">at the next click</option>
+                            <option value="@SequenceTrigger.Command">on command</option>
+                        </select>
+                    </label>
+                    <button type="button" disabled="@(Objects.Count == 0)" @onclick="AddPreset">Add</button>
+                </div>
+            </fieldset>
+
+            @for (var q = 0; q < sequences.Count; q++)
+            {
+                var (index, sequence) = (q, sequences[q]);
+                <fieldset @key="sequence.Id">
+                    <legend>Sequence @(index + 1)</legend>
+                    <div class="sp-row">
+                        <label>Starts
+                            <select value="@sequence.Trigger" @onchange="e => Replace(index, sequence with { Trigger = Enum.Parse<SequenceTrigger>((string)e.Value!) })">
+                                <option value="@SequenceTrigger.Enter">when the slide is shown</option>
+                                <option value="@SequenceTrigger.Advance">at the next click</option>
+                                <option value="@SequenceTrigger.Command">on command</option>
+                            </select>
+                        </label>
+                        <span class="sp-hint sp-grow">@sequence.Id · @(N(Timeline.Duration(sequence))) ms</span>
+                        <button type="button" title="Earlier" disabled="@(index == 0)" @onclick="() => Shift(index, -1)">▲</button>
+                        <button type="button" title="Later" disabled="@(index == sequences.Count - 1)" @onclick="() => Shift(index, 1)">▼</button>
+                        <button type="button" title="Play this sequence on the canvas" @onclick="() => PlayOne(sequence.Id)">▶</button>
+                        <button type="button" title="Delete the sequence" @onclick="() => Remove(index)">🗑</button>
+                    </div>
+                    <table>
+                        <thead><tr><th>Step</th><th>Object</th><th>Property</th><th>From</th><th>To</th><th>ms</th><th>Delay</th><th>Easing</th><th></th></tr></thead>
+                        <tbody>
+                            @for (var s = 0; s < sequence.Steps.Length; s++)
+                            {
+                                var step = s;
+                                @for (var a = 0; a < sequence.Steps[s].Animations.Length; a++)
+                                {
+                                    var animation = a;
+                                    var value = sequence.Steps[s].Animations[a];
+                                    void Set(Animate changed) => Replace(index, step, animation, changed);
+                                    <tr @key="@($"{step}-{animation}")">
+                                        <td>@(animation == 0 ? (step + 1).ToString() : "with")</td>
+                                        <td>
+                                            <select aria-label="Object" value="@value.Target" @onchange="e => Set(value with { Target = (string)e.Value! })">
+                                                @foreach (var item in Objects)
+                                                {
+                                                    <option value="@item.Id">@Describe(item)</option>
+                                                }
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <select aria-label="Property" value="@value.Property" @onchange="e => Set(value with { Property = Enum.Parse<AnimatedProperty>((string)e.Value!) })">
+                                                @foreach (var property in Enum.GetValues<AnimatedProperty>())
+                                                {
+                                                    <option value="@property">@property.ToString().ToLowerInvariant()</option>
+                                                }
+                                            </select>
+                                        </td>
+                                        @if (value.Keys.IsEmpty)
+                                        {
+                                            <td colspan="2" class="sp-hint">no values</td>
+                                        }
+                                        else
+                                        {
+                                            <td><NumberField Title="From" Value="value.Keys[0].Value" ValueChanged="v => Set(WithKey(value, 0, v))" /></td>
+                                            <td>
+                                                <NumberField Title="To" Value="value.Keys[^1].Value" ValueChanged="v => Set(WithKey(value, value.Keys.Length - 1, v))" />
+                                                @if (value.Keys.Length > 2)
+                                                {
+                                                    <span class="sp-hint" title="The values in between are kept">@value.Keys.Length points</span>
+                                                }
+                                            </td>
+                                        }
+                                        <td><NumberField Title="Duration" Value="value.DurationMs" ValueChanged="v => Set(value with { DurationMs = Math.Clamp(v, 0, 600000) })" /></td>
+                                        <td><NumberField Title="Delay" Value="value.DelayMs" ValueChanged="v => Set(value with { DelayMs = Math.Clamp(v, 0, 600000) })" /></td>
+                                        <td>
+                                            <select aria-label="Easing" value="@value.Easing" @onchange="e => Set(value with { Easing = (string)e.Value! })">
+                                                @foreach (var name in Easing.Names)
+                                                {
+                                                    <option value="@name">@name</option>
+                                                }
+                                                @if (!Easing.Names.Contains(value.Easing))
+                                                {
+                                                    <option value="@value.Easing">@value.Easing (plays as linear)</option>
+                                                }
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <button type="button" title="Add an animation that runs at the same time" @onclick="() => AddParallel(index, step)">＋</button>
+                                            <button type="button" title="Delete this animation" @onclick="() => Remove(index, step, animation)">✕</button>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                    <div class="sp-row">
+                        <button type="button" disabled="@(Objects.Count == 0)" @onclick="() => AddStep(index)">Add a step after</button>
+                    </div>
+                </fieldset>
+            }
+            @if (sequences.Count == 0)
+            {
+                <p class="sp-hint">This slide has no animations.</p>
+            }
+
+            <fieldset>
+                <legend>This slide</legend>
+                <div class="sp-row">
+                    <label>Entering from the previous slide
+                        <select @bind="kind">
+                            <option value="">no transition</option>
+                            <option value="@Continuity.Kind">move objects that continue</option>
+                            @if (kind.Length > 0 && kind != Continuity.Kind)
+                            {
+                                <option value="@kind">@kind (not played)</option>
+                            }
+                        </select>
+                    </label>
+                    @if (kind.Length > 0)
+                    {
+                        <NumberField Label="ms" Value="duration" ValueChanged="v => duration = Math.Clamp(v, 0, 60000)" />
+                    }
+                    <label title="initial, final, or a moment such as step:1@250ms">PDF and pages show
+                        <input list="sp-states" size="14" @bind="staticState" />
+                        <datalist id="sp-states"><option value="final"></option><option value="initial"></option><option value="step:0@500ms"></option></datalist>
+                    </label>
+                </div>
+                @if (chosen is not null)
+                {
+                    <div class="sp-row">
+                        <label>Continuity name of “@Describe(chosen)” <input @bind="continuity" size="14" /></label>
+                        @if (Previous is { } previous)
+                        {
+                            <label>or continue from
+                                <select @bind="continuesFrom">
+                                    <option value="">nothing</option>
+                                    @foreach (var item in previous.Objects)
+                                    {
+                                        <option value="@item.Id">@Describe(item) (previous slide)</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="sp-hint">Select one object before opening this window to link it with an object of the previous slide.</p>
+                }
+            </fieldset>
+        </div>
+        @if (Editor.MessageIsError)
+        {
+            <p class="sp-message error">@Editor.Message</p>
+        }
+    </ChildContent>
+    <Buttons>
+        <button type="button" disabled="@(sequences.Count == 0)" @onclick="PlayAll">▶ Apply and preview</button>
+        <span class="sp-spacer"></span>
+        <button type="button" class="primary" @onclick="ApplyAndClose">Apply</button>
+        <button type="button" @onclick="Close">Cancel</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+    /// <summary>Closes the window and plays a sequence, or all of them when null.</summary>
+    [Parameter] public EventCallback<string?> Preview { get; set; }
+
+    private List<AnimationSequence> sequences = [];
+    private bool changed;
+    private string slideId = "", target = "", preset = "fade", kind = "", staticState = "final", continuity = "", continuesFrom = "";
+    private SequenceTrigger trigger;
+    private double duration = 600;
+    private VisualObject? chosen;
+
+    private IReadOnlyList<VisualObject> Objects => [.. Editor.Slide.Objects.Flatten()];
+
+    private Slide? Previous
+    {
+        get
+        {
+            var slides = Editor.Session.Story.Slides.ToList();
+            var index = slides.FindIndex(s => s.Id == slideId);
+            return index > 0 ? slides[index - 1] : null;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        var slide = Editor.Slide;
+        slideId = slide.Id;
+        sequences = [.. slide.Timeline];
+        (kind, duration) = (slide.Transition?.Kind ?? "", slide.Transition?.DurationMs ?? 600);
+        staticState = slide.StaticState;
+        // Only an object that sits directly on the slide takes part in a transition.
+        chosen = Editor.Selection.Count == 1 ? slide.Objects.FirstOrDefault(o => o.Id == Editor.Selection[0]) : null;
+        continuity = chosen?.Continuity ?? "";
+        target = Editor.Selected.FirstOrDefault()?.Local.Id ?? Objects.FirstOrDefault()?.Id ?? "";
+        Editor.Report("");
+    }
+
+    private static string Describe(VisualObject item)
+    {
+        var words = item.Name ?? (item as TextObject)?.Body.PlainText.ReplaceLineEndings(" ").Trim();
+        if (string.IsNullOrEmpty(words)) return $"{Rules.ObjectQuery.TypeOf(item)} {item.Id}";
+        return words.Length > 30 ? words[..30] + "…" : words;
+    }
+
+    private void Replace(int index, AnimationSequence sequence)
+    {
+        sequences[index] = sequence;
+        changed = true;
+    }
+
+    private void Replace(int index, int step, int animation, Animate value)
+    {
+        var sequence = sequences[index];
+        var current = sequence.Steps[step];
+        Replace(index, sequence with { Steps = sequence.Steps.SetItem(step, current with { Animations = current.Animations.SetItem(animation, value) }) });
+    }
+
+    private static Animate WithKey(Animate value, int key, double number) =>
+        value with { Keys = value.Keys.SetItem(key, value.Keys[key] with { Value = number }) };
+
+    private void Shift(int index, int by)
+    {
+        (sequences[index], sequences[index + by]) = (sequences[index + by], sequences[index]);
+        changed = true;
+    }
+
+    private void Remove(int index)
+    {
+        sequences.RemoveAt(index);
+        changed = true;
+    }
+
+    private void Remove(int index, int step, int animation)
+    {
+        var sequence = sequences[index];
+        var left = sequence.Steps[step].Animations.RemoveAt(animation);
+        var steps = left.IsEmpty ? sequence.Steps.RemoveAt(step) : sequence.Steps.SetItem(step, new AnimationStep { Animations = left });
+        if (steps.IsEmpty) Remove(index);
+        else Replace(index, sequence with { Steps = steps });
+    }
+
+    private void AddParallel(int index, int step)
+    {
+        var sequence = sequences[index];
+        var current = sequence.Steps[step];
+        var like = current.Animations[^1];
+        Replace(index, sequence with
+        {
+            Steps = sequence.Steps.SetItem(step, current with { Animations = current.Animations.Add(Make(like.Target, "fade")[0]) }),
+        });
+    }
+
+    private void AddStep(int index)
+    {
+        var sequence = sequences[index];
+        var animated = sequence.Steps.LastOrDefault()?.Animations.LastOrDefault()?.Target ?? target;
+        Replace(index, sequence with { Steps = sequence.Steps.Add(new AnimationStep { Animations = [.. Make(animated, "fade")] }) });
+    }
+
+    /// <summary>The animations of an effect, ending where the object is now.</summary>
+    private List<Animate> Make(string id, string effect)
+    {
+        var item = Editor.Slide.FindObject(id) ?? Objects[0];
+        var f = item.Frame;
+        Animate One(AnimatedProperty property, double from, double to) => new()
+        {
+            Target = item.Id, Property = property, DurationMs = 600, Easing = "ease-out", Keys = [new Keyframe(0, from), new Keyframe(1, to)],
+        };
+        return effect switch
+        {
+            "left" => [One(AnimatedProperty.X, -f.Width, f.X)],
+            "up" => [One(AnimatedProperty.Y, Editor.Slide.Size.Height, f.Y)],
+            // Growing from the centre needs the position to change with the size.
+            "grow" =>
+            [
+                One(AnimatedProperty.Width, 0, f.Width), One(AnimatedProperty.Height, 0, f.Height),
+                One(AnimatedProperty.X, f.X + f.Width / 2, f.X), One(AnimatedProperty.Y, f.Y + f.Height / 2, f.Y),
+            ],
+            "spin" => [One(AnimatedProperty.Rotation, item.Rotation - 360, item.Rotation)],
+            _ => [One(AnimatedProperty.Opacity, 0, item.Opacity)],
+        };
+    }
+
+    private void AddPreset()
+    {
+        sequences.Add(new AnimationSequence
+        {
+            Id = Model.Ids.New("seq"), Trigger = trigger, Steps = [new AnimationStep { Animations = [.. Make(target, preset)] }],
+        });
+        changed = true;
+    }
+
+    private bool Apply()
+    {
+        var transition = kind.Length == 0 ? null
+            : (Editor.Slide.Transition ?? new Transition { Kind = kind, Easing = "ease-in-out" }) with { Kind = kind, DurationMs = duration };
+        var linking = chosen is not null && (continuesFrom.Length > 0 || continuity.Trim() != (chosen.Continuity ?? ""));
+        var applied = Editor.SetPlayback(slideId, changed ? [.. sequences] : null, transition, staticState.Trim(),
+            linking ? chosen!.Id : null, continuity, continuesFrom.Length > 0 ? continuesFrom : null);
+        if (applied) changed = false;
+        return applied;
+    }
+
+    private async Task ApplyAndClose()
+    {
+        if (Apply()) await Close.InvokeAsync();
+    }
+
+    private async Task PlayAll()
+    {
+        if (Apply()) await Preview.InvokeAsync(null);
+    }
+
+    private async Task PlayOne(string sequenceId)
+    {
+        if (Apply()) await Preview.InvokeAsync(sequenceId);
+    }
+
+    private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

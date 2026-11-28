@@ -1,12 +1,19 @@
 @* The editing surface: the slide as it will look, and above it the editing decorations. *@
+@implements IDisposable
 @inject EditorController Editor
 @inject SlideMarkup Markup
 
 <div class="sp-stage">
     @if (Editor.HasSlide)
     {
-        var slide = Editor.Slide;
+        // While animations are previewed the canvas shows their frames, without the editing decorations.
+        var frame = Editor.PreviewFrame();
+        var slide = frame ?? Editor.Slide;
         var render = Markup.Render(Editor.Session, Editor.View, slide);
+        @if (frame is not null)
+        {
+            <button type="button" class="sp-playing" @onclick="Editor.StopPreview">■ Stop preview</button>
+        }
         var unit = Math.Max(slide.Size.Width, slide.Size.Height) / 130;
         <svg class="sp-canvas @(Editor.Zoom is null ? "fit" : "")" viewBox="0 0 @N(slide.Size.Width) @N(slide.Size.Height)" style="@CanvasStyle(slide.Size)">
             <g @key="@("background")">@((MarkupString)Markup.Background(Editor.Session, render))</g>
@@ -21,7 +28,7 @@
                       x2="@N(guide.Vertical ? guide.Position : slide.Size.Width)" y2="@N(guide.Vertical ? slide.Size.Height : guide.Position)" />
             }
 
-            @foreach (var item in Editor.Selected)
+            @foreach (var item in frame is null ? Editor.Selected : [])
             {
                 var f = item.Frame;
                 <g @key="@("selection-" + item.Local.Id)" transform="@Transform(f, item.Rotation)">
@@ -68,6 +75,33 @@
     [Parameter] public int Revision { get; set; }
 
     private (string Id, int Version, string Html) editor;
+    private readonly CancellationTokenSource closed = new();
+    private bool ticking;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ticking || !Editor.IsPreviewing) return;
+        ticking = true;
+        try
+        {
+            // Drawing a frame ends the preview when its time is over.
+            while (Editor.IsPreviewing && !closed.IsCancellationRequested)
+            {
+                await Task.Delay(EditorController.FrameMs, closed.Token);
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The canvas is gone.
+        }
+        finally
+        {
+            ticking = false;
+        }
+    }
+
+    public void Dispose() => closed.Cancel();
 
     private Placed? Editing => Editor.EditingId is { } id ? EditorController.Place(Editor.Slide, id) : null;
 

@@ -1,0 +1,108 @@
+@using System.Text
+@using StoryPoint.Scripting
+@inject EditorController Editor
+
+<Modal Title="Scripts" Wide="true" Close="Close">
+    <ChildContent>
+        <p class="sp-hint">Scripts are part of the document. They run only when you ask, after showing you the code.</p>
+        @if (Editor.ScriptsUnavailable is { } reason)
+        {
+            <p class="sp-message error">@reason</p>
+        }
+        <div class="sp-row">
+            <label>Script
+                <select value="@(selected ?? "")" @onchange="e => Select((string)e.Value!)">
+                    <option value="">new script</option>
+                    @foreach (var item in Editor.Session.Story.Scripts)
+                    {
+                        <option value="@item.Id">@item.Id</option>
+                    }
+                </select>
+            </label>
+            <label>Name <input @bind="id" @bind:event="oninput" disabled="@(selected is not null)" placeholder="make-grid" /></label>
+            <label>Language
+                <select @bind="language">
+                    <option value="csharp">C#</option>
+                    <option value="pysharp">Python</option>
+                    @if (language is not ("csharp" or "pysharp"))
+                    {
+                        <option value="@language">@language</option>
+                    }
+                </select>
+            </label>
+        </div>
+        @if (fromResource)
+        {
+            <p class="sp-hint">The code comes from a file in the document. Saving stores it inside the script.</p>
+        }
+        <textarea class="sp-code" spellcheck="false" rows="14" @bind="source" @bind:event="oninput" aria-label="Script code"></textarea>
+        <details>
+            <summary>What a script can use</summary>
+            <pre class="sp-output">@ScriptApiHelp.Text</pre>
+        </details>
+        @if (Editor.MessageIsError)
+        {
+            <p class="sp-message error">@Editor.Message</p>
+        }
+    </ChildContent>
+    <Buttons>
+        <button type="button" disabled="@(selected is null)" @onclick="Delete">Delete</button>
+        <span class="sp-spacer"></span>
+        <button type="button" disabled="@(!CanSave)" @onclick="() => Save()">Save</button>
+        <button type="button" class="primary" disabled="@(!CanSave || Editor.ScriptsUnavailable is not null)" @onclick="SaveAndRun">Save and run…</button>
+        <button type="button" @onclick="Close">Close</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+    [Parameter] public EventCallback<string> Run { get; set; }
+
+    private string? selected;
+    private string id = "", language = "csharp", source = "", original = "";
+    private bool fromResource;
+
+    private bool CanSave => !string.IsNullOrWhiteSpace(id) && source.Length > 0;
+
+    protected override void OnInitialized() => Select(Editor.Session.Story.Scripts.FirstOrDefault()?.Id ?? "");
+
+    private void Select(string name)
+    {
+        var script = Editor.Session.Story.Scripts.FirstOrDefault(s => s.Id == name);
+        selected = script?.Id;
+        fromResource = script?.Resource is not null;
+        id = script?.Id ?? "";
+        language = script?.Language ?? "csharp";
+        original = script?.Source
+            ?? (script?.Resource is { } resource && Editor.Session.Content(resource) is { } bytes ? Encoding.UTF8.GetString(bytes.AsSpan()) : "");
+        source = original;
+        Editor.Report("");
+    }
+
+    private bool Save()
+    {
+        var name = id.Trim();
+        if (selected is null && Editor.Session.Story.Scripts.Any(s => s.Id == name))
+        {
+            Editor.Report($"There is already a script named '{name}'.", error: true);
+            return false;
+        }
+        var existing = Editor.Session.Story.Scripts.FirstOrDefault(s => s.Id == name);
+        // A script kept in a file stays there while its code is not touched.
+        if (existing is not null && existing.Language == language && source == original) return true;
+        var script = new Script { Id = name, Language = language, Source = source.ReplaceLineEndings("\n") };
+        if (!Editor.SaveScript(script)) return false;
+        (selected, original, fromResource) = (name, source, false);
+        return true;
+    }
+
+    private async Task SaveAndRun()
+    {
+        if (Save()) await Run.InvokeAsync(id.Trim());
+    }
+
+    private void Delete()
+    {
+        if (selected is not null && Editor.DeleteScript(selected)) Select(Editor.Session.Story.Scripts.FirstOrDefault()?.Id ?? "");
+    }
+}

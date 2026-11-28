@@ -1,4 +1,4 @@
-# StoryPoint — Architecture (as implemented, phases 1 to 5)
+# StoryPoint — Architecture (as implemented, phases 1 to 6)
 
 ## Projects
 
@@ -14,13 +14,17 @@ All under `src/`, prefixed `StoryPoint.`; one test project, `tests/StoryPoint.Te
 | `Rules` | Search by meaning; evaluation of structured rules into commands | Model, Commands |
 | `Text` | Bundled fonts, shaping, line breaking | Model, Geometry; HarfBuzzSharp |
 | `Layout` | Page layout engine, page formats | Model |
-| `Rendering` | Display lists of slides and pages, style resolution, SVG writer, export contract | Model, Geometry, Text, Layout |
+| `Animation` | Evaluation of timelines and of the transition between slides | Model |
+| `Rendering` | Display lists of slides and pages, style resolution, SVG writer, export contract | Model, Geometry, Text, Layout, Animation |
 | `Export.Pdf` | PDF writer | Rendering; SkiaSharp |
 | `Highlighting` | `ICodeHighlighter` with TextMate grammars | Rendering; TextMateSharp |
-| `AI` | Assistant contract, tools, draft of a turn. No framework, no provider | Application, Rules, Layout; Microsoft.Extensions.AI.Abstractions |
+| `Scripting` | The `story` object model, runner contract, worker protocol, limited process | Commands, Format; CodeSharp |
+| `Scripting.CSharp` | C# for the CodeSharp contract (no StoryPoint reference) | CodeSharp; Roslyn |
+| `ScriptWorker` | The process that runs one script | Scripting, Scripting.CSharp; PySharp.CodeSharp |
+| `AI` | Assistant contract, tools, draft of a turn. No framework, no provider | Application, Rules, Layout, Scripting; Microsoft.Extensions.AI.Abstractions |
 | `AI.AgentFramework` | Microsoft Agent Framework orchestration and the Foundry adapter | AI; Microsoft.Agents.AI |
-| `UI` | `EditorController`, Blazor components, one JavaScript module | Application, Rendering, Rules, AI |
-| `Server` | Blazor Server host and composition root | UI, Highlighting, Export.Pdf, AI.AgentFramework |
+| `UI` | `EditorController`, Blazor components, one JavaScript module | Application, Rendering, Rules, AI, Animation, Scripting |
+| `Server` | Blazor Server host and composition root | UI, Highlighting, Export.Pdf, AI.AgentFramework, ScriptWorker |
 
 Only `UI` and `Server` know about Blazor.
 
@@ -80,6 +84,28 @@ error. A failure or a stop discards the draft. The batch is checked against chan
 document is given to the model as data, with an instruction not to obey it; because that instruction cannot be
 relied upon, what limits the damage is that the tools can only make undoable changes to the open document.
 
+## Animations
+
+`Timeline` computes the slide at a moment from the stored slide; it never changes the document. Unit 0 groups the
+sequences that start on entering; each click sequence is a further unit; command sequences play alone. The
+controller keeps only the unit and the start time, from a `TimeProvider` that tests replace. While something moves,
+the presentation or the canvas asks for a new frame about 30 times a second; the frame goes through the normal
+renderer. `Continuity` interpolates the frames of objects with the same name. Page view and PDF render
+`Timeline.Static`.
+
+## A script run
+
+```text
+request ─> consent (new code) ─> ProcessScriptRunner ─ files ─> ScriptWorker (job object: time, memory, one process)
+                                                                    └─ ILanguage session, variable `story`
+commands (JSON) <─ response, checked as untrusted input
+commands ─> one CommandBatch(origin Script, base version) ─> DocumentSession.Execute
+```
+
+The worker receives a copy of the document as YAML and returns commands, never a document. It starts only after it
+has been placed in the job, and gets a reduced environment without the settings of the application. File resources
+cannot be added by a script.
+
 ## Decisions
 
 | Decision | Reason |
@@ -106,11 +132,17 @@ relied upon, what limits the damage is that the tools can only make undoable cha
 | Agent Framework brings Microsoft.Extensions.AI 10.11 | The core `AI` project uses the same version. |
 | Images served by content hash from `/_res/` with a sandbox policy | Documents may contain SVG. |
 | Resource bytes kept in memory (the proposal said a working folder) | Simpler; limits very large documents. |
+| A worker process per run, with a Windows job object (decision D4) | A script that loops, crashes or fills memory cannot take the editor with it. In-process execution cannot be stopped safely. |
+| The worker returns commands as JSON | The same validation, undo and stale check as the editor and the chat. |
+| Approval is remembered per language and source, per window and document | Asking again for unchanged code teaches people to click through. |
+| Animation frames are computed on the server | One implementation of timing and geometry. Smoothness depends on the connection: acceptable on localhost. |
 | xunit.v3 on Microsoft.Testing.Platform (`global.json`) | Required by the .NET 11 `dotnet test`. |
 
 ## Security boundaries
 
 Documents are untrusted input: limits and strict parsing in `Format`; safe relative paths; all document text escaped
 in generated markup; workspace names are single path segments; the host listens on localhost, checks the `Host`
-header and refuses non-loopback callers. Nothing in a document is executed. Keys of the model service are read by the
-server from configuration and are never sent to the browser, written to documents or logged by the application.
+header and refuses non-loopback callers. Code in a document is executed only after the user has seen it and agreed,
+in a limited process that is **not a sandbox**. Keys of the model service are read by the server from
+configuration and are never sent to the browser, written to documents, passed to scripts in their environment or
+logged by the application. A script can still read any file the user can, including the one that holds the keys.

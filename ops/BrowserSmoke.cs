@@ -958,6 +958,157 @@ await Check("unsaved work is offered again after its window closes", async () =>
     return offered && restored && onDisk && File.ReadAllText(shared).Contains("Never saved");
 });
 
+// ───── scripts and animations ─────
+
+var story = await Window();
+if (await story.Locator(".sp-dialog").CountAsync() > 0) await Press(story, ".sp-dialog footer button:text-is('Later')");
+async Task<string> SlideText(IPage window) => await window.EvaluateAsync<string>(
+    "() => [...document.querySelectorAll('svg.sp-canvas text')].map(t => t.textContent).join('|')");
+async Task<int> Shapes() => await story.Locator("svg.sp-canvas > g > g[data-id]").CountAsync();
+async Task Footer(string button) => await Press(story, $".sp-dialog footer button:text-is(\"{button}\")");
+async Task Finished(string title) => await story.Locator($".sp-dialog h2:text-is('{title}')").WaitForAsync(new() { Timeout = 40000 });
+async Task Picture(string name) => await story.ScreenshotAsync(new() { Path = Path.Combine(output, name + ".png") });
+
+await Check("a code block runs only after approval and writes what it prints", async () =>
+{
+    await Press(story, ".sp-toolbar button:text-is('Open…')");
+    await Press(story, ".sp-list button:has(strong:text-is('sample'))");
+    await story.WaitForTimeoutAsync(600);
+    var idle = !(await SlideText(story)).Split('|').Contains("42") && await story.Locator(".sp-dialog").CountAsync() == 0;
+    await story.Locator("svg.sp-canvas g[data-id='obj-code']").ClickAsync(); await story.WaitForTimeoutAsync(450);
+    await Press(story, ".sp-properties button:text-is('▶ Run…')");
+    var shown = await story.Locator(".sp-dialog textarea").InputValueAsync();
+    var warned = (await story.Locator(".sp-dialog").InnerTextAsync()).Contains("your own rights");
+    await Picture("27-run-consent");
+    var waiting = !(await SlideText(story)).Split('|').Contains("42");
+    await story.Locator(".sp-dialog footer button.primary").ClickAsync();
+    await Finished("Script finished");
+    await Picture("28-run-report");
+    await Footer("Close");
+    return idle && shown.Contains("prices.Sum()") && warned && waiting && (await SlideText(story)).Split('|').Contains("42");
+});
+
+await Check("declining runs nothing", async () =>
+{
+    await Press(story, ".sp-toolbar button:text-is('Scripts…')");
+    await story.Locator(".sp-dialog select").First.SelectOptionAsync(""); await story.WaitForTimeoutAsync(300);
+    await story.Locator(".sp-dialog input[placeholder='make-grid']").FillAsync("grid");
+    await story.Locator("textarea[aria-label='Script code']").FillAsync(
+        "for (var i = 0; i < 3; i++) story.CurrentSlide.AddShape(\"ellipse\", 60 + i * 90, 470, 60, 60);\nConsole.WriteLine(\"three added\");");
+    await Picture("29-scripts");
+    var before = await Shapes();
+    await Press(story, ".sp-dialog footer button:text-is('Save and run…')");
+    await Footer("Don't run");
+    return await story.Locator(".sp-dialog").CountAsync() == 0 && await Shapes() == before;
+});
+
+await Check("a C# script changes the slide in one step that can be undone", async () =>
+{
+    var before = await Shapes();
+    await Press(story, ".sp-toolbar button:text-is('Scripts…')");
+    await story.Locator(".sp-dialog select").First.SelectOptionAsync("grid"); await story.WaitForTimeoutAsync(300);
+    await Press(story, ".sp-dialog footer button:text-is('Save and run…')");
+    await story.Locator(".sp-dialog footer button.primary").ClickAsync();
+    await Finished("Script finished");
+    var report = await story.Locator(".sp-dialog").InnerTextAsync();
+    var after = await Shapes();
+    await Footer("↶ Undo these changes");
+    return report.Contains("three added") && report.Contains("3 change") && after == before + 3 && await Shapes() == before;
+});
+
+await Check("a Python script runs and a failing one changes nothing", async () =>
+{
+    await Press(story, ".sp-toolbar button:text-is('Scripts…')");
+    await story.Locator(".sp-dialog select").First.SelectOptionAsync(""); await story.WaitForTimeoutAsync(300);
+    await story.Locator(".sp-dialog input[placeholder='make-grid']").FillAsync("hello");
+    await story.Locator(".sp-dialog select").Nth(1).SelectOptionAsync("pysharp");
+    await story.Locator("textarea[aria-label='Script code']").FillAsync(
+        "story.Title = 'From Python'\nprint(len(story.Slides))");
+    await Press(story, ".sp-dialog footer button:text-is('Save and run…')");
+    await story.Locator(".sp-dialog footer button.primary").ClickAsync();
+    await Finished("Script finished");
+    var printed = (await story.Locator(".sp-output").InnerTextAsync()).Trim();
+    await Footer("Close");
+    var renamed = await story.Locator(".sp-title").InputValueAsync();
+    await Press(story, ".sp-toolbar button:text-is('Scripts…')");
+    await story.Locator(".sp-dialog select").First.SelectOptionAsync("hello"); await story.WaitForTimeoutAsync(300);
+    await story.Locator("textarea[aria-label='Script code']").FillAsync("story.Title = 'Broken'\nraise ValueError('stop here')");
+    await Press(story, ".sp-dialog footer button:text-is('Save and run…')");
+    await story.Locator(".sp-dialog footer button.primary").ClickAsync();
+    await Finished("Script failed");
+    var failure = await story.Locator(".sp-dialog").InnerTextAsync();
+    await Footer("Close");
+    var kept = await story.Locator(".sp-title").InputValueAsync();
+    if (printed != "2" || renamed != "From Python") Console.WriteLine($"      printed '{printed}', title '{renamed}'");
+    return printed == "2" && renamed == "From Python" && failure.Contains("stop here") && kept == "From Python";
+});
+
+await Check("an endless script can be stopped", async () =>
+{
+    await Press(story, ".sp-toolbar button:text-is('Scripts…')");
+    await story.Locator(".sp-dialog select").First.SelectOptionAsync("hello"); await story.WaitForTimeoutAsync(300);
+    await story.Locator("textarea[aria-label='Script code']").FillAsync("while True:\n    pass");
+    await Press(story, ".sp-dialog footer button:text-is('Save and run…')");
+    await story.Locator(".sp-dialog footer button.primary").ClickAsync();
+    await story.WaitForTimeoutAsync(1500);
+    await Footer("Stop");
+    await Finished("Script failed");
+    var text = await story.Locator(".sp-dialog").InnerTextAsync();
+    await Footer("Close");
+    return text.Contains("Stopped");
+});
+
+await Check("an animation is added and previewed on the canvas", async () =>
+{
+    await story.Locator("svg.sp-canvas g[data-id='obj-title']").ClickAsync(); await story.WaitForTimeoutAsync(450);
+    await Press(story, ".sp-toolbar button:text-is('Animations…')");
+    var add = story.Locator(".sp-animations fieldset").First;
+    await add.Locator("select").Nth(2).SelectOptionAsync("Advance");
+    await Press(story, ".sp-animations fieldset:first-of-type button:text-is('Add')");
+    var duration = story.Locator(".sp-animations table").Last.Locator("label[title='Duration'] input");
+    await duration.FillAsync("2000"); await duration.PressAsync("Tab"); await story.WaitForTimeoutAsync(450);
+    await Picture("30-animations");
+    var fits = await story.Locator(".sp-dialog-body").EvaluateAsync<bool>(
+        "e => e.scrollWidth <= e.clientWidth && [...e.querySelectorAll('table')].every(t => t.getBoundingClientRect().right <= e.getBoundingClientRect().right)");
+    if (!fits) { Console.WriteLine("      the dialog content is wider than the dialog"); return false; }
+    await story.Locator(".sp-dialog footer button:text-is('▶ Apply and preview')").ClickAsync();
+    await story.Locator(".sp-playing").WaitForAsync();
+    var moving = await story.WaitForFunctionAsync(
+        "() => { const g = document.querySelector(\"svg.sp-canvas g[data-id='obj-title']\"); const o = g ? +(g.getAttribute('opacity') ?? 1) : 1; return o > 0 && o < 1; }",
+        null, new() { Timeout = 8000 });
+    await story.Locator(".sp-playing").WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 10000 });
+    var after = await story.Locator("svg.sp-canvas g[data-id='obj-title']").GetAttributeAsync("opacity");
+    return moving is not null && after is null;
+});
+
+await Check("the presentation plays animations step by step and moves what continues", async () =>
+{
+    const string Shown = ".sp-shown g[data-id='obj-title']";
+    async Task<string> Opacity() => await story.Locator(Shown).GetAttributeAsync("opacity") ?? "1";
+    async Task Advance(int wait) { await story.Keyboard.PressAsync("ArrowRight"); await story.WaitForTimeoutAsync(wait); }
+
+    await story.Locator(".sp-toolbar button:text-is('From start')").ClickAsync();
+    await story.WaitForTimeoutAsync(1500);
+    var hidden = await Opacity();
+    await Advance(700);
+    var middle = double.Parse(await Opacity(), CultureInfo.InvariantCulture);
+    await Picture("31-playing");
+    await story.WaitForTimeoutAsync(2000);
+    var done = await Opacity();
+    await Advance(150);
+    var travelling = await story.Locator(".sp-shown g[data-id='obj-title-2']").GetAttributeAsync("transform");
+    await story.WaitForTimeoutAsync(1500);
+    var arrived = await story.Locator(".sp-shown g[data-id='obj-title-2']").GetAttributeAsync("transform");
+    await story.Keyboard.PressAsync("ArrowLeft"); await story.WaitForTimeoutAsync(600);
+    var back = await Opacity();
+    await story.Keyboard.PressAsync("ArrowLeft"); await story.WaitForTimeoutAsync(600);
+    var undone = await Opacity();
+    await story.Keyboard.PressAsync("Escape"); await story.WaitForTimeoutAsync(600);
+    var ok = hidden == "0" && middle is > 0 and < 1 && done == "1" && travelling != arrived && back == "1" && undone == "0";
+    if (!ok) Console.WriteLine($"      {hidden}, {middle}, {done}, {travelling} -> {arrived}, {back}, {undone}");
+    return ok;
+});
+
 Console.WriteLine($"passed {passed}, failed {failures.Count}, browser errors {errors.Count}, Edge {browser.Version}");
 foreach (var error in errors.Distinct().Take(20)) Console.WriteLine("  " + error);
 return failures.Count == 0 && errors.Count == 0 ? 0 : 1;

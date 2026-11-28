@@ -21,12 +21,18 @@ Acceptance criteria: [docs/PROPOSAL.md](docs/PROPOSAL.md), section 10.3.
   - [x] A3, A4, A5 and custom pages, margins, gaps, grid and flow, breaks, section breaks, overflow warnings
   - [x] Resizing slides on the page, borders with shared styles, live preview
   - [x] PDF with the same layout, fonts and shaping; no descriptions or notes
-- [x] Phase 5 — AI chat: **waiting for the owner's review**
+- [x] Phase 5 — AI chat
   - [x] Agent Framework orchestration, provider-neutral tools, Azure AI Foundry
   - [x] One undo step per answer, stale-change check, stop, token count
   - [x] Slide from description, describe slide, meanings, rule placements, recompose after a size change, PDF offer
-- [ ] Phase 6 — scripting (CodeSharp contract, C# scripting first) and animations; static state in PDF
-- [ ] Phase 7 — PPTX and speech input
+- [x] Phase 6 — animations and scripting: **waiting for the owner's review**
+  - [x] Enter, click and command sequences; steps; position, size, rotation and opacity; easing
+  - [x] Playback in the presentation, preview on the canvas, continuity transition between slides
+  - [x] Static state in page view and PDF
+  - [x] CodeSharp contract: C# (Roslyn) adapter and PySharp; worker process limited in time and memory; consent
+  - [x] Run action of code blocks with output into a text box; animation and script tools in the chat
+- [ ] Phase 7 — PPTX import and export
+- [ ] Phase 7 — speech input: waits for the licence of the Speech SDK (D2)
 
 Desktop Hybrid host: starts when the MAUI workload is approved (D5).
 

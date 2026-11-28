@@ -16,6 +16,19 @@ internal static class TestData
         return path;
     }
 
+    /// <summary>Opens a copy of the sample document, so that tests never touch the one in the repository.</summary>
+    public static void OpenSample(StoryPoint.UI.EditorController editor)
+    {
+        var target = Path.Combine(editor.Workspace.Root, "sample");
+        foreach (var file in Directory.EnumerateFiles(SampleFolder, "*", SearchOption.AllDirectories))
+        {
+            var copy = Path.Combine(target, Path.GetRelativePath(SampleFolder, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+        if (!editor.Open("sample", StoryPoint.Format.PackageKind.Folder)) throw new InvalidOperationException(editor.Message);
+    }
+
     // Build output is outside the repository, so the root is found from the source path of this file.
     private static string FindRoot([CallerFilePath] string here = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));

@@ -59,6 +59,7 @@ public sealed partial class EditorController : IDisposable
     public void Dispose()
     {
         asking?.Cancel();
+        scriptRunning?.Cancel();
         recovery?.Dispose();
         locks?.Release(this);
     }

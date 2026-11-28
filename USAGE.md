@@ -100,14 +100,65 @@ The words of a rule are only a note for now: what is applied is the list of plac
 | To | Do |
 |---|---|
 | Start | **▶ Present** (from the current slide) or **From start** |
-| Next slide | →, ↓, Page Down, Space, Enter, or a click |
-| Previous slide | ←, ↑, Page Up, Backspace |
+| Forward | →, ↓, Page Down, Space, Enter, or a click |
+| Play an animation started by command | The ♪ buttons next to the controls |
+| Back | ←, ↑, Page Up, Backspace |
 | First, last | Home, End |
 | Full screen on or off | F |
 | End | Esc, or **✕ End** |
 | Background around the slides | **Screen…**: a color or a picture (the picture fills the screen, keeping its proportions) |
 
-Presenting shows the stored slides; animations and transitions are not played yet.
+Forward first finishes what is moving, then plays the next click animation, then goes to the next slide. Back
+takes back the last click animation, then returns to the previous slide with its animations done. Presenting never
+changes the document.
+
+## Animations
+
+**Animations…** (editor toolbar) works on the current slide.
+
+| To | Do |
+|---|---|
+| Animate an object | Choose object, effect (fade in, move in, grow, spin) and when it starts, then **Add** |
+| When it starts | When the slide is shown, at the next click, or on command |
+| Adjust | In the table: object, property (x, y, width, height, rotation, opacity), from, to, duration, delay, easing |
+| At the same time, or after | **＋** adds to the same step; **Add a step after** follows it |
+| Try it | **▶** on a sequence, or **▶ Apply and preview**; Escape or **■ Stop preview** ends it |
+| Move objects between slides | Choose "move objects that continue" for the slide, and give the objects the same continuity name — or select one object first and choose what it continues |
+| What PDF and pages show | `final` (default), `initial`, or a moment such as `step:1@250ms` (second unit, 250 ms) |
+
+Nothing is stored until **Apply**; everything applied is one undo step.
+
+## Scripts
+
+Scripts change the document through the same commands as the editor. **A script runs with your own rights: it can
+read and change your files and use the network.** The separate process limits time (30 s) and memory (768 MB) and
+cannot start other programs; it is not a sandbox. Run only code you understand and trust.
+
+| To | Do |
+|---|---|
+| Write one | **Scripts…**: name, C# or Python, code; **Save** stores it in the document |
+| Run it | **Save and run…**; the first time, and after every change of the code, you see the code and agree |
+| Make a code block runnable | **Edit code…** → Run action: its own code or a script, and the text box that receives what it prints |
+| Run a code block | Select it, **▶ Run…** |
+| Stop | **Stop** while it runs |
+
+All the changes of a run are applied together after it ends, as one undo step; a script that fails, is stopped, or
+ends after you changed the same things changes nothing. Opening a document never runs anything. Scripts run only
+on Windows.
+
+```csharp
+var slide = story.AddSlide("Dots", 720, 720);
+for (var i = 0; i < 5; i++) slide.AddShape("ellipse", 60 + i * 120, 320, 80, 80);
+Console.WriteLine($"{story.Slides.Length} slides");
+```
+
+```python
+slide = story.CurrentSlide
+box = slide.AddText("Hello", 40, 40, 300, 60, None, "caption")
+slide.Animate(box.Id, "opacity", 0, 1, 500)
+```
+
+The full list of what a script can use is in the Scripts window.
 
 ## Pages and PDF
 
@@ -135,7 +186,9 @@ Open **✦ Assistant**. Write what you want; Enter sends, Shift+Enter starts a n
   If you change the same things while it works, nothing is applied and it says so. **Stop** cancels.
 - Buttons: generate the slide from its description, describe the slide, suggest meanings. The slide size dialog can
   ask it to recompose a slide; a rule can have its placements written from its instruction.
-- It cannot run code, create pictures, play or edit animations, or handle PowerPoint files.
+- It can edit animations, transitions, scripts and run actions. It **cannot run code**: it offers a button, and you
+  see the code and agree as for any run.
+- It cannot create pictures or handle PowerPoint files.
 - The conversation lasts as long as the window and the document; it is not saved.
 
 ## Saving and unsaved work
@@ -163,8 +216,9 @@ dotnet test --filter-class "StoryPoint.Tests.RealAssistantTests" --output Detail
 
 ### Browser check
 
-It drives the running editor in the installed Microsoft Edge; no browser is downloaded. Run it from the repository root. Build, start the server on an
-empty workspace, then in a second terminal:
+It drives the running editor in the installed Microsoft Edge; no browser is downloaded. It also runs C# and Python
+scripts of its own. Run it from the repository root. Build, start the server on an empty workspace, then in a
+second terminal:
 
 ```text
 dotnet run --file ops/BrowserSmoke.cs -- http://localhost:5210/ <workspaceFolder> <screenshotFolder>

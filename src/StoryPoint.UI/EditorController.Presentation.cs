@@ -25,21 +25,12 @@ public sealed partial class EditorController
         }
         var current = Slide.Id;
         Reset();
-        Presenting = fromStart ? 0 : Math.Max(Session.Story.Slides.ToList().FindIndex(s => s.Id == current), 0);
+        var index = fromStart ? 0 : Math.Max(Session.Story.Slides.ToList().FindIndex(s => s.Id == current), 0);
+        Presenting = null;
+        Enter(index, atEnd: false, withTransition: false);
         Notify();
         return true;
     }
-
-    /// <summary>Goes to a slide; positions outside the document are brought inside it.</summary>
-    public void ShowAt(int index)
-    {
-        if (Presenting is null) return;
-        Presenting = Math.Clamp(index, 0, Math.Max(SlideCount - 1, 0));
-        Notify();
-    }
-
-    public void ShowNext() => ShowAt((Presenting ?? 0) + 1);
-    public void ShowPrevious() => ShowAt((Presenting ?? 0) - 1);
 
     /// <summary>Returns to the view used before, on the slide that was on screen.</summary>
     public void EndPresentation()
@@ -55,6 +46,7 @@ public sealed partial class EditorController
             }
         }
         Presenting = null;
+        comingFrom = null;
         Notify();
     }
 

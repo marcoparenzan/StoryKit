@@ -1,4 +1,5 @@
 @using System.Text
+@using StoryPoint.Scripting
 @inject EditorController Editor
 
 <Modal Title="Code block" Wide="true" Close="Close">
@@ -29,7 +30,38 @@
         {
             <p class="sp-hint">The code comes from a file in the document. Applying changes stores it inside the block.</p>
         }
-        <textarea class="sp-code" spellcheck="false" rows="16" @bind="source" aria-label="Source code"></textarea>
+        <textarea class="sp-code" spellcheck="false" rows="14" @bind="source" aria-label="Source code"></textarea>
+        <fieldset>
+            <legend>Run action</legend>
+            <label><input type="checkbox" @bind="runnable" /> This block can be run, when asked</label>
+            @if (runnable)
+            {
+                <div class="sp-row">
+                    <label>Runs
+                        <select @bind="script">
+                            <option value="">the code of this block</option>
+                            @foreach (var item in Editor.Session.Story.Scripts)
+                            {
+                                <option value="@item.Id">script @item.Id</option>
+                            }
+                        </select>
+                    </label>
+                    <label>Writes what it prints into
+                        <select @bind="output">
+                            <option value="">nothing</option>
+                            @foreach (var item in Editor.Slide.Objects.Flatten().OfType<TextObject>())
+                            {
+                                <option value="@item.Id">@Describe(item)</option>
+                            }
+                        </select>
+                    </label>
+                </div>
+                @if (script.Length == 0 && !Languages.CanRun(language))
+                {
+                    <p class="sp-hint">Only C# and Python code can be run.</p>
+                }
+            }
+        </fieldset>
     </ChildContent>
     <Buttons>
         <button type="button" class="primary" @onclick="Apply">Apply</button>
@@ -43,7 +75,14 @@
 
     private string language = "", theme = "light", highlight = "", source = "", original = "";
     private CodeOverflow overflow;
-    private bool lineNumbers, fromResource;
+    private bool lineNumbers, fromResource, runnable;
+    private string script = "", output = "";
+
+    private static string Describe(TextObject item)
+    {
+        var words = item.Name ?? item.Body.PlainText.ReplaceLineEndings(" ").Trim();
+        return words.Length == 0 ? item.Id : words.Length > 40 ? words[..40] + "…" : words;
+    }
 
     protected override void OnInitialized()
     {
@@ -53,6 +92,7 @@
         original = code.Source
             ?? (code.Resource is not null && Editor.Session.Content(code.Resource) is { } bytes ? Encoding.UTF8.GetString(bytes.AsSpan()) : "");
         source = original;
+        (runnable, script, output) = (code.Run is not null, code.Run?.Script ?? "", code.Run?.Output ?? "");
     }
 
     private async Task Apply()
@@ -61,6 +101,11 @@
         {
             Theme = theme, Highlight = highlight, Overflow = overflow, LineNumbers = lineNumbers,
         };
-        if (Editor.Execute("Edit code", command)) await Close.InvokeAsync();
+        var run = runnable
+            ? new RunAction { Script = script.Length == 0 ? null : script, Output = output.Length == 0 ? null : output }
+            : null;
+        var commands = new List<ICommand> { command };
+        if (Editor.Slide.FindObject(ObjectId) is CodeObject current && current.Run != run) commands.Add(new SetRunAction(ObjectId, run));
+        if (Editor.Execute("Edit code", [.. commands])) await Close.InvokeAsync();
     }
 }

@@ -36,6 +36,8 @@ public sealed class AssistantDraft(Story original, Func<Styles, TextObject, bool
     public IReadOnlyList<string> Actions { get { lock (gate) return [.. actions]; } }
     /// <summary>The user asked for a PDF: the interface offers it, because only the user chooses where files go.</summary>
     public bool PdfRequested { get; set; }
+    /// <summary>A script or code block the person is asked to run.</summary>
+    public string? RunRequested { get; set; }
 
     public bool? Overflows(TextObject text) => textOverflows?.Invoke(Current.Styles, text);
 

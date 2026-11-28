@@ -1,18 +1,28 @@
 @* One slide at a time, in its own proportions, with nothing of the editor around it. *@
+@implements IDisposable
 @inject EditorController Editor
 @inject SlideMarkup Markup
 
 <div class="sp-presentation" role="region" aria-label="Presentation" style="@Backdrop">
-    @if (Editor.PresentedSlide is { } slide)
+    @if (Editor.Frame is { } slide)
     {
         <div class="sp-screen" @onclick="Editor.ShowNext">
             <div class="sp-shown" @key="slide.Id">@((MarkupString)Markup.Screen(Editor.Session, slide))</div>
         </div>
     }
     <div class="sp-controls">
-        <button type="button" title="Previous slide" aria-label="Previous slide" disabled="@(Editor.Presenting is not > 0)" @onclick="Editor.ShowPrevious">◀</button>
+        <button type="button" title="Previous slide" aria-label="Previous slide" disabled="@(!Editor.CanShowPrevious)" @onclick="Editor.ShowPrevious">◀</button>
         <span role="status">@((Editor.Presenting ?? 0) + 1) / @Editor.SlideCount</span>
-        <button type="button" title="Next slide" aria-label="Next slide" disabled="@((Editor.Presenting ?? 0) + 1 >= Editor.SlideCount)" @onclick="Editor.ShowNext">▶</button>
+        <button type="button" title="Next slide" aria-label="Next slide" disabled="@(!Editor.CanShowNext)" @onclick="Editor.ShowNext">▶</button>
+        @if (Editor.PresentedSlide is { } current)
+        {
+            var number = 0;
+            @foreach (var sequence in current.Timeline.Where(s => s.Trigger == SequenceTrigger.Command))
+            {
+                var id = sequence.Id;
+                <button type="button" title="Play the animation @id" @onclick="() => Editor.PlayCommand(id)">♪ @(++number)</button>
+            }
+        }
         <button type="button" title="Full screen (F)" @onclick="ToggleFullscreen">⛶</button>
         <button type="button" title="End (Esc)" @onclick="End">✕ End</button>
     </div>
@@ -23,6 +33,36 @@
     [Parameter] public int Revision { get; set; }
     [Parameter] public EventCallback ToggleFullscreen { get; set; }
     [Parameter] public EventCallback End { get; set; }
+
+    private readonly CancellationTokenSource closed = new();
+    private bool ticking;
+
+    /// <summary>Draws again while something is moving, and only then.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ticking || !Editor.IsAnimating) return;
+        ticking = true;
+        try
+        {
+            while (Editor.IsAnimating && !closed.IsCancellationRequested)
+            {
+                await Task.Delay(EditorController.FrameMs, closed.Token);
+                StateHasChanged();
+            }
+            // The last frame shows the end of the movement.
+            StateHasChanged();
+        }
+        catch (OperationCanceledException)
+        {
+            // The presentation ended.
+        }
+        finally
+        {
+            ticking = false;
+        }
+    }
+
+    public void Dispose() => closed.Cancel();
 
     private string Backdrop
     {
