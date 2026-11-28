@@ -107,7 +107,8 @@ export function focusElement(text, range) {
 
 // Hands the user a file made on the server.
 export async function download(name, stream) {
-    const url = URL.createObjectURL(new Blob([await stream.arrayBuffer()], { type: 'application/pdf' }));
+    const type = name.endsWith('.pptx') ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation' : 'application/pdf';
+    const url = URL.createObjectURL(new Blob([await stream.arrayBuffer()], { type }));
     const link = document.createElement('a');
     link.href = url;
     link.download = name;

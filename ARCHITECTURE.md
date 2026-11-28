@@ -1,4 +1,4 @@
-# StoryPoint — Architecture (as implemented, phases 1 to 7 without speech)
+# StoryPoint — Architecture (as implemented, phases 1 to 7)
 
 ## Projects
 
@@ -24,8 +24,10 @@ All under `src/`, prefixed `StoryPoint.`; one test project, `tests/StoryPoint.Te
 | `ScriptWorker` | The process that runs one script | Scripting, Scripting.CSharp; PySharp.CodeSharp |
 | `AI` | Assistant contract, tools, draft of a turn. No framework, no provider | Application, Rules, Layout, Scripting; Microsoft.Extensions.AI.Abstractions |
 | `AI.AgentFramework` | Microsoft Agent Framework orchestration and the Foundry adapter | AI; Microsoft.Agents.AI |
-| `UI` | `EditorController`, Blazor components, one JavaScript module | Application, Rendering, Rules, AI, Animation, Scripting |
-| `Server` | Blazor Server host and composition root | UI, Highlighting, Export.Pdf, AI.AgentFramework, ScriptWorker, Interop.Pptx |
+| `Speech` | Recognizer and session contracts, audio format | — |
+| `Speech.Azure` | Azure AI Speech adapter | Speech; Microsoft.CognitiveServices.Speech |
+| `UI` | `EditorController`, Blazor components, small JavaScript modules | Application, Rendering, Rules, AI, Animation, Scripting, Speech |
+| `Server` | Blazor Server host and composition root | UI, Highlighting, Export.Pdf, AI.AgentFramework, ScriptWorker, Interop.Pptx, Speech.Azure |
 
 Only `UI` and `Server` know about Blazor.
 
@@ -119,6 +121,17 @@ The contract (`IPresentationConverter`, report) is in `Application`; only `Serve
 - The file is untrusted: limits on size, parts, slides, objects, depth and picture size; DTDs refused; external
   references not followed; any failure becomes one message and leaves the open document as it was.
 
+## Speech
+
+```text
+microphone ─ microphone.js + audio worklet ─ 16 kHz PCM, 100 ms pieces ─> ChatPanel ─> EditorController
+    ─> ISpeechSession ─> Azure AI Speech ─ partial and final text ─> chat draft (sent only by the user)
+```
+
+The browser (or later the web view of the desktop application) only captures audio: the key and the SDK stay on
+the .NET side. Results arrive on threads of the SDK; each listening round has a number, so that late results of an
+abandoned round are ignored.
+
 ## Decisions
 
 | Decision | Reason |
@@ -152,6 +165,7 @@ The contract (`IPresentationConverter`, report) is in `Application`; only `Serve
 | PowerPoint parts written and read as XML, the SDK only for the package | Less code than the typed object model, tolerant of unknown content on import. Tests validate the output with the SDK validator. |
 | Imported formatting is local, not shared styles or layouts | The document has no concept of layouts; the result looks the same and every property stays editable. |
 | Exported text boxes are not PowerPoint placeholders | Inheritance from a layout would override the formatting. PowerPoint therefore does not know which text is a title. |
+| Speech SDK on the server, not the JavaScript SDK in the page | No key or token reaches the client; one adapter for both hosts. Audio takes one more hop. |
 | xunit.v3 on Microsoft.Testing.Platform (`global.json`) | Required by the .NET 11 `dotnet test`. |
 
 ## Security boundaries

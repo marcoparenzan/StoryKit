@@ -11,7 +11,9 @@ Later decisions override earlier documents, including `Prompt-completo.md`.
 | 2026-11-28 | D3, PDF library: **SkiaSharp** (MIT). Taken from "procedi" in answer to the recommendation. | Phase 4 uses it in `StoryPoint.Export.Pdf`. PDFsharp 6.5+, iText and QuestPDF are not used. |
 | 2026-11-28 | D6, AI provider: **Azure AI Foundry** with the GPT deployment named in the owner's configuration file (`gpt-6.1-sol`). | Phase 5 uses it through the Responses interface. Only the `AzureAIFoundry` section of that file is read; the OpenAI and Anthropic keys in it are not used. |
 | 2026-11-28 | D4, script isolation: **separate process with time and memory limits, and consent before running**. Taken from "procedi" in answer to the proposal. | Phase 6. It does not protect files or the network; an AppContainer sandbox is a later step. |
+| 2026-11-28 | D2: **Azure Speech SDK accepted** ("nessun problema con la 1"), although its licence is Microsoft proprietary. | Used only by `StoryPoint.Speech.Azure`. Its distribution terms apply if the application is distributed. |
+| 2026-11-28 | D5: **MAUI workload approved** ("vai anche con D5"). | `maui-windows` may be installed; the desktop host starts. |
 
-The same file has Azure Speech settings. They will serve phase 7; the licence of the Speech SDK (D2) is still to be approved.
+The same file has Azure Speech settings: only its `AzureSpeech` section is read, for speech input.
 
 PySharp is offered as the second scripting language, as §17 requires.

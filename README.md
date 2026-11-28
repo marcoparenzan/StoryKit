@@ -3,11 +3,11 @@
 A programmable editor for presentations and visual stories: slides with their own sizes, comic-like page composition,
 semantic objects, animations, scripting and an AI chat. C#, .NET 11, Blazor.
 
-**Status: phases 1 to 7, except speech input.** In a Blazor Server host there are a single-slide editor, a sections
-view, descriptions and notes, object meaning, search, rules, presentation mode with animations and transitions, a
-page view with PDF export, protection of unsaved work, an AI chat that edits the document, C# and Python scripts run
-on request and PowerPoint import and export. Speech input and the desktop host do not exist yet. See
-[ROADMAP.md](ROADMAP.md) and [OPENPOINTS.md](OPENPOINTS.md).
+**Status: phases 1 to 7.** In a Blazor Server host there are a single-slide editor, a sections view, descriptions
+and notes, object meaning, search, rules, presentation mode with animations and transitions, a page view with PDF
+export, protection of unsaved work, an AI chat that edits the document (typed or spoken), C# and Python scripts run
+on request and PowerPoint import and export. The desktop host does not exist yet. See [ROADMAP.md](ROADMAP.md) and
+[OPENPOINTS.md](OPENPOINTS.md).
 
 **Scripts are not sandboxed:** they run with your rights, after you have seen the code and agreed.
 
@@ -28,6 +28,7 @@ Then open <http://localhost:5210>.
 | [AGENT-PROMPT.md](AGENT-PROMPT.md) · [docs/PROPOSAL.md](docs/PROPOSAL.md) | Working method and the approved proposal |
 
 Licence: MIT, Copyright (c) 2026 Marco Parenzan. The fonts in `assets/fonts` are DejaVu, under their own
-[licence](assets/fonts/LICENSE_DEJAVU). Direct runtime packages (all MIT): YamlDotNet, HarfBuzzSharp, TextMateSharp,
+[licence](assets/fonts/LICENSE_DEJAVU). Speech input uses the **Azure Speech SDK, under Microsoft's proprietary
+licence terms** (not open source). The other direct runtime packages are MIT: YamlDotNet, HarfBuzzSharp, TextMateSharp,
 Onigwrap, SkiaSharp, CodeSharp, PySharp, Roslyn, Microsoft Agent Framework and the Open XML SDK. About their dependencies see
 [OPENPOINTS.md](OPENPOINTS.md#dependencies).

@@ -91,6 +91,13 @@
   line joins and compound lines, theme effects applied through shape styles, sizes of line ends.
 - Conversion runs in the window's own thread of work: a large file makes that window wait, with no progress or stop.
 
+### Speech
+
+- One language, from the settings; it cannot be chosen in the window and is not detected.
+- Dictation into the chat only: no voice commands, no dictation into text boxes, no speech synthesis.
+- A listening round stops after five minutes of audio. No volume meter.
+- Not in the configuration: a budget or limit on use of the service.
+
 ### Assistant
 
 - It does not see pictures or how a slide looks: it works from the structure. Descriptions of image slides are weak.
@@ -122,6 +129,8 @@
 - Animations with continuity between slides of different shapes by eye; command animations and run actions chosen
   through the dialog in the browser (covered by controller tests only).
 - Scripts started from the assistant's button in the browser.
+- Speech with a real microphone and a real voice, noise, long dictation, other languages than Italian, other
+  browsers (they must resample the microphone to 16 kHz). Recognition was tried with a synthetic Italian voice.
 - PowerPoint files from other programs (LibreOffice, Google Slides, Keynote), from older versions, in the strict
   Open XML form, large real presentations. Import was tried on files made by the tests and by PowerPoint 16.
 - Exported files in PowerPoint on Mac, PowerPoint for the web, LibreOffice or Google Slides.
@@ -138,14 +147,18 @@
 
 ## Waiting for the owner
 
-- D2 Speech SDK licence (needed for speech input), D5 MAUI workload. See [docs/PROPOSAL.md](docs/PROPOSAL.md),
-  section 0.
+- Installation of the `maui-windows` workload (D5): the administrator confirmation was cancelled; run
+  `dotnet workload install maui-windows` and accept it.
 - Whether a stronger script sandbox (AppContainer) is wanted.
 
 ## Dependencies
 
-- Runtime packages are MIT, except Google.Protobuf (BSD-3-Clause), brought by Agent Framework; PdfPig (Apache-2.0)
-  is used by tests and the browser check only. The DejaVu fonts have their own permissive licence.
+- Runtime packages are MIT, except Google.Protobuf (BSD-3-Clause), brought by Agent Framework, and the **Azure
+  Speech SDK** (Microsoft proprietary terms, approved as D2); PdfPig (Apache-2.0) is used by tests and the browser
+  check only. The DejaVu fonts have their own permissive licence.
+- Before distributing the application, the Speech SDK terms ask: only the files of its REDIST list, terms for end
+  users at least as protective as Microsoft's, indemnification of Microsoft; the SDK may collect usage data.
+- The Speech SDK has native libraries and needs the Visual C++ runtime on Windows.
 - The test platform brought in by xunit.v3 includes Microsoft telemetry; the environment variable
   `TESTINGPLATFORM_TELEMETRY_OPTOUT=1` disables it.
 - Notices for the grammars inside `TextMateSharp.Grammars` and for the native libraries inside SkiaSharp and

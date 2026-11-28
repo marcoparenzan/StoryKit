@@ -54,6 +54,20 @@ in the Development environment. The server log says which model is used, or what
 **Requests cost money** and send your message and the content of the document to that service. A request used
 about 11,000 to 25,000 tokens in the tests; the chat shows the count of each answer.
 
+### Speech input (optional)
+
+Speaking into the chat uses Azure AI Speech. It needs the assistant too.
+
+| Setting | Meaning |
+|---|---|
+| `AzureSpeech:ApiKey` | Key of the Speech resource |
+| `AzureSpeech:Region` | Its region, for example `italynorth` (or `AzureSpeech:Endpoint`, an https or wss address) |
+| `AzureSpeech:RecognitionLanguage` | The language you speak, for example `it-IT` (default `en-US`) |
+
+They are given like those of the assistant; the file named by `StoryPoint:AiConfigFile` may hold both sections.
+**Your voice is sent to that service and recognition costs money.** The Speech SDK is Microsoft software under its
+own licence and may send usage data to Microsoft.
+
 ## The editor
 
 | To | Do |
@@ -209,6 +223,15 @@ Open **✦ Assistant**. Write what you want; Enter sends, Shift+Enter starts a n
 - It can offer a PowerPoint export (you choose the options). It cannot import files or create pictures.
 - The conversation lasts as long as the window and the document; it is not saved.
 
+### Speaking
+
+| To | Do |
+|---|---|
+| Dictate | Press 🎤 and allow the microphone the first time. The sentence appears while you say it, then goes into the message box |
+| Correct | Type in the box, also while listening: new sentences are added at the end |
+| Stop | Press ■; it also stops when you send, close the chat, open another document, or after 5 minutes |
+| Send | **Send**. Nothing spoken is sent to the assistant before that |
+
 ## Saving and unsaved work
 
 - **Save as…** stores a folder or a `.storypoint` ZIP file in the workspace. Opening or creating a document with
@@ -245,6 +268,22 @@ dotnet run --file ops/BrowserSmoke.cs -- http://localhost:5210/ <workspaceFolder
 Pass the same workspace folder the server uses. The check creates documents there, so use a temporary folder, and
 give the server an empty recovery folder too (`StoryPoint__Recovery`).
 Rebuild the whole solution after changing files under `wwwroot`, otherwise the server serves a stale file list.
+
+### Speech checks (optional, real service)
+
+One test calls Azure Speech, with audio made by a Windows voice of the configured language:
+
+```text
+set STORYPOINT_SPEECH_CONFIG=<JSON file with an AzureSpeech section>
+dotnet test --filter-class "StoryPoint.Tests.RealSpeechTests" --output Detailed
+```
+
+The whole path through the browser, with the server configured for the assistant and speech (Edge uses that audio as
+its microphone; nothing is sent to the assistant):
+
+```text
+dotnet run --file ops/SpeechCheck.cs -- http://localhost:5210/ <outputFolder> it-IT
+```
 
 ### PowerPoint check (optional)
 

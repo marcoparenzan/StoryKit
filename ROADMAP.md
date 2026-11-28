@@ -31,10 +31,12 @@ Acceptance criteria: [docs/PROPOSAL.md](docs/PROPOSAL.md), section 10.3.
   - [x] Static state in page view and PDF
   - [x] CodeSharp contract: C# (Roslyn) adapter and PySharp; worker process limited in time and memory; consent
   - [x] Run action of code blocks with output into a text box; animation and script tools in the chat
-- [x] Phase 7 — PowerPoint import and export with a loss report: **waiting for the owner's review**
-- [ ] Phase 7 — speech input: waits for the licence of the Speech SDK (D2)
+- [x] Phase 7 — PowerPoint import and export with a loss report
+- [x] Phase 7 — speech input with Azure AI Speech: microphone, partial and final text, editable draft:
+      **waiting for the owner's review**
 
-Desktop Hybrid host: starts when the MAUI workload is approved (D5).
+- [ ] Desktop Hybrid host (.NET MAUI): approved (D5); needs the `maui-windows` workload installed with
+      administrator rights.
 
 Not in scope: collaboration, comments, charts, embedded objects, macros, audio and video, printing, PDF import,
 specialised narrative model.

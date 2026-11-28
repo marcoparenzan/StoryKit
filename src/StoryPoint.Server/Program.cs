@@ -11,6 +11,8 @@ using StoryPoint.Interop.Pptx;
 using StoryPoint.Rendering;
 using StoryPoint.Scripting;
 using StoryPoint.Server.Components;
+using StoryPoint.Speech;
+using StoryPoint.Speech.Azure;
 using StoryPoint.Text;
 using StoryPoint.UI;
 
@@ -39,13 +41,15 @@ builder.Services.AddSingleton<IPdfExporter, PdfExporter>();
 builder.Services.AddSingleton<IPresentationConverter, PptxConverter>();
 builder.Services.AddSingleton<AssetStore>();
 builder.Services.AddSingleton<SlideMarkup>();
-// Settings of the model service kept in a file elsewhere on this computer can be pointed to by its path. Only the
-// section of that provider is read; the file and its keys never enter the repository or a document.
+// Settings of the model and speech services kept in a file elsewhere on this computer can be pointed to by its path.
+// Only the sections of those services are read; the file and its keys never enter the repository or a document.
 if (builder.Configuration["StoryPoint:AiConfigFile"] is { Length: > 0 } aiFile && File.Exists(aiFile))
 {
     var external = new ConfigurationBuilder().AddJsonFile(Path.GetFullPath(aiFile), optional: false).Build();
-    builder.Configuration.AddInMemoryCollection(external.GetSection(FoundryAssistant.Section).AsEnumerable().Where(p => p.Value is not null));
+    foreach (var section in new[] { FoundryAssistant.Section, AzureSpeechRecognizer.Section })
+        builder.Configuration.AddInMemoryCollection(external.GetSection(section).AsEnumerable().Where(p => p.Value is not null));
 }
+builder.Services.AddSingleton<ISpeechRecognizer>(_ => AzureSpeechRecognizer.Create(builder.Configuration));
 builder.Services.AddSingleton<IAssistant>(_ => FoundryAssistant.Create(builder.Configuration));
 builder.Services.AddSingleton(services => new AssistantTurn(
     services.GetRequiredService<IAssistant>(),
@@ -110,4 +114,7 @@ app.Logger.LogInformation("Recovery copies are kept in {Recovery}", recovery);
 var assistant = app.Services.GetRequiredService<IAssistant>();
 if (assistant.Unavailable is { } reason) app.Logger.LogInformation("{Reason}", reason);
 else app.Logger.LogInformation("The assistant uses the model {Model}", assistant.Name);
+var speech = app.Services.GetRequiredService<ISpeechRecognizer>();
+if (speech.Unavailable is { } silent) app.Logger.LogInformation("{Reason}", silent);
+else app.Logger.LogInformation("Speech input listens for {Language}", speech.Language);
 app.Run();

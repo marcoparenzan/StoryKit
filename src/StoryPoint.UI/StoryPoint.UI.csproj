@@ -8,5 +8,6 @@
     <ProjectReference Include="../StoryPoint.AI/StoryPoint.AI.csproj" />
     <ProjectReference Include="../StoryPoint.Scripting/StoryPoint.Scripting.csproj" />
     <ProjectReference Include="../StoryPoint.Animation/StoryPoint.Animation.csproj" />
+    <ProjectReference Include="../StoryPoint.Speech/StoryPoint.Speech.csproj" />
   </ItemGroup>
 </Project>

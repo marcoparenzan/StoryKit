@@ -77,10 +77,22 @@
             <button type="button" disabled="@(Editor.AssistantBusy || !Editor.HasSlide)" @onclick="() => Run(Editor.DescribeSlide)">Describe this slide</button>
             <button type="button" disabled="@(Editor.AssistantBusy || !Editor.HasSlide)" @onclick="() => Run(Editor.SuggestMeanings)">Suggest meanings</button>
         </div>
+        @if (Editor.IsListening)
+        {
+            <p class="sp-listening" role="status"><span aria-hidden="true">●</span> Listening (@Editor.SpeechLanguage)… <em>@Editor.SpeechPartial</em></p>
+        }
+        @if (Editor.SpeechError is { } speechError)
+        {
+            <p class="sp-listening sp-message error" role="alert">@speechError</p>
+        }
         <div class="sp-chat-input">
             <textarea rows="3" aria-label="Message to the assistant" placeholder="Ask for a change… (Enter sends, Shift+Enter new line)"
-                      @bind="message" @bind:event="oninput"></textarea>
-            <button type="button" class="primary" data-send disabled="@(Editor.AssistantBusy || string.IsNullOrWhiteSpace(message))" @onclick="Send">Send</button>
+                      @bind="Editor.ChatDraft" @bind:event="oninput"></textarea>
+            <button type="button" class="sp-microphone @(Editor.IsListening ? "on" : "")" aria-pressed="@(Editor.IsListening ? "true" : "false")"
+                    aria-label="@(Editor.IsListening ? "Stop listening" : "Speak")"
+                    title="@(Editor.SpeechUnavailable ?? (Editor.IsListening ? "Stop listening" : $"Speak ({Editor.SpeechLanguage}). Your voice is sent to the speech service; the words appear here and are not sent to the assistant until you press Send."))"
+                    disabled="@(Editor.SpeechUnavailable is not null || Editor.SpeechBusy || toggling)" @onclick="ToggleMicrophone">@(Editor.IsListening ? "■" : "🎤")</button>
+            <button type="button" class="primary" data-send disabled="@(Editor.AssistantBusy || string.IsNullOrWhiteSpace(Editor.ChatDraft))" @onclick="Send">Send</button>
         </div>
     }
 </aside>
@@ -95,19 +107,85 @@
 
     private ElementReference log;
     private IJSObjectReference? module;
-    private string message = "";
     private (int Count, string? Activity) shown;
+    private IJSObjectReference? microphone;
+    private IJSObjectReference? capture;
+    private DotNetObjectReference<ChatPanel>? self;
+    private bool toggling;
 
-    private Task Send()
+    private async Task Send()
     {
-        if (Editor.AssistantBusy || string.IsNullOrWhiteSpace(message)) return Task.CompletedTask;
-        var text = message;
-        message = "";
-        return Run(() => Editor.AskAsync(text));
+        if (Editor.AssistantBusy || string.IsNullOrWhiteSpace(Editor.ChatDraft)) return;
+        // The words still being recognized belong to the message.
+        await StopSpeaking();
+        var text = Editor.ChatDraft;
+        Editor.ChatDraft = "";
+        await Run(() => Editor.AskAsync(text));
     }
+
+    // ───── the microphone ─────
+
+    private async Task ToggleMicrophone()
+    {
+        toggling = true;
+        try
+        {
+            if (Editor.IsListening) await StopSpeaking();
+            else await StartSpeaking();
+        }
+        finally
+        {
+            toggling = false;
+        }
+    }
+
+    private async Task StartSpeaking()
+    {
+        if (!await Editor.StartListening()) return;
+        try
+        {
+            microphone ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryPoint.UI/microphone.js");
+            self ??= DotNetObjectReference.Create(this);
+            capture = await microphone.InvokeAsync<IJSObjectReference>("start", self);
+        }
+        catch (JSException)
+        {
+            await Editor.MicrophoneRefused();
+        }
+        catch (JSDisconnectedException)
+        {
+            await Editor.StopListening();
+        }
+    }
+
+    /// <summary>Closes the microphone first, so that the last piece of audio reaches the recognizer.</summary>
+    private async Task StopSpeaking()
+    {
+        await CloseMicrophone();
+        await Editor.StopListening();
+    }
+
+    private async Task CloseMicrophone()
+    {
+        if (Interlocked.Exchange(ref capture, null) is not { } open) return;
+        try
+        {
+            await open.InvokeVoidAsync("stop");
+            await open.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is gone, and its microphone with it.
+        }
+    }
+
+    [JSInvokable]
+    public void OnAudio(byte[] audio) => Editor.HearAudio(audio);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // The editor stops listening by itself after an error or the time limit.
+        if (!Editor.IsListening && !toggling) await CloseMicrophone();
         var now = (Editor.Chat.Count, Editor.AssistantActivity);
         if (now == shown) return;
         shown = now;
@@ -142,11 +220,15 @@
     {
         try
         {
+            // Closing the chat closes the microphone.
+            await StopSpeaking();
+            if (microphone is not null) await microphone.DisposeAsync();
             if (module is not null) await module.DisposeAsync();
         }
         catch (JSDisconnectedException)
         {
             // Nothing left to release.
         }
+        self?.Dispose();
     }
 }

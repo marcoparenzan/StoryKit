@@ -14,6 +14,7 @@
     <ProjectReference Include="../../src/StoryPoint.AI.AgentFramework/StoryPoint.AI.AgentFramework.csproj" />
     <ProjectReference Include="../../src/StoryPoint.ScriptWorker/StoryPoint.ScriptWorker.csproj" />
     <ProjectReference Include="../../src/StoryPoint.Interop.Pptx/StoryPoint.Interop.Pptx.csproj" />
+    <ProjectReference Include="../../src/StoryPoint.Speech.Azure/StoryPoint.Speech.Azure.csproj" />
   </ItemGroup>
   <ItemGroup><Using Include="Xunit" /></ItemGroup>
 </Project>
