@@ -1,0 +1,3 @@
+# Sample packages are hashed byte by byte: never convert line ends.
+docs/format/sample/** -text
+*.png binary
