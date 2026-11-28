@@ -37,6 +37,8 @@ public sealed class AssistantDraft(Story original, Func<Styles, TextObject, bool
     /// <summary>The user asked for a PDF: the interface offers it, because only the user chooses where files go.</summary>
     public bool PdfRequested { get; set; }
     public bool PowerPointRequested { get; set; }
+    /// <summary>Pictures the person is asked to draw; one for each slide at most.</summary>
+    public List<PictureRequest> Pictures { get; } = [];
     /// <summary>A script or code block the person is asked to run.</summary>
     public string? RunRequested { get; set; }
 

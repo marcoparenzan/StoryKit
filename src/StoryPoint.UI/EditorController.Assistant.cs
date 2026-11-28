@@ -10,6 +10,10 @@ public sealed record ChatEntry(bool FromUser, string Text)
     public bool Failed { get; init; }
     public bool OfferPdf { get; init; }
     public bool OfferPowerPoint { get; init; }
+    /// <summary>Pictures the assistant proposes and that have not been drawn yet.</summary>
+    public System.Collections.Immutable.ImmutableArray<PictureRequest> Pictures { get; init; } = [];
+    /// <summary>How the last drawing of those pictures ended.</summary>
+    public string? PictureReport { get; init; }
     /// <summary>A script or code block the assistant proposes to run; only the person can start it.</summary>
     public string? OfferRun { get; init; }
     /// <summary>Tokens the service counted for this answer.</summary>
@@ -68,7 +72,7 @@ public sealed partial class EditorController
             if (!ReferenceEquals(session, Session)) return;
 
             var tokens = result.InputTokens + result.OutputTokens;
-            if (result.Batch is not { } batch) chat.Add(new ChatEntry(false, result.Text) { OfferPdf = result.PdfRequested, OfferRun = result.RunRequested, OfferPowerPoint = result.PowerPointRequested, Tokens = tokens });
+            if (result.Batch is not { } batch) chat.Add(new ChatEntry(false, result.Text) { OfferPdf = result.PdfRequested, OfferRun = result.RunRequested, OfferPowerPoint = result.PowerPointRequested, Pictures = result.Pictures, Tokens = tokens });
             else
             {
                 var outcome = session.Execute(batch);
@@ -78,7 +82,7 @@ public sealed partial class EditorController
                 {
                     Prune();
                     EditVersion++;
-                    chat.Add(new ChatEntry(false, result.Text) { Actions = result.Actions, AppliedVersion = session.Version, OfferPdf = result.PdfRequested, OfferRun = result.RunRequested, OfferPowerPoint = result.PowerPointRequested, Tokens = tokens });
+                    chat.Add(new ChatEntry(false, result.Text) { Actions = result.Actions, AppliedVersion = session.Version, OfferPdf = result.PdfRequested, OfferRun = result.RunRequested, OfferPowerPoint = result.PowerPointRequested, Pictures = result.Pictures, Tokens = tokens });
                 }
             }
         }

@@ -124,7 +124,9 @@
 ### Assistant
 
 - It does not see pictures or how a slide looks: it works from the structure. Descriptions of image slides are weak.
-- Pictures cannot be generated, although the configuration names an image model.
+- Pictures: consistency between them relies on the written style only (no reference images); quality and size are
+  not chosen in the window; the cost is not shown; at most 40 proposals at a time; the proposals are lost with the
+  conversation. Pictures are about 2 MB each, and a document with many of them makes every recovery copy large.
 - Answers appear when complete (no streaming); a turn can take tens of seconds.
 - Each request sends the instructions, the state and about 35 tool declarations: roughly 11,000 to 25,000 tokens in
   the tests. There is no budget, no rate limit of its own and the `RateLimits` settings of the file are ignored.
@@ -156,6 +158,8 @@
 - The interface in browsers other than Edge, at widths below 900 pixels, with high contrast or zoomed text.
 - The desktop application on Windows 10, with several windows or screens, with a real microphone, or by hand: it was
   driven by the desktop check on Windows 11. Its PowerPoint dialog with a file chosen in the Windows file picker.
+- The picture button of the chat in a browser, and a whole series with the real service (one picture was generated
+  by the real-service test; the rest with a simulated generator).
 - Speech with a real microphone and a real voice, noise, long dictation, other languages than Italian, other
   browsers (they must resample the microphone to 16 kHz). Recognition was tried with a synthetic Italian voice.
 - PowerPoint files from other programs (LibreOffice, Google Slides, Keynote), from older versions, in the strict

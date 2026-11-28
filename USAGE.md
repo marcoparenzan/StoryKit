@@ -66,6 +66,8 @@ The chat needs a model deployed on Azure AI Foundry. Give these settings to the 
 | `AzureAIFoundry:ApiKey` | Key |
 | `AzureAIFoundry:ModelId` | Deployment name; it must support tool calls |
 | `AzureAIFoundry:Api` | `responses` (default) or `chat` |
+| `AzureAIFoundry:ImageModelId` | Deployment of an image model; without it no picture can be generated |
+| `AzureAIFoundry:ImageQuality` | Optional: `low`, `medium` or `high` (default: the service decides) |
 
 With user secrets:
 
@@ -269,7 +271,22 @@ Open **✦ Assistant**. Write what you want; Enter sends, Shift+Enter starts a n
   ask it to recompose a slide; a rule can have its placements written from its instruction.
 - It can edit animations, transitions, scripts and run actions. It **cannot run code**: it offers a button, and you
   see the code and agree as for any run.
-- It can offer a PowerPoint export (you choose the options). It cannot import files or create pictures.
+- It can offer a PowerPoint export (you choose the options). It cannot import files: insert picture files with
+  **Image…**.
+- The conversation lasts as long as the window and the document; it is not saved.
+
+### Pictures
+
+With an image model configured, ask for example "Draw this story as black and white comic panels, one per slide".
+
+1. The assistant adds the slides that are missing and **proposes** a description for each picture, with a common
+   style. Nothing is drawn yet; open "picture(s) proposed" to read the descriptions.
+2. Press **Generate N picture(s)**. **Each picture is a paid request** to the image service, which receives the
+   description; one can take up to a minute.
+3. Every picture is placed behind the objects of its slide as it arrives (one undo step each). **Stop** keeps those
+   already drawn. What failed can be generated again with the same button.
+
+Drawing a slide again replaces the picture made before; pictures you inserted yourself stay.
 - The conversation lasts as long as the window and the document; it is not saved.
 
 ### Speaking
@@ -317,6 +334,13 @@ dotnet run --file ops/BrowserSmoke.cs -- http://localhost:5210/ <workspaceFolder
 Pass the same workspace folder the server uses. The check creates documents there, so use a temporary folder, and
 give the server an empty recovery folder too (`StoryPoint__Recovery`).
 Rebuild the whole solution after changing files under `wwwroot`, otherwise the server serves a stale file list.
+
+### Picture check (optional, real service, paid)
+
+```text
+set STORYPOINT_IMAGE_CONFIG=<JSON file with an AzureAIFoundry section that has ImageModelId>
+dotnet test --filter-class "StoryPoint.Tests.RealPictureTests" --output Detailed
+```
 
 ### Speech checks (optional, real service)
 

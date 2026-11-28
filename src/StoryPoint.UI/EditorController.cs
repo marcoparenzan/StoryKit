@@ -29,6 +29,7 @@ public sealed partial class EditorController
     private readonly Scripting.IScriptRunner? scripts;
     private readonly IPresentationConverter? converter;
     private readonly Speech.ISpeechRecognizer? speech;
+    private readonly AI.IPictureGenerator? pictures;
 
     /// <param name="locks">Shared by all the editors of a process.</param>
     /// <param name="store">Where copies of unsaved work are kept; none are made without it.</param>
@@ -38,12 +39,13 @@ public sealed partial class EditorController
     /// <param name="speech">Turns speech into text for the chat.</param>
     public EditorController(Workspace workspace, DocumentLocks? locks = null, RecoveryStore? store = null,
         AI.AssistantTurn? assistant = null, Scripting.IScriptRunner? scripts = null,
-        IPresentationConverter? converter = null, Speech.ISpeechRecognizer? speech = null)
+        IPresentationConverter? converter = null, Speech.ISpeechRecognizer? speech = null, AI.IPictureGenerator? pictures = null)
     {
         this.assistant = assistant;
         this.scripts = scripts;
         this.converter = converter;
         this.speech = speech;
+        this.pictures = pictures;
         Workspace = workspace;
         this.locks = locks;
         this.store = store;
@@ -103,6 +105,8 @@ public sealed partial class EditorController
         asking?.Cancel();
         asking = null;
         chat.Clear();
+        drawing?.Cancel();
+        drawing = null;
         AbandonListening();
         ChatDraft = "";
         ConversionNotes = [];

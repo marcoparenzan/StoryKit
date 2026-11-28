@@ -265,6 +265,8 @@
     .sp-message-bubble.failed { @apply bg-red-50; }
     .sp-message-text { @apply whitespace-pre-wrap; overflow-wrap: anywhere; }
     .sp-message-bubble ul { @apply mt-1 list-disc pl-5; }
+    .sp-prompts { @apply mt-1 flex max-h-48 list-decimal flex-col gap-1.5 overflow-auto pl-5 text-xs; }
+    .sp-prompts span { @apply block text-slate-600; }
     .sp-busy { @apply flex flex-none items-center gap-2.5 text-faint; }
     .sp-quick { @apply flex flex-wrap gap-1 px-3 pt-1.5; }
     .sp-chat-input { @apply flex items-end gap-1.5 px-3 pt-2 pb-3; }

@@ -23,6 +23,10 @@ public sealed record SequenceInput(
     [property: Description("enter, advance or command")] string Trigger,
     [property: Description("Steps run one after another; the animations of a step run together")] AnimationInput[][] Steps);
 
+public sealed record PictureInput(
+    string SlideId,
+    [property: Description("What the picture shows: subject, setting, composition, mood")] string Prompt);
+
 public sealed record PlacementInput(
     [property: Description("Role of the objects the placement concerns")] string Role,
     [property: Description("Left, as a fraction 0..1 of the slide width")] double? X = null,
@@ -34,15 +38,18 @@ public sealed record PlacementInput(
 /// The tools the model can call. Each one reads the draft or changes it through commands, the same ones the editor
 /// uses. None of them can read files, reach the network or run code.
 /// </summary>
-public sealed class StoryTools(AssistantDraft draft, AssistantContext context, IReadOnlyList<string> fonts, Action<string>? progress = null)
+public sealed class StoryTools(AssistantDraft draft, AssistantContext context, IReadOnlyList<string> fonts, Action<string>? progress = null,
+    bool canDraw = false)
 {
     private Story Story => draft.Current;
 
     public IReadOnlyList<AITool> All()
     {
         AITool Tool(Delegate method, string name) => AIFunctionFactory.Create(method, new AIFunctionFactoryOptions { Name = name });
+        AITool[] drawing = canDraw ? [Tool(RequestPictures, "request_pictures")] : [];
         return
         [
+            .. drawing,
             Tool(GetOverview, "get_overview"), Tool(GetSlide, "get_slide"), Tool(FindObjects, "find_objects"),
             Tool(GetStyles, "get_styles_and_rules"), Tool(GetPageLayout, "get_page_layout"),
             Tool(AddSlide, "add_slide"), Tool(UpdateSlide, "update_slide"), Tool(ResizeSlide, "resize_slide"),
@@ -503,6 +510,34 @@ public sealed class StoryTools(AssistantDraft draft, AssistantContext context, I
             return AssistantDraft.Error($"'{id}' is neither a script nor a code block that can be run.");
         draft.RunRequested = id;
         return AssistantDraft.Reply(new { ok = true, note = "The person must press the button and approve the code." });
+    }
+
+    // ───── pictures ─────
+
+    private const int MaxPictures = 40, MaxPrompt = 4000;
+
+    [Description("Proposes pictures for slides. The person sees the descriptions and presses a button to draw them; each picture is placed behind the objects of its slide. Calling again for a slide replaces its proposal.")]
+    private string RequestPictures(
+        PictureInput[] pictures,
+        [Description("Style and recurring characters, applied to every picture of this call")] string style = "")
+    {
+        progress?.Invoke("Prepare pictures");
+        if (pictures.Length == 0) return AssistantDraft.Error("Give at least one picture.");
+        var prepared = new List<PictureRequest>();
+        foreach (var picture in pictures)
+        {
+            if (Story.FindSlide(picture.SlideId) is null) return AssistantDraft.Error($"There is no slide '{picture.SlideId}'.");
+            if (string.IsNullOrWhiteSpace(picture.Prompt)) return AssistantDraft.Error("Every picture needs a description.");
+            var prompt = string.IsNullOrWhiteSpace(style) ? picture.Prompt.Trim() : picture.Prompt.Trim() + "\n\nStyle: " + style.Trim();
+            if (prompt.Length > MaxPrompt) return AssistantDraft.Error($"A description with its style may have at most {MaxPrompt} characters.");
+            prepared.Add(new PictureRequest(picture.SlideId, prompt));
+        }
+        var replaced = prepared.Select(p => p.SlideId).ToHashSet(StringComparer.Ordinal);
+        if (draft.Pictures.Count(p => !replaced.Contains(p.SlideId)) + replaced.Count > MaxPictures)
+            return AssistantDraft.Error($"At most {MaxPictures} pictures can be proposed at a time.");
+        draft.Pictures.RemoveAll(p => replaced.Contains(p.SlideId));
+        draft.Pictures.AddRange(prepared.GroupBy(p => p.SlideId).Select(g => g.Last()));
+        return AssistantDraft.Reply(new { ok = true, proposed = draft.Pictures.Count, note = "The person must press the button to draw them." });
     }
 
     // ───── pages ─────

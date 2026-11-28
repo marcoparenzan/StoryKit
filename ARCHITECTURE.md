@@ -151,6 +151,16 @@ window and the areas that receive clicks; under a dialog or a presentation the w
   events still on their way.
 - All toolbar panels are in the page; the tabs only choose the visible one.
 
+## Pictures
+
+```text
+turn: request_pictures ─> proposals in the draft ─> chat entry ─> user presses Generate
+    ─> IPictureGenerator (FoundryImages) ─> bytes checked as any picture ─> one batch per picture
+```
+
+The tool only records what to draw: spending money is the user's decision, like running code. The contract is in
+`AI`, the adapter in `AI.AgentFramework`.
+
 ## Speech
 
 ```text

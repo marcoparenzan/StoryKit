@@ -50,6 +50,31 @@
                 {
                     <button type="button" class="primary" disabled="@Editor.AssistantBusy" @onclick="() => Run(() => Editor.RunProposed(runId))">▶ Run @runId…</button>
                 }
+                @if (entry.PictureReport is { } report)
+                {
+                    <small class="sp-message-text" role="status">@report</small>
+                }
+                @if (!entry.Pictures.IsEmpty)
+                {
+                    <details>
+                        <summary>@entry.Pictures.Length picture(s) proposed</summary>
+                        <ol class="sp-prompts">
+                            @foreach (var picture in entry.Pictures)
+                            {
+                                <li><strong>@SlideName(picture.SlideId)</strong><span>@picture.Prompt</span></li>
+                            }
+                        </ol>
+                    </details>
+                    @if (Editor.PicturesUnavailable is { } cannot)
+                    {
+                        <small class="sp-hint">@cannot</small>
+                    }
+                    else if (!Editor.IsDrawing)
+                    {
+                        <button type="button" class="primary" disabled="@Editor.AssistantBusy" @onclick="() => Draw(entry)">🎨 Generate @entry.Pictures.Length picture(s)</button>
+                        <small class="sp-hint">Each one is a request to @Editor.PictureModel, which costs money and receives the description.</small>
+                    }
+                }
                 @if (entry.OfferPowerPoint)
                 {
                     <button type="button" class="primary" @onclick="OpenPowerPoint">Export PowerPoint…</button>
@@ -58,6 +83,13 @@
                 {
                     <button type="button" class="primary" @onclick="Download">Download PDF</button>
                 }
+            </div>
+        }
+        @if (Editor.IsDrawing)
+        {
+            <div class="sp-busy" role="status">
+                <span>Generating picture @Editor.DrawingProgress.Current of @Editor.DrawingProgress.Total… (it can take a minute each)</span>
+                <button type="button" @onclick="Editor.StopDrawing">Stop</button>
             </div>
         }
         @if (Editor.AssistantBusy)
@@ -123,6 +155,17 @@
         await Run(() => Editor.AskAsync(text));
     }
 
+    // ───── pictures ─────
+
+    private Task Draw(ChatEntry entry) => Run(() => Editor.DrawPictures(entry));
+
+    private string SlideName(string id)
+    {
+        var number = Editor.Session.Story.Slides.TakeWhile(s => s.Id != id).Count();
+        return Editor.Session.Story.FindSlide(id) is { } slide
+            ? $"Slide {number + 1}{(slide.Title.Length > 0 ? " — " + slide.Title : "")}" : "A deleted slide";
+    }
+
     // ───── the microphone ─────
 
     private async Task ToggleMicrophone()
@@ -186,7 +229,7 @@
     {
         // The editor stops listening by itself after an error or the time limit.
         if (!Editor.IsListening && !toggling) await CloseMicrophone();
-        var now = (Editor.Chat.Count, Editor.AssistantActivity);
+        var now = (Editor.Chat.Count, Editor.AssistantActivity ?? (Editor.IsDrawing ? $"drawing {Editor.DrawingProgress.Current}" : null));
         if (now == shown) return;
         shown = now;
         try

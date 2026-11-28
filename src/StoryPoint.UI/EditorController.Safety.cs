@@ -60,6 +60,7 @@ public sealed partial class EditorController : IDisposable
     {
         asking?.Cancel();
         scriptRunning?.Cancel();
+        drawing?.Cancel();
         AbandonListening();
         recovery?.Dispose();
         locks?.Release(this);
