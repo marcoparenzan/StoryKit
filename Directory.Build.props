@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup Label="CentralBuildArtifacts">
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>D:\Dev\BuildArtifacts\StoryPoint</ArtifactsPath>
+    <PackageOutputPath>D:\Dev\NuGetLocalFeed</PackageOutputPath>
+  </PropertyGroup>
+  <PropertyGroup Label="Common">
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>0.1.0-net11-preview.1</Version>
+    <Authors>Marco Parenzan</Authors>
+    <Copyright>Copyright (c) 2026 Marco Parenzan</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

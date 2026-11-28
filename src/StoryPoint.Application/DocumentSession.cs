@@ -1,0 +1,204 @@
+using System.Collections.Immutable;
+using StoryPoint.Commands;
+using StoryPoint.Format;
+using StoryPoint.Model;
+
+namespace StoryPoint.Application;
+
+public sealed record CommandOutcome(bool Success, string? Error = null)
+{
+    public static CommandOutcome Ok { get; } = new(true);
+}
+
+/// <summary>
+/// An open document: the current value, its undo history, the bytes of its files and where it is saved.
+/// This is the only place where the current document changes.
+/// </summary>
+public sealed class DocumentSession
+{
+    private const int HistoryLimit = 200;
+    private readonly Lock gate = new();
+    private readonly LinkedList<(Story Story, string Label)> undo = new();
+    private readonly Stack<(Story Story, string Label)> redo = new();
+    private readonly Dictionary<string, long> revisions = new(StringComparer.Ordinal);
+    private readonly HashSet<string> imported = new(StringComparer.Ordinal);
+    private ImmutableDictionary<string, ImmutableArray<byte>> files;
+    private Story? saved;
+
+    private DocumentSession(StoryPackage package, string? location, PackageKind kind, bool saved)
+    {
+        Story = package.Story;
+        files = package.Files;
+        Location = location;
+        Kind = kind;
+        this.saved = saved ? package.Story : null;
+    }
+
+    public Story Story { get; private set; }
+    /// <summary>Grows with every change, including undo and redo.</summary>
+    public long Version { get; private set; }
+    /// <summary>Where the document was loaded from or saved to; null for a new document.</summary>
+    public string? Location { get; private set; }
+    public PackageKind Kind { get; private set; }
+    public bool IsDirty => !ReferenceEquals(Story, saved);
+    public string? UndoLabel => undo.Last?.Value.Label;
+    public string? RedoLabel => redo.TryPeek(out var next) ? next.Label : null;
+    public IReadOnlyList<string> Warnings { get; private set; } = [];
+
+    public event Action? Changed;
+
+    public static Story NewStory(string title = "Untitled") => new()
+    {
+        Id = Ids.New("doc"),
+        Metadata = new Metadata { Title = title },
+        Styles = new Styles
+        {
+            Colors = [new("ink", "#1B1F24"), new("paper", "#FFFFFF"), new("accent", "#0B6E99"), new("muted", "#EEF2F5")],
+            Text =
+            [
+                new("title", new TextProps { Size = 44, Bold = true, Color = "palette:ink" }),
+                new("body", new TextProps { Size = 24, Color = "palette:ink" }),
+                new("caption", new TextProps { Size = 16, Italic = true, Color = "palette:ink" }),
+            ],
+            Shapes =
+            [
+                new("filled", new Paint { Fill = "palette:accent" }),
+                new("card", new Paint { Fill = "palette:muted", Stroke = "palette:accent", StrokeWidth = 2, CornerRadius = 12 }),
+                new("connector", new Paint { Stroke = "palette:ink", StrokeWidth = 3 }),
+            ],
+            SlideBorders = [new("panel", new Paint { Stroke = "palette:ink", StrokeWidth = 1.5 })],
+        },
+        Sections = [new Section { Id = Ids.New("section"), Slides = [new Slide { Id = Ids.New("slide"), Title = "Slide 1" }] }],
+    };
+
+    public static DocumentSession New() => new(StoryPackage.Of(NewStory()), null, PackageKind.Folder, saved: true);
+
+    public static DocumentSession Open(string path)
+    {
+        var loaded = PackageStore.Load(path);
+        return new(loaded.Package, Path.GetFullPath(path), loaded.Kind, saved: !loaded.Changed) { Warnings = loaded.Warnings };
+    }
+
+    /// <summary>The bytes of a resource, by its id.</summary>
+    public ImmutableArray<byte>? Content(string resourceId) =>
+        Story.Resources.FirstOrDefault(r => r.Id == resourceId) is { } resource && files.TryGetValue(resource.Path, out var bytes) ? bytes : null;
+
+    /// <summary>
+    /// Makes bytes available to the document and describes them. The returned resource still has to be added with
+    /// <see cref="AddResource"/>, in the same batch as whatever uses it. The same content is stored once.
+    /// </summary>
+    public Resource Import(ReadOnlySpan<byte> bytes, string fileName, ResourceKind kind, string mediaType)
+    {
+        var hash = StoryPackage.Hash(bytes);
+        lock (gate)
+        {
+            if (Story.Resources.FirstOrDefault(r => r.Sha256 == hash && r.Kind == kind) is { } existing) return existing;
+            var extension = new string([.. Path.GetExtension(fileName).ToLowerInvariant().Where(c => char.IsAsciiLetterOrDigit(c) || c == '.')]);
+            var stem = new string([.. Path.GetFileNameWithoutExtension(fileName).Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').Take(40)]);
+            var folder = kind switch { ResourceKind.Image => "images", ResourceKind.Font => "fonts", ResourceKind.Media => "media", _ => "code" };
+            var path = $"resources/{folder}/{hash[..12]}{(stem.Length > 0 ? "-" + stem : "")}{extension}";
+            if (!files.ContainsKey(path)) imported.Add(path);
+            files = files.SetItem(path, [.. bytes]);
+            return new Resource { Id = Ids.New("res"), Kind = kind, Path = path, MediaType = mediaType, Sha256 = hash };
+        }
+    }
+
+    public CommandOutcome Execute(CommandBatch batch)
+    {
+        lock (gate)
+        {
+            Story next;
+            try { next = batch.Apply(Story); }
+            catch (CommandException e) { return new(false, e.Message); }
+            if (ReferenceEquals(next, Story)) return CommandOutcome.Ok;
+
+            var changed = ChangeDetection.Between(Story, next);
+            if (batch.BaseVersion is { } seen && changed.FirstOrDefault(id => revisions.GetValueOrDefault(id) > seen) is { } stale)
+                return new(false, $"'{stale}' has changed since version {seen}; read the document again.");
+
+            undo.AddLast((Story, batch.Label));
+            if (undo.Count > HistoryLimit) undo.RemoveFirst();
+            redo.Clear();
+            Commit(next, changed);
+        }
+        Changed?.Invoke();
+        return CommandOutcome.Ok;
+    }
+
+    public bool Undo()
+    {
+        lock (gate)
+        {
+            if (undo.Last is not { } last) return false;
+            undo.RemoveLast();
+            redo.Push((Story, last.Value.Label));
+            Commit(last.Value.Story, ChangeDetection.Between(Story, last.Value.Story));
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    public bool Redo()
+    {
+        lock (gate)
+        {
+            if (!redo.TryPop(out var next)) return false;
+            undo.AddLast((Story, next.Label));
+            Commit(next.Story, ChangeDetection.Between(Story, next.Story));
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    private void Commit(Story next, IReadOnlyCollection<string> changed)
+    {
+        Story = next;
+        Version++;
+        foreach (var id in changed) revisions[id] = Version;
+    }
+
+    public void Save(string path, PackageKind kind)
+    {
+        lock (gate)
+        {
+            // Files imported in this session and no longer referenced (for example after undo) are not written.
+            var referenced = Story.Resources.Select(r => r.Path).ToHashSet(StringComparer.Ordinal);
+            var kept = files.Where(f => referenced.Contains(f.Key) || !imported.Contains(f.Key))
+                .ToImmutableDictionary(StringComparer.Ordinal);
+            PackageStore.Save(new StoryPackage(Story, kept), path, kind);
+            Location = Path.GetFullPath(path);
+            Kind = kind;
+            saved = Story;
+        }
+        Changed?.Invoke();
+    }
+}
+
+/// <summary>The elements that differ between two versions of a document, found by identity.</summary>
+public static class ChangeDetection
+{
+    public static IReadOnlyCollection<string> Between(Story before, Story after)
+    {
+        var changed = new HashSet<string>(StringComparer.Ordinal);
+        if (before with { Sections = after.Sections } != after) changed.Add(after.Id);
+
+        var oldSlides = before.Slides.ToDictionary(s => s.Id);
+        var newSlides = after.Slides.ToDictionary(s => s.Id);
+        if (!before.Slides.Select(s => s.Id).SequenceEqual(after.Slides.Select(s => s.Id))) changed.Add(after.Id);
+        foreach (var id in oldSlides.Keys.Union(newSlides.Keys))
+        {
+            oldSlides.TryGetValue(id, out var a);
+            newSlides.TryGetValue(id, out var b);
+            if (ReferenceEquals(a, b)) continue;
+            // The slide itself changed if something other than the content of its objects differs.
+            if (a is null || b is null || a with { Objects = b.Objects } != b
+                || !a.Objects.Select(o => o.Id).SequenceEqual(b.Objects.Select(o => o.Id))) changed.Add(id);
+
+            var was = (a?.Objects ?? []).Flatten().ToDictionary(o => o.Id);
+            var now = (b?.Objects ?? []).Flatten().ToDictionary(o => o.Id);
+            foreach (var key in was.Keys.Union(now.Keys))
+                if (!ReferenceEquals(was.GetValueOrDefault(key), now.GetValueOrDefault(key))) changed.Add(key);
+        }
+        return changed;
+    }
+}

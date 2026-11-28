@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../StoryPoint.Model/StoryPoint.Model.csproj" />
+    <ProjectReference Include="../StoryPoint.Geometry/StoryPoint.Geometry.csproj" />
+    <PackageReference Include="HarfBuzzSharp" Version="15.0.0" />
+  </ItemGroup>
+</Project>

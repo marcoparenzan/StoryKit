@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../StoryPoint.Commands/StoryPoint.Commands.csproj" />
+    <ProjectReference Include="../StoryPoint.Format/StoryPoint.Format.csproj" />
+    
+  </ItemGroup>
+</Project>

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StoryPoint.Model/StoryPoint.Model.csproj" />
+    <Project Path="src/StoryPoint.Format/StoryPoint.Format.csproj" />
+    <Project Path="src/StoryPoint.Geometry/StoryPoint.Geometry.csproj" />
+    <Project Path="src/StoryPoint.Commands/StoryPoint.Commands.csproj" />
+    <Project Path="src/StoryPoint.Application/StoryPoint.Application.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/StoryPoint.Tests/StoryPoint.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,170 @@
+# A small document that uses every part of format version 1.
+format: storypoint
+formatVersion: 1
+id: doc-sample
+metadata:
+  title: Format sample
+  defaultSlideSize: [960, 540]
+resources:
+  - id: res-pixel
+    kind: image
+    path: resources/images/pixel.png
+    mediaType: image/png
+    sha256: "772aa815fe682ac8cd000d889a6e6e7fd5caa4c3905ec8466eb638a6d902e67e"
+  - id: res-total
+    kind: code
+    path: resources/code/total.cs
+    mediaType: text/x-csharp
+    sha256: "5303a0b5324c3f5df67c8cd321bb6baaec521353bab8f4877e04cab0b1391690"
+styles:
+  colors:
+    - {id: ink, value: "#1B1F24"}
+    - {id: accent, value: "#0B6E99"}
+  text:
+    - id: ts-title
+      font: DejaVu Sans
+      size: 40
+      bold: true
+      color: "palette:ink"
+    - id: ts-body
+      font: DejaVu Sans
+      size: 20
+      color: "palette:ink"
+  shapes:
+    - id: ss-card
+      fill: "#F3F6F8"
+      stroke: "palette:accent"
+      strokeWidth: 2
+      cornerRadius: 8
+  slideBorders:
+    - id: bs-panel
+      stroke: "palette:ink"
+      strokeWidth: 1.5
+      dash: solid
+      cornerRadius: 4
+rules:
+  - id: rule-code-layout
+    scope: document
+    prompt: Titles at the top left; on slides with code, code on the right and explanation on the left.
+    whenSlideHasRole: code-example
+    apply:
+      - {role: title, x: 0.05, y: 0.05, width: 0.9, height: 0.15, style: ts-title}
+      - {role: explanation, x: 0.05, y: 0.25, width: 0.4, height: 0.65, style: ts-body}
+      - {role: code-example, x: 0.5, y: 0.25, width: 0.45, height: 0.65}
+scripts:
+  - id: scr-total
+    language: csharp
+    resource: res-total
+presentation:
+  background: "#000000"
+layout:
+  page:
+    format: A4
+    size: [595.276, 841.89]
+    margins: [36, 36, 36, 36]
+    gap: [12, 12]
+  mode: flow
+  defaultSlideWidth: 255
+  placements:
+    - {slide: sl-code, width: 523}
+    - {slide: sl-tall, width: 160, breakBefore: page}
+sections:
+  - id: sec-intro
+    name: Introduction
+    slides:
+      - id: sl-code
+        title: Adding prices
+        size: [960, 540]
+        description:
+          paragraphs:
+            - runs:
+                - text: A calm slide that explains how a total is computed, with the code beside the text.
+        notes:
+          paragraphs:
+            - runs:
+                - {text: "Remember:", bold: true}
+                - {text: " run the example only on request."}
+        background:
+          color: "#FFFFFF"
+        border:
+          style: bs-panel
+        objects:
+          - type: text
+            id: obj-title
+            frame: [48, 27, 864, 81]
+            style: ts-title
+            continuity: heading
+            semantics: {role: title, level: 1}
+            paragraphs:
+              - align: left
+                runs:
+                  - {text: "Adding "}
+                  - {text: prices, color: "palette:accent"}
+          - type: text
+            id: obj-explain
+            frame: [48, 135, 384, 351]
+            style: ts-body
+            semantics:
+              role: explanation
+              description: Explains the code block.
+              tags: [csharp]
+              relations:
+                - {type: explains, target: obj-code}
+            paragraphs:
+              - list: bullet
+                runs: [{text: Sum adds every price}]
+              - list: bullet
+                runs: [{text: Console.WriteLine shows the result}]
+          - type: code
+            id: obj-code
+            frame: [480, 135, 432, 270]
+            semantics: {role: code-example}
+            language: csharp
+            resource: res-total
+            lineNumbers: true
+            highlight: "3"
+            format: {font: DejaVu Sans Mono, size: 18}
+            run: {script: scr-total, output: obj-output}
+          - type: group
+            id: obj-badge
+            frame: [480, 423, 432, 63]
+            children:
+              - {type: shape, id: obj-card, frame: [0, 0, 432, 63], geometry: roundRect, style: ss-card}
+              - type: text
+                id: obj-output
+                frame: [12, 12, 408, 39]
+                style: ts-body
+                semantics: {role: caption}
+                paragraphs:
+                  - runs: [{text: Result appears here after a run.}]
+          - type: line
+            id: obj-arrow
+            frame: [440, 270, 32, 0]
+            endCap: arrow
+            paint: {stroke: "palette:accent", strokeWidth: 3}
+        timeline:
+          - id: seq-enter
+            trigger: enter
+            steps:
+              - animations:
+                  - {target: obj-explain, property: opacity, durationMs: 400, easing: ease-out, keys: [[0, 0], [1, 1]]}
+                  - {target: obj-explain, property: x, durationMs: 400, easing: ease-out, keys: [[0, 0], [1, 48]]}
+  - id: sec-panels
+    name: Panels
+    breakBefore: row
+    slides:
+      - id: sl-tall
+        title: Tall panel
+        size: [360, 960]
+        objects:
+          - type: text
+            id: obj-title-2
+            frame: [20, 20, 320, 120]
+            style: ts-title
+            continuity: heading
+            semantics: {role: title, level: 1}
+            paragraphs:
+              - align: center
+                runs: [{text: Prices}]
+          - {type: image, id: obj-picture, frame: [40, 180, 280, 280], opacity: 0.9, resource: res-pixel}
+        transition: {kind: continuity, durationMs: 600, easing: ease-in-out}
