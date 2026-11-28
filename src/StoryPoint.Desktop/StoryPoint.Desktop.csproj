@@ -31,6 +31,10 @@
     <ProjectReference Include="../StoryPoint.ScriptWorker/StoryPoint.ScriptWorker.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The same drawing as the web page: the icon of the program, of its window and of the task bar. -->
+    <MauiIcon Include="..\StoryPoint.UI\wwwroot\appicon.svg" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="../../assets/fonts/*" Link="fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

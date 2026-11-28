@@ -66,7 +66,12 @@
     .sp-titlebar button:hover:not(:disabled) { @apply border-transparent bg-white/15 text-white; }
     .sp-titlebar button.on, .sp-titlebar button.on:hover:not(:disabled) { @apply border-transparent bg-white text-accent-strong; }
     .sp-titlebar button:focus-visible { @apply outline-white; }
-    .sp-brand { @apply mr-3 text-[15px] font-semibold tracking-tight; }
+    .sp-brand { @apply mr-3 inline-flex items-center gap-2 text-[15px] tracking-tight select-none; }
+    .sp-brand strong { @apply font-semibold; }
+    /* The icon has the colour of the bar: a light edge keeps it visible. */
+    .sp-brand img { @apply size-6 rounded-md ring-1 ring-white/40; }
+    /* As the title bar of a window: tall as its buttons, and leaving them room. */
+    .sp-framed .sp-titlebar { @apply select-none; height: 48px; padding-right: var(--sp-window-buttons, 140px); }
     .sp-titlebar input.sp-title { @apply w-80 max-w-[40vw] border-transparent bg-transparent text-center text-white; }
     .sp-titlebar input.sp-title:hover { @apply bg-white/10; }
     .sp-titlebar input.sp-title:focus { @apply bg-white text-slate-900; }

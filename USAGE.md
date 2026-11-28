@@ -38,6 +38,9 @@ Windows 11 includes. It is not part of `StoryPoint.slnx`, so that the rest build
 It reads the settings below from **user secrets** (shared with the server) and **environment variables**; it has no
 `appsettings.json`. It uses the same document and recovery folders as the server.
 
+The window has one title bar, the editor's: drag it by an empty part to move the window, double-click it to maximize;
+the window buttons are at its right.
+
 Differences from the browser: exported PDF and PowerPoint files are saved by the web view in your Downloads folder;
 the presentation fills the screen of the window; closing a window with unsaved changes asks first.
 

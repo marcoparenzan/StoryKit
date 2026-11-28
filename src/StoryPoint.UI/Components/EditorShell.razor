@@ -3,10 +3,11 @@
 @inject EditorController Editor
 @inject SlideMarkup Markup
 @inject IJSRuntime Js
+@inject IServiceProvider Services
 
 <PageTitle>@(Editor.Session.IsDirty ? "• " : "")@Editor.Session.Story.Metadata.Title — StoryPoint</PageTitle>
 
-<div class="sp-app" @ref="root">
+<div class="sp-app @(Frame is null ? "" : "sp-framed")" @ref="root">
     @if (Editor.IsPresenting)
     {
         <PresentationView Revision="++revision" ToggleFullscreen="ToggleFullscreen" End="EndPresentation" />
@@ -15,7 +16,7 @@
     {
     <header class="sp-toolbar">
         <div class="sp-titlebar">
-            <strong class="sp-brand">StoryPoint</strong>
+            <span class="sp-brand"><img src="_content/StoryPoint.UI/appicon.svg" alt="" draggable="false" /><strong>StoryPoint</strong></span>
             <button type="button" title="Ctrl+S" @onclick="Save"><Icon Name="save" />Save</button>
             <button type="button" disabled="@(Editor.Session.UndoLabel is null)" title="@($"Undo {Editor.Session.UndoLabel} (Ctrl+Z)")" @onclick="() => Do(Editor.Undo)"><Icon Name="undo" />Undo</button>
             <button type="button" disabled="@(Editor.Session.RedoLabel is null)" title="@($"Redo {Editor.Session.RedoLabel} (Ctrl+Y)")" @onclick="() => Do(Editor.Redo)"><Icon Name="redo" />Redo</button>
@@ -388,6 +389,15 @@
             ? (Editor.SlideSelection.Count == 1 ? Editor.SlideSelection[0] : null)
             : (Editor.HasSlide ? Editor.Slide.Id : null);
 
+    // ───── window ─────
+
+    /// <summary>The window this editor is the title bar of; null in a browser.</summary>
+    private IWindowFrame? Frame => (IWindowFrame?)Services.GetService(typeof(IWindowFrame));
+
+    /// <returns>The width taken by the buttons of the window.</returns>
+    [JSInvokable]
+    public double OnTitleBar(PageArea bar, PageArea[] controls) => Frame?.SetTitleBar(bar, controls) ?? 0;
+
     // ───── toolbars ─────
 
     private static readonly string[] Tabs = ["File", "Home", "Design", "Animate", "Develop", "Slide Show", "View"];
@@ -524,6 +534,7 @@
                 module = await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryPoint.UI/editor.js");
                 self = DotNetObjectReference.Create(this);
                 binding = await module.InvokeAsync<IJSObjectReference>("attach", root, self);
+                if (Frame is not null) await binding.InvokeVoidAsync("watchTitleBar");
                 // Offer unsaved work once, when the editor appears.
                 recoverable = Editor.Recoverable();
                 if (recoverable.Count > 0) dialog = Dialog.Recovery;

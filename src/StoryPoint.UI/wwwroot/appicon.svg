@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- StoryPoint: panels of a page of a story, one of which is the point. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#4338CA"/>
+  <rect x="48" y="52" width="160" height="80" rx="12" fill="#FFFFFF"/>
+  <rect x="48" y="146" width="72" height="58" rx="12" fill="#C7D2FE"/>
+  <circle cx="171" cy="175" r="33" fill="#FBBF24"/>
+</svg>

@@ -334,12 +334,65 @@ export function attach(root, dotnet) {
     document.addEventListener('selectionchange', onSelectionChange);
     document.addEventListener('fullscreenchange', onFullscreenChange);
 
+    // In a window without a title bar of its own, tells the window where the one of the editor is.
+    let stopWatching = () => { };
+    function watchTitleBar() {
+        let wanted = false;
+        let last = '';
+        const area = element => {
+            const r = element.getBoundingClientRect();
+            return { x: r.x, y: r.y, width: r.width, height: r.height };
+        };
+        async function report() {
+            wanted = false;
+            const shown = root.querySelector('.sp-titlebar');
+            const bar = shown ? area(shown) : { x: 0, y: 0, width: window.innerWidth, height: 48 };
+            // Under a dialog or a presentation the whole bar receives clicks, and nothing moves the window. (Saying
+            // that there is no bar is not enough: the window would then use one of its own.) The buttons of the
+            // window, at the right, are always left to it.
+            const covered = !shown || root.querySelector('.sp-backdrop, .sp-presentation');
+            const reserved = shown ? parseFloat(getComputedStyle(shown).paddingRight) : 140;
+            const controls = covered
+                ? [{ x: bar.x, y: bar.y, width: Math.max(bar.width - reserved, 0), height: bar.height }]
+                : [...shown.querySelectorAll('button, input')].map(area);
+            const message = { bar, controls };
+            const key = JSON.stringify(message) + window.devicePixelRatio;
+            if (key === last) return;
+            last = key;
+            const buttons = await dotnet.invokeMethodAsync('OnTitleBar', message.bar, message.controls);
+            const current = root.querySelector('.sp-titlebar');
+            if (current && buttons > 0) {
+                current.style.setProperty('--sp-window-buttons', buttons + 'px');
+                // The new margin moves the controls: measure again.
+                schedule();
+            }
+        }
+        function schedule() {
+            if (wanted) return;
+            wanted = true;
+            requestAnimationFrame(report);
+        }
+        const changes = new MutationObserver(schedule);
+        changes.observe(root, { childList: true, subtree: true });
+        window.addEventListener('resize', schedule);
+        // The window learns its own size a little after the page does.
+        const later = setTimeout(() => { last = ''; schedule(); }, 800);
+        stopWatching = () => {
+            changes.disconnect();
+            window.removeEventListener('resize', schedule);
+            clearTimeout(later);
+        };
+        schedule();
+    }
+
     return {
+        watchTitleBar,
         fullscreen,
         readText,
         focusText: range => focusElement(editor(), range),
         setDirty: value => { dirty = value; },
         dispose: () => {
+            stopWatching();
             root.removeEventListener('pointerdown', onPointerDown);
             root.removeEventListener('paste', onPaste);
             root.removeEventListener('drop', onDrop);

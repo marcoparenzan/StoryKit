@@ -110,7 +110,11 @@
 
 ### Desktop application
 
-- Windows only. No installer, no icon, not signed; it needs the .NET 11 and WebView2 runtimes.
+- Windows only. No installer, not signed; it needs the .NET 11 and WebView2 runtimes.
+- The title band of MAUI is removed by relying on the names of two of its elements; check after updating MAUI.
+- While presenting in a window (not full screen), the window cannot be moved.
+- Moving the window by dragging, snap layouts, screens with scaling other than 100% and several screens were not
+  tried by hand: the desktop check asks the window what it would do at some points.
 - Documents are opened and saved in the same workspace folder as the server: **no native file dialogs** yet.
 - Exported files go to the Downloads folder through the web view.
 - Closing asks about unsaved changes, but text still being typed in a box is not kept.

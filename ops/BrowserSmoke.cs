@@ -323,16 +323,25 @@ await Check("marquee selects several objects", async () =>
 
 await Check("snapping shows a guide while dragging", async () =>
 {
-    var (x, y) = await CenterOf(page.Locator("svg.sp-canvas ellipse").First);
+    var circle = page.Locator("svg.sp-canvas ellipse").First;
+    var box = await circle.BoundingBoxAsync();
+    // Near its top: the code block lies over the lower part of the circle, and would be dragged instead.
+    var (x, y) = (box!.X + box.Width / 2, box.Y + 18);
     var target = await CenterOf(page.Locator("svg.sp-canvas > g:first-of-type"));
     await page.Mouse.MoveAsync(x, y);
     await page.Mouse.DownAsync();
+    // The centre of the circle comes next to the centre of the slide, and is drawn to it.
     await page.Mouse.MoveAsync(target.X + 2, y - 5, new() { Steps = 8 });
     await Settle();
     var guides = await Count(".sp-guide");
+    var moved = await circle.BoundingBoxAsync();
+    var snapped = Math.Abs(moved!.X + moved.Width / 2 - target.X) < 1;
     await Shot("03-snapping");
     await page.Mouse.UpAsync(); await Settle();
-    return guides >= 1 && await Count(".sp-guide") == 0;
+    var released = await Count(".sp-guide") == 0;
+    await page.Keyboard.PressAsync("Control+z"); await Settle();
+    if (guides < 1 || !snapped) Console.WriteLine($"      guides {guides}, centre {moved.X + moved.Width / 2} for {target.X}");
+    return guides >= 1 && snapped && released;
 });
 
 await Check("dragging an object of another kind moves it exactly with the pointer", async () =>
@@ -342,7 +351,7 @@ await Check("dragging an object of another kind moves it exactly with the pointe
     var shape = page.Locator("svg.sp-canvas > g > g[data-id]:has(ellipse)").First;
     var before = await shape.BoundingBoxAsync();
     await page.Keyboard.DownAsync("Alt");
-    await Drag(before!.X + before.Width / 2, before.Y + before.Height / 2, -70, -40);
+    await Drag(before!.X + before.Width / 2, before.Y + 18, -70, -40);
     await page.Keyboard.UpAsync("Alt");
     var after = await shape.BoundingBoxAsync();
     var ok = Math.Abs(after!.X - before.X + 70) < 2 && Math.Abs(after.Y - before.Y + 40) < 2;

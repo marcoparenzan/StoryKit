@@ -133,7 +133,13 @@ Both show the same components of `UI` with the same services (`AddStoryPoint`). 
 | Microphone | the browser asks | allowed to the application's own page when the button is pressed |
 | Full screen | the browser | the window follows the page |
 | Closing with unsaved changes | the browser's question | a Windows dialog; the recovery copy is kept either way |
+| Title bar | the browser's | the editor's is the window's (`IWindowFrame`) |
 | Script worker, PDF, PowerPoint, assistant, speech | the same | the same |
+
+On the desktop the page reaches the top of the window and the system draws only the window buttons. The page reports
+where its title bar and the bar's controls are, and the host declares them to Windows as the area that moves the
+window and the areas that receive clicks; under a dialog or a presentation the whole bar receives clicks. The icon,
+`wwwroot/appicon.svg`, is the single source of the program icon and of the page icon.
 
 ## Look and code editor
 
@@ -193,6 +199,7 @@ abandoned round are ignored.
 | The desktop application records through its web view, not a native audio API | One capture path, already tested in the browser. |
 | The desktop application targets `net11.0-windows10.0.19041.0` | MAUI requires the Windows flavour of the framework; still one target. |
 | Desktop outside `StoryPoint.slnx` | Building and testing the rest must not require the MAUI workload. |
+| MAUI's own title band is hidden by finding its elements by name | MAUI offers no public switch. An update of MAUI may rename them: the desktop check then fails. |
 | Standalone Tailwind program downloaded by the build, not npm | No Node or JavaScript tooling; the version and checksum are in the project. |
 | `sp-*` classes composed with `@apply`, few utilities in markup | One place for the look; markup and browser checks do not change with it. |
 | The run button waits until the code editor shows the code | Nothing can be approved that is not on screen; read-only code wraps, so no line is hidden to the side. |

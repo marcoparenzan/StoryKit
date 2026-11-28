@@ -11,11 +11,14 @@
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows.Automation;
 using Microsoft.Playwright;
 
 const int Port = 9333;
+// Positions of windows are read in the pixels of the screen.
+Native.SetProcessDpiAwarenessContext(-4);
 var (program, output) = (Path.GetFullPath(args[0]), Path.GetFullPath(args[1]));
 var config = args.Length > 2 ? Path.GetFullPath(args[2]) : Path.Combine(output, "none.json");
 var workspace = Path.Combine(output, "work");
@@ -136,9 +139,72 @@ async Task<AutomationElement?> WaitButton(string text)
     return null;
 }
 
+// What the window would do at a point of the page: 1 click, 2 move the window, 20 its close button.
+async Task<long> HitAsync(double x, double y)
+{
+    process!.Refresh();
+    var window = process.MainWindowHandle;
+    var scale = await page.EvaluateAsync<double>("() => devicePixelRatio");
+    var origin = new Native.Point();
+    Native.ClientToScreen(window, ref origin);
+    var point = new Native.Point { X = origin.X + (int)(x * scale), Y = origin.Y + (int)(y * scale) };
+    var target = window;
+    while (true)
+    {
+        var local = point;
+        Native.ScreenToClient(target, ref local);
+        var child = Native.ChildWindowFromPointEx(target, local, 1 | 2);
+        if (child == 0 || child == target) break;
+        target = child;
+    }
+    return Native.SendMessage(target, 0x84, 0, (point.Y << 16) | (point.X & 0xFFFF));
+}
+
+async Task<bool> OneTitleBar()
+{
+    await page.WaitForTimeoutAsync(1500);
+    process!.Refresh();
+    var origin = new Native.Point();
+    Native.ClientToScreen(process.MainWindowHandle, ref origin);
+    // Nothing of the system or of MAUI is above the page.
+    var above = await page.EvaluateAsync<double>("() => screenY * devicePixelRatio") - origin.Y;
+    var at = await page.EvaluateAsync<double[]>("""
+        () => { const c = s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+                return [...c('.sp-titlebar .sp-spacer'), ...c('.sp-titlebar button'), innerWidth - 24, ...c('.sp-tabs button')]; }
+        """);
+    var (empty, save, close, tab) = (await HitAsync(at[0], at[1]), await HitAsync(at[2], at[3]), await HitAsync(at[4], at[1]), await HitAsync(at[5], at[6]));
+    var ok = Math.Abs(above) <= 3 && empty == 2 && save == 1 && close == 20 && tab == 1;
+    if (!ok) Console.WriteLine($"      above the page {above}px; empty {empty}, save {save}, close {close}, tab {tab}");
+    return ok;
+}
+
 try
 {
     await Start();
+
+    await Check("the title bar of the editor is the only one, and moves the window", OneTitleBar);
+
+    await Check("the title bar stays right when the window is maximized and restored", async () =>
+    {
+        process!.Refresh();
+        var narrow = await page.EvaluateAsync<int>("() => innerWidth");
+        Native.ShowWindow(process.MainWindowHandle, 3);
+        var big = await OneTitleBar() && await page.EvaluateAsync<int>("() => innerWidth") > narrow;
+        await Shot("40b-desktop-maximized");
+        Native.ShowWindow(process.MainWindowHandle, 9);
+        return big && await OneTitleBar();
+    });
+
+    await Check("under a dialog the title bar does not move the window", async () =>
+    {
+        var at = await page.EvaluateAsync<double[]>("() => { const r = document.querySelector('.sp-titlebar .sp-spacer').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }");
+        await Toolbar("Find…"); await page.WaitForTimeoutAsync(600);
+        var under = await HitAsync(at[0], at[1]);
+        await Footer("Close"); await page.WaitForTimeoutAsync(600);
+        var after = await HitAsync(at[0], at[1]);
+        if (under != 1 || after != 2) Console.WriteLine($"      under {under}, after {after}");
+        return under == 1 && after == 2;
+    });
 
     await Check("the editor is shown by the web view", async () =>
     {
@@ -208,6 +274,8 @@ try
         if (!full || !back) Console.WriteLine($"      full {full}, back {back}");
         return full && back && await page.Locator(".sp-presentation").CountAsync() == 0;
     });
+
+    await Check("after the presentation the title bar is the same", OneTitleBar);
 
     await Check("a PDF is downloaded", async () =>
     {
@@ -321,4 +389,15 @@ static bool Speak(string sentence, string language, string path)
     voice.Speak("<silence msec=\"1500\"/>" + sentence + "<silence msec=\"3000\"/>", 8);
     stream.Close();
     return true;
+}
+
+static class Native
+{
+    public struct Point { public int X, Y; }
+    [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(nint value);
+    [DllImport("user32.dll")] public static extern bool ClientToScreen(nint window, ref Point point);
+    [DllImport("user32.dll")] public static extern bool ScreenToClient(nint window, ref Point point);
+    [DllImport("user32.dll")] public static extern nint ChildWindowFromPointEx(nint parent, Point point, uint flags);
+    [DllImport("user32.dll")] public static extern nint SendMessage(nint window, uint message, nint w, nint l);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(nint window, int command);
 }

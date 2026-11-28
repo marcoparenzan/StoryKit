@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.LifecycleEvents;
 using StoryPoint.Hosting;
+using StoryPoint.UI;
 
 namespace StoryPoint.Desktop;
 
@@ -24,7 +25,13 @@ public static class MauiProgram
 #endif
         builder.Services.AddStoryPoint(builder.Configuration);
         builder.Services.AddSingleton<PageFiles>();
-        builder.ConfigureLifecycleEvents(events => events.AddWindows(windows => windows.OnWindowCreated(CloseGuard.Attach)));
+        // The title bar of the editor is the title bar of the window.
+        builder.Services.AddSingleton<IWindowFrame, Platforms.IntegratedTitleBar>();
+        builder.ConfigureLifecycleEvents(events => events.AddWindows(windows => windows.OnWindowCreated(window =>
+        {
+            Platforms.IntegratedTitleBar.Attach(window);
+            CloseGuard.Attach(window);
+        })));
 
         var app = builder.Build();
         StoryPointHost.Describe(app.Services, builder.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("StoryPoint"));
