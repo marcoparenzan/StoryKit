@@ -3,6 +3,7 @@
 @inject EditorController Editor
 @inject IPdfExporter Exporter
 @inject IJSRuntime Js
+@inject IServiceProvider Services
 
 <aside class="sp-chat" aria-label="Assistant">
     <header>
@@ -246,6 +247,11 @@
     private async Task Download()
     {
         if (Editor.ExportPdf(Exporter) is not { } result) return;
+        if (Services.GetService(typeof(IFileDialogs)) is IFileDialogs dialogs)
+        {
+            await Editor.SaveExport(dialogs, result.Bytes, FileType.Pdf);
+            return;
+        }
         try
         {
             module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryPoint.UI/editor.js");

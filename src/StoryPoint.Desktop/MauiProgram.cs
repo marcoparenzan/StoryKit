@@ -27,6 +27,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<PageFiles>();
         // The title bar of the editor is the title bar of the window.
         builder.Services.AddSingleton<IWindowFrame, Platforms.IntegratedTitleBar>();
+        // Files are chosen with the dialogs of Windows.
+        builder.Services.AddSingleton<IFileDialogs, Platforms.WindowsFileDialogs>();
         builder.ConfigureLifecycleEvents(events => events.AddWindows(windows => windows.OnWindowCreated(window =>
         {
             Platforms.IntegratedTitleBar.Attach(window);

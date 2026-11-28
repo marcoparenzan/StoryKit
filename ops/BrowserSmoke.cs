@@ -416,12 +416,15 @@ await Check("save as folder", async () =>
     var title = page.Locator(".sp-title");
     await title.FillAsync("Smoke test"); await title.PressAsync("Tab"); await Settle();
     await Tool(page, "Save as…"); await Settle();
-    await page.Locator(".sp-dialog input:not([type])").FillAsync("smoke");
+    await page.Locator(".sp-dialog input:not([type])").FillAsync("smoke"); await Settle();
+    var folder = Path.Combine(Path.GetFullPath(workspace), "smoke");
+    var told = (await page.Locator(".sp-dialog .sp-place").InnerTextAsync()).Contains(folder);
+    await page.ScreenshotAsync(new() { Path = Path.Combine(output, "05a-save-as.png") });
     await page.Locator(".sp-dialog footer button.primary").ClickAsync(); await Settle();
     var yaml = Path.Combine(workspace, "smoke", "story.yaml");
-    return File.Exists(yaml) && File.ReadAllText(yaml).Contains("Smoke test")
+    return told && File.Exists(yaml) && File.ReadAllText(yaml).Contains("Smoke test")
         && Directory.GetFiles(Path.Combine(workspace, "smoke", "resources", "images")).Length == 1
-        && (await page.Locator(".sp-status").InnerTextAsync()).Contains("Saved smoke");
+        && (await page.Locator(".sp-status").InnerTextAsync()).Contains("Saved " + folder);
 });
 
 await Check("Ctrl+S saves again, also while editing text", async () =>

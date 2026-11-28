@@ -115,8 +115,10 @@
 - While presenting in a window (not full screen), the window cannot be moved.
 - Moving the window by dragging, snap layouts, screens with scaling other than 100% and several screens were not
   tried by hand: the desktop check asks the window what it would do at some points.
-- Documents are opened and saved in the same workspace folder as the server: **no native file dialogs** yet.
-- Exported files go to the Downloads folder through the web view.
+- **Save as…** writes only `.storypoint` files; a folder document needs **Save as folder…**. To open a folder
+  document one chooses its `story.yaml`.
+- The application cannot be started with a document (no file association, no command line argument), and keeps no
+  list of recent files.
 - Closing asks about unsaved changes, but text still being typed in a box is not kept.
 - The same document open in the server and in the desktop application is only noticed when saving.
 - No clipboard exchange with other programs, no use of installed fonts.
@@ -141,8 +143,8 @@
 ### General
 
 - The user interface is in English only.
-- Platform services are only partly abstracted: `UI` uses `Workspace` directly, which keeps the desktop
-  application tied to one folder.
+- Platform services are only partly abstracted: `UI` uses `Workspace` directly; only the file dialogs and the title
+  bar are behind interfaces.
 - Resource bytes are held in memory.
 
 ## Not tested
@@ -157,7 +159,8 @@
 - Scripts started from the assistant's button in the browser.
 - The interface in browsers other than Edge, at widths below 900 pixels, with high contrast or zoomed text.
 - The desktop application on Windows 10, with several windows or screens, with a real microphone, or by hand: it was
-  driven by the desktop check on Windows 11. Its PowerPoint dialog with a file chosen in the Windows file picker.
+  driven by the desktop check on Windows 11, which types paths into the file dialogs. Replacing a file or a folder
+  document through them, and choosing a PowerPoint file to import in the Windows picker.
 - The picture button of the chat in a browser, and a whole series with the real service (one picture was generated
   by the real-service test; the rest with a simulated generator).
 - Speech with a real microphone and a real voice, noise, long dictation, other languages than Italian, other

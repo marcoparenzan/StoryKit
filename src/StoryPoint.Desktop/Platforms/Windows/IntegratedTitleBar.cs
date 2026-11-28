@@ -13,7 +13,7 @@ namespace StoryPoint.Desktop.Platforms;
 /// </summary>
 internal sealed class IntegratedTitleBar : IWindowFrame
 {
-    private static Microsoft.UI.Xaml.Window? Current =>
+    internal static Microsoft.UI.Xaml.Window? Current =>
         Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Handler?.PlatformView as Microsoft.UI.Xaml.Window;
 
     /// <summary>Called when the window exists: removes the title bar of the system.</summary>

@@ -41,8 +41,9 @@ It reads the settings below from **user secrets** (shared with the server) and *
 The window has one title bar, the editor's: drag it by an empty part to move the window, double-click it to maximize;
 the window buttons are at its right.
 
-Differences from the browser: exported PDF and PowerPoint files are saved by the web view in your Downloads folder;
-the presentation fills the screen of the window; closing a window with unsaved changes asks first.
+Differences from the browser: documents are opened and saved, and PDF and PowerPoint files exported, with the
+**dialogs of Windows**, anywhere on your computer; the presentation fills the screen of the window; closing a window
+with unsaved changes asks first.
 
 ### Settings
 
@@ -50,7 +51,7 @@ the presentation fills the screen of the window; closing a window with unsaved c
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `StoryPoint:Workspace` (`StoryPoint__Workspace`) | Folder where documents are opened and saved | `Documents\StoryPoint` |
+| `StoryPoint:Workspace` (`StoryPoint__Workspace`) | Folder of the documents: the browser opens and saves only there, the desktop dialogs start there | `Documents\StoryPoint` |
 | `StoryPoint:Recovery` (`StoryPoint__Recovery`) | Folder for copies of unsaved work | `%LOCALAPPDATA%\StoryPoint\recovery` |
 | `Urls` | Address of the server | `http://localhost:5210` |
 
@@ -109,7 +110,7 @@ the three views and the presentation, slide size and zoom.
 
 | Tab | Tools |
 |---|---|
-| File | New, Open…, Save as…, PowerPoint… |
+| File | New, Open…, Save as…, PowerPoint…; on the desktop also Save as folder… and Unsaved work… |
 | Home | Clipboard, Text, Shape, Line, Arrow, Code, Image, Arrange, Group |
 | Design | Slide…, Meaning…, Styles…, Rules… |
 | Animate | Animations… |
@@ -301,10 +302,23 @@ Drawing a slide again replaces the picture made before; pictures you inserted yo
 
 ## Saving and unsaved work
 
-- **Save as…** stores a folder or a `.storypoint` ZIP file in the workspace. Opening or creating a document with
-  unsaved changes asks first. There is no automatic save of the document itself.
+A document is either one **`.storypoint` file** (a ZIP) or a **folder** with a `story.yaml` and its pictures. The
+status bar shows its name (point at it to see the whole path), and every save says where it wrote.
+
+| To | Desktop application | Browser |
+|---|---|---|
+| Open | **Open…**: choose a `.storypoint` file, or enter a document folder and choose its `story.yaml` | **Open…** lists the documents of the workspace |
+| Save under a name | **Save as…**: the Windows save dialog writes a `.storypoint` file | **Save as…**: name and kind; the window shows the full path |
+| Save as a folder | **Save as folder…**: choose or make an empty folder | **Save as…** → Folder |
+| Export | PDF and PowerPoint ask where to save | The file is downloaded |
+
+**Save** (Ctrl+S) writes where the document is. The dialogs start beside the open document, otherwise in the
+workspace (`Documents\StoryPoint`, which OneDrive may redirect).
+
+- Opening or creating a document with unsaved changes asks first. There is no automatic save of the document itself.
 - A **recovery copy** of unsaved changes is kept apart from the document. If a window or the server ends before
-  saving, the next window offers to restore or delete it (also from "Open…" → "Unsaved work…").
+  saving, the next window offers to restore or delete it (also from "Unsaved work…": in the File tab on the desktop,
+  under "Open…" in the browser).
 - A document open in two windows can be saved only by the first one; the other shows **open in another window**
   and can save under another name.
 - If the stored document was changed by something else, saving asks before replacing it.

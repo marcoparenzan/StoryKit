@@ -3,9 +3,11 @@ namespace StoryPoint.UI;
 public static class FileNames
 {
     /// <summary>A name for the exported file, from the title of the document.</summary>
-    public static string Pdf(string title) => Stem(title) + ".pdf";
+    public static string Pdf(string title) => Of(title, FileType.Pdf);
 
-    public static string Pptx(string title) => Stem(title) + ".pptx";
+    public static string Pptx(string title) => Of(title, FileType.PowerPoint);
+
+    public static string Of(string title, FileType type) => Stem(title) + type.Extension;
 
     private static string Stem(string title)
     {

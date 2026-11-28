@@ -3,6 +3,7 @@
 @inject SlideMarkup Markup
 @inject IPdfExporter Exporter
 @inject IJSRuntime Js
+@inject IServiceProvider Services
 
 @{
     var story = Editor.View;
@@ -199,6 +200,11 @@
     private async Task Export()
     {
         if (Editor.ExportPdf(Exporter) is not { } result) return;
+        if (Services.GetService(typeof(IFileDialogs)) is IFileDialogs dialogs)
+        {
+            await Editor.SaveExport(dialogs, result.Bytes, FileType.Pdf);
+            return;
+        }
 
         try
         {

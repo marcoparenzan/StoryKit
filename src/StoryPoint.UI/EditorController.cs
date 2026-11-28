@@ -135,34 +135,6 @@ public sealed partial class EditorController
         Report("New document.");
     }
 
-    public bool Open(string name, PackageKind kind) => Try(() =>
-    {
-        var session = DocumentSession.Open(Workspace.PathOf(name, kind));
-        Load(session, name);
-        var note = OpenElsewhere ? " It is open in another window: you can look and try changes, but save under another name." : "";
-        Report($"Opened {name}.{note} {string.Join(" ", session.Warnings)}".TrimEnd(), error: OpenElsewhere);
-    });
-
-    /// <summary>Saves under the current name, or under a new one.</summary>
-    /// <param name="overwrite">Replace the stored document even if somebody else changed it.</param>
-    public bool Save(string? name = null, PackageKind? kind = null, bool overwrite = false)
-    {
-        ChangedOnDisk = false;
-        return Try(() =>
-        {
-            name ??= DocumentName ?? throw new ArgumentException("The document has no name yet.");
-            var format = kind ?? Session.Kind;
-            var path = Workspace.PathOf(name, format);
-            if (locks?.IsHeldByOther(this, path) == true)
-                throw new IOException($"'{Path.GetFileName(path)}' is open in another window. Close it there or save under another name.");
-            Session.Save(path, format, overwrite);
-            locks?.TryHold(this, path);
-            OpenElsewhere = false;
-            DocumentName = Path.GetFileName(path);
-            Report($"Saved {DocumentName}.");
-        });
-    }
-
     private bool Try(Action action)
     {
         try

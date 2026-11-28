@@ -35,8 +35,13 @@
         </div>
         <div class="sp-panel" data-panel="File" role="toolbar" aria-label="File" hidden="@(tab != "File")">
             <button type="button" @onclick="() => Guard(Editor.NewDocument)"><Icon Name="new" />New</button>
-            <button type="button" @onclick="() => Show(Dialog.Open)"><Icon Name="open" />Open…</button>
-            <button type="button" @onclick="() => Show(Dialog.SaveAs)"><Icon Name="save" />Save as…</button>
+            <button type="button" @onclick="OpenDocument"><Icon Name="open" />Open…</button>
+            <button type="button" @onclick="SaveDocumentAs"><Icon Name="save" />Save as…</button>
+            @if (Files is not null)
+            {
+                <button type="button" title="Keep the document as a folder of files" @onclick="SaveAsFolder"><Icon Name="save" />Save as folder…</button>
+                <button type="button" @onclick="ShowRecovery"><Icon Name="open" />Unsaved work…</button>
+            }
             <span class="sp-separator"></span>
             <button type="button" @onclick="ShowPowerPoint"><Icon Name="powerpoint" />PowerPoint…</button>
         </div>
@@ -179,7 +184,7 @@
         {
             <span>@Editor.SlideCount slides</span>
         }
-        <span>@(Editor.DocumentName ?? "not saved yet")@(Editor.Session.IsDirty ? " — unsaved changes" : "")</span>
+        <span class="sp-document" title="@Editor.Session.Location">@(Editor.DocumentName ?? "not saved yet")@(Editor.Session.IsDirty ? " — unsaved changes" : "")</span>
         @if (Editor.OpenElsewhere)
         {
             <span class="sp-badge" title="Save under another name, or close the other window first">open in another window</span>
@@ -273,6 +278,7 @@
                     <label>Name <input @bind="saveName" @bind:event="oninput" @bind:after="() => overwrite = false" /></label>
                     <label><input type="radio" name="kind" checked="@(saveKind == PackageKind.Folder)" @onchange="() => (saveKind, overwrite) = (PackageKind.Folder, false)" /> Folder</label>
                     <label><input type="radio" name="kind" checked="@(saveKind == PackageKind.Zip)" @onchange="() => (saveKind, overwrite) = (PackageKind.Zip, false)" /> ZIP file (@PackageStore.ZipExtension)</label>
+                    <p class="sp-hint sp-place">@(Editor.PlaceOf(saveName, saveKind) is { } place && !string.IsNullOrWhiteSpace(saveName) ? $"Will be saved as {place}" : $"Documents are saved in {Editor.Workspace.Root}")</p>
                     @if (overwrite && !Editor.ChangedOnDisk)
                     {
                         <p class="sp-message error">A document with this name exists. Press Replace to overwrite it.</p>
@@ -288,6 +294,30 @@
                 </ChildContent>
                 <Buttons>
                     <button type="button" class="primary" disabled="@string.IsNullOrWhiteSpace(saveName)" @onclick="SaveAs">@(overwrite ? "Replace" : "Save")</button>
+                    <button type="button" @onclick="CloseDialog">Cancel</button>
+                </Buttons>
+            </Modal>
+            break;
+
+        case Dialog.NotSaved:
+            <Modal Title="Not saved" Close="CloseDialog">
+                <ChildContent><p class="sp-message error">@Editor.Message</p></ChildContent>
+                <Buttons>
+                    @if (Editor.ChangedOnDisk)
+                    {
+                        <button type="button" @onclick="Replace">Replace</button>
+                    }
+                    <button type="button" class="primary" @onclick="SaveToChosenFile">Save as…</button>
+                    <button type="button" @onclick="CloseDialog">Cancel</button>
+                </Buttons>
+            </Modal>
+            break;
+
+        case Dialog.ReplaceFolder:
+            <Modal Title="Replace the document?" Close="CloseDialog">
+                <ChildContent><p>@chosenFolder already holds a document. Saving here replaces it.</p></ChildContent>
+                <Buttons>
+                    <button type="button" class="primary" @onclick="ReplaceDocumentInFolder">Replace</button>
                     <button type="button" @onclick="CloseDialog">Cancel</button>
                 </Buttons>
             </Modal>
@@ -360,7 +390,7 @@
 </div>
 
 @code {
-    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation, Animations, Scripts, PowerPoint }
+    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation, Animations, Scripts, PowerPoint, NotSaved, ReplaceFolder }
 
     /// <summary>What the editing surface contains and which text is selected.</summary>
     public sealed record EditorState(EditedParagraph[] Paragraphs, TextRange? Range);
@@ -449,6 +479,11 @@
 
     private async Task DownloadPptx(byte[] bytes)
     {
+        if (Files is { } dialogs)
+        {
+            await Editor.SaveExport(dialogs, bytes, FileType.PowerPoint);
+            return;
+        }
         if (module is null) return;
         try
         {
@@ -758,19 +793,35 @@
         pending = null;
     }
 
-    private Task Save() => Do(() =>
+    private async Task Save()
     {
-        if (Editor.DocumentName is null)
+        await Do(() =>
+        {
+            if (Editor.DocumentName is not null && !Editor.Save()) AskAnotherName();
+        });
+        if (Editor.DocumentName is null) await AskWhereToSave();
+    }
+
+    /// <summary>Asks for a place: with the dialog of the system, or for a name in the workspace.</summary>
+    private async Task AskWhereToSave()
+    {
+        if (Files is not null) await SaveToChosenFile();
+        else
         {
             PrepareSaveAs();
             dialog = Dialog.SaveAs;
+            StateHasChanged();
         }
-        else if (!Editor.Save()) AskAnotherName();
-    });
+    }
 
     /// <summary>After a refused save, offers to replace the stored document or to use another name.</summary>
     private void AskAnotherName()
     {
+        if (Files is not null)
+        {
+            dialog = Dialog.NotSaved;
+            return;
+        }
         saveName = Editor.DocumentName ?? Slug(Editor.Session.Story.Metadata.Title);
         saveKind = Editor.Session.Kind;
         overwrite = Editor.ChangedOnDisk;
@@ -779,11 +830,9 @@
 
     private void SaveAs()
     {
-        var same = Editor.DocumentName is not null && saveKind == Editor.Session.Kind
-            && string.Equals(saveName.Trim(), Editor.DocumentName, StringComparison.OrdinalIgnoreCase);
         try
         {
-            if (!same && !overwrite && Editor.Workspace.Exists(saveName, saveKind))
+            if (!Editor.IsWhereItIs(saveName, saveKind) && !overwrite && Editor.Workspace.Exists(saveName, saveKind))
             {
                 Editor.Report("");
                 overwrite = true;
@@ -827,15 +876,77 @@
         next?.Invoke();
     }
 
-    private void SaveThenContinue()
+    private async Task SaveThenContinue()
     {
-        if (Editor.DocumentName is null)
-        {
-            PrepareSaveAs();
-            dialog = Dialog.SaveAs;
-        }
+        if (Editor.DocumentName is null) await AskWhereToSave();
         else if (Editor.Save()) Continue();
         else AskAnotherName();
+    }
+
+    // ───── the dialogs of the system ─────
+
+    /// <summary>The dialogs of the system; null in a browser.</summary>
+    private IFileDialogs? Files => (IFileDialogs?)Services.GetService(typeof(IFileDialogs));
+
+    /// <summary>Whether a dialog of the system is open.</summary>
+    private bool choosing;
+
+    /// <summary>The folder chosen for a document, while asking about the one it holds.</summary>
+    private string chosenFolder = "";
+
+    private async Task<string?> Choose(Func<IFileDialogs, Task<string?>> ask)
+    {
+        if (choosing || Files is not { } dialogs) return null;
+        choosing = true;
+        try { return await Editor.Choose(() => ask(dialogs)); }
+        finally { choosing = false; }
+    }
+
+    private async Task OpenDocument()
+    {
+        if (Files is null)
+        {
+            await Show(Dialog.Open);
+            return;
+        }
+        await Do(() => Editor.Report(""));
+        if (await Choose(d => d.OpenDocument(Editor.StartFolder())) is { } path) await Guard(() => Editor.OpenPath(path));
+    }
+
+    private async Task SaveDocumentAs()
+    {
+        await Do(() => Editor.Report(""));
+        await AskWhereToSave();
+    }
+
+    /// <summary>Saves in the chosen file; what was waiting for the save then goes on.</summary>
+    private async Task SaveToChosenFile()
+    {
+        var next = pending;
+        CloseDialog();
+        // The dialog has already asked before replacing an existing file.
+        if (await Choose(d => d.SaveFile(Editor.StartFolder(), Editor.SuggestedFileName(), FileType.Document)) is { } path
+            && Editor.SaveTo(path, PackageKind.Zip, overwrite: true)) next?.Invoke();
+    }
+
+    private async Task SaveAsFolder()
+    {
+        await Do(() => Editor.Report(""));
+        if (await Choose(d => d.Folder(Editor.StartFolder())) is not { } path) return;
+        if (Editor.HoldsAnotherDocument(path)) (chosenFolder, dialog) = (path, Dialog.ReplaceFolder);
+        else if (!Editor.SaveTo(path, PackageKind.Folder)) AskAnotherName();
+    }
+
+    private void ReplaceDocumentInFolder()
+    {
+        CloseDialog();
+        if (!Editor.SaveTo(chosenFolder, PackageKind.Folder)) AskAnotherName();
+    }
+
+    /// <summary>Replaces a document that was changed by something else.</summary>
+    private void Replace()
+    {
+        if (Editor.Save(overwrite: true)) Continue();
     }
 
     private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);

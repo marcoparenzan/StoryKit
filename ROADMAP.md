@@ -39,7 +39,8 @@ Acceptance criteria: [docs/PROPOSAL.md](docs/PROPOSAL.md), section 10.3.
       closing: **waiting for the owner's review**
 - [x] Application icon; one title bar on the desktop, the editor's, with the window buttons in it
 - [x] Pictures generated on request from descriptions the assistant proposes: **waiting for the owner's review**
-- [ ] Native file dialogs, installer (see [OPENPOINTS.md](OPENPOINTS.md))
+- [x] Native file dialogs on the desktop (open, save, folder, exports); the browser shows where it saves
+- [ ] Installer (see [OPENPOINTS.md](OPENPOINTS.md))
 - [x] Code editor (Monaco) for scripts and code blocks; flat interface with title bar, toolbar tabs and status bar,
       styled with Tailwind CSS: **waiting for the owner's review**
 

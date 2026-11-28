@@ -1,9 +1,10 @@
 #:package Microsoft.Playwright@1.65.1
 #:property TargetFramework=net11.0-windows
 #:property UseWPF=true
+#:property UseWindowsForms=true
 #:property PublishAot=false
-// Drives the desktop application through the debugging port of its web view, and the question asked on closing through
-// Windows UI Automation. A window opens on the screen: do not use it while the check runs.
+// Drives the desktop application through the debugging port of its web view, and the question asked on closing and the
+// file dialogs of Windows through UI Automation. A window opens on the screen: do not use it while the check runs.
 // Usage, from the repository root, after "dotnet build src/StoryPoint.Desktop":
 //   dotnet run --file ops/DesktopCheck.cs -- <StoryPoint.Desktop.exe> <outputFolder> [aiConfigFile]
 // With a configuration file that has assistant and AzureSpeech settings, speech is checked too with the real service
@@ -102,18 +103,59 @@ async Task<string> CanvasText() => await page.EvaluateAsync<string>(
     "() => [...document.querySelectorAll('svg.sp-canvas text')].map(t => t.textContent).join('|')");
 async Task Shot(string name) => await page.ScreenshotAsync(new() { Path = Path.Combine(output, name + ".png") });
 
-// Saves what the page hands over as a download, without writing into the Downloads folder of the user.
-async Task<string> Download(string name, Func<Task> ask)
+async Task<string> Status() => await page.Locator(".sp-status").InnerTextAsync();
+
+// A dialog of Windows over the window of the application.
+AutomationElement? FindDialog()
 {
-    var folder = Path.Combine(output, "downloads");
-    Directory.CreateDirectory(folder);
-    var session = await page.Context.NewCDPSessionAsync(page);
-    await session.SendAsync("Browser.setDownloadBehavior", new() { ["behavior"] = "allow", ["downloadPath"] = folder });
-    var path = Path.Combine(folder, name);
-    await ask();
-    for (var i = 0; i < 60 && !(File.Exists(path) && new FileInfo(path).Length > 0); i++) await Task.Delay(500);
-    await Task.Delay(500);
-    return path;
+    var windows = AutomationElement.RootElement.FindAll(TreeScope.Children,
+        new PropertyCondition(AutomationElement.ProcessIdProperty, process!.Id));
+    var dialog = new PropertyCondition(AutomationElement.ClassNameProperty, "#32770");
+    foreach (AutomationElement window in windows)
+    {
+        if (window.Current.ClassName == "#32770") return window;
+        if (window.FindFirst(TreeScope.Children, dialog) is { } owned) return owned;
+    }
+    return null;
+}
+
+// Types a path in the open dialog of Windows and accepts it; without a path the dialog is given up. The parts are found
+// by their numbers, which do not depend on the language of the system. Returns the name the dialog proposed.
+async Task<string?> Answer(string? path, string? shot = null)
+{
+    AutomationElement? dialog = null;
+    for (var i = 0; i < 40 && (dialog = FindDialog()) is null; i++) await Task.Delay(300);
+    if (dialog is null) { Console.WriteLine("      no dialog of Windows appeared"); return null; }
+    await Task.Delay(1500);
+    if (shot is not null) Native.Capture(dialog.Current.BoundingRectangle, Path.Combine(output, shot + ".png"));
+    AutomationElement? Part(AutomationElement within, TreeScope scope, string id, params ControlType[] types) =>
+        within.FindFirst(scope, new AndCondition(
+            new PropertyCondition(AutomationElement.AutomationIdProperty, id),
+            new OrCondition([.. types.Select(t => new PropertyCondition(AutomationElement.ControlTypeProperty, t)), Condition.FalseCondition])));
+    var proposed = "";
+    var box = new[] { "1001", "1148", "1152" }.Select(id => Part(dialog, TreeScope.Descendants, id, ControlType.Edit)).FirstOrDefault(e => e is not null);
+    if (box is not null) proposed = ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).Current.Value;
+    if (path is not null)
+    {
+        if (box is null) { Console.WriteLine("      the dialog has no name box"); return null; }
+        ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).SetValue(path);
+        await Task.Delay(300);
+    }
+    // A folder dialog may first go into the typed folder and need a second answer.
+    for (var attempt = 0; attempt < 3 && FindDialog() is { } open; attempt++)
+    {
+        if (Part(open, TreeScope.Children, path is null ? "2" : "1", ControlType.Button, ControlType.SplitButton) is not { } button) break;
+        ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        for (var i = 0; i < 10 && FindDialog() is not null; i++) await Task.Delay(300);
+    }
+    await Task.Delay(1200);
+    if (FindDialog() is not null) { Console.WriteLine("      the dialog stayed open"); return null; }
+    return proposed;
+}
+
+async Task DiscardChanges()
+{
+    if (await page.Locator(".sp-dialog h2:text-is('Unsaved changes')").CountAsync() > 0) await Footer("Discard changes");
 }
 
 // The question of the window is not part of the page: it is found and answered through UI Automation.
@@ -229,9 +271,8 @@ try
     await Check("the sample opens and its picture is served", async () =>
     {
         await Toolbar("Open…");
-        if (await page.Locator(".sp-dialog h2:text-is('Unsaved changes')").CountAsync() > 0) await Footer("Discard changes");
-        await Press(".sp-list button:has(strong:text-is('sample'))");
-        if (await page.Locator(".sp-dialog h2:text-is('Unsaved changes')").CountAsync() > 0) await Footer("Discard changes");
+        if (await Answer(Path.Combine(workspace, "sample", "story.yaml"), "39-desktop-open") is null) return false;
+        await DiscardChanges();
         await Press(".sp-thumbnail >> nth=1");
         var href = await page.Locator("svg.sp-canvas image").First.GetAttributeAsync("href");
         var served = await page.EvaluateAsync<string>("async u => { const r = await fetch(u); return r.status + ' ' + r.headers.get('content-type'); }", href);
@@ -277,27 +318,74 @@ try
 
     await Check("after the presentation the title bar is the same", OneTitleBar);
 
-    await Check("a PDF is downloaded", async () =>
+    await Check("giving up the save dialog changes nothing", async () =>
     {
-        await Toolbar("Pages");
-        var file = await Download("Format sample.pdf", () => page.Locator("button:text-is('Export PDF')").ClickAsync());
-        await Toolbar("Editor");
-        return File.Exists(file) && File.ReadAllBytes(file).AsSpan(0, 4).SequenceEqual("%PDF"u8);
+        await Toolbar("Save as…");
+        var proposed = await Answer(null);
+        return proposed is not null && (await Status()).Contains("sample — unsaved changes")
+            && await page.Locator(".sp-dialog").CountAsync() == 0;
     });
 
-    await Check("PowerPoint is exported and imported", async () =>
+    await Check("save as writes where the dialog of Windows says, starting beside the document", async () =>
+    {
+        await Toolbar("Save as…");
+        // A name without a folder lands where the dialog started.
+        var proposed = await Answer("from-dialog", "39a-desktop-save");
+        var file = Path.Combine(workspace, "from-dialog.storypoint");
+        var status = await Status();
+        var ok = proposed?.StartsWith("sample") == true && File.Exists(file) && status.Contains(file) && !status.Contains("unsaved changes");
+        if (!ok) Console.WriteLine($"      proposed '{proposed}', status {status}");
+        return ok;
+    });
+
+    await Check("save as folder writes in the chosen folder", async () =>
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(output, "as-folder")).FullName;
+        await Toolbar("Save as folder…");
+        return await Answer(folder, "39b-desktop-folder") is not null && File.Exists(Path.Combine(folder, "story.yaml"))
+            && (await Status()).Contains(folder);
+    });
+
+    await Check("a .storypoint file is opened with the dialog of Windows", async () =>
+    {
+        await Toolbar("Open…");
+        if (await Answer(Path.Combine(workspace, "from-dialog.storypoint")) is null) return false;
+        return (await Status()).Contains("Opened from-dialog.storypoint") && await page.Locator(".sp-thumbnail").CountAsync() == 2;
+    });
+
+    await Check("a PDF is saved where the dialog says", async () =>
+    {
+        await Toolbar("Pages");
+        await page.Locator("button:text-is('Export PDF')").ClickAsync();
+        var file = Path.Combine(output, "exports", "pages.pdf");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var proposed = await Answer(file);
+        await Toolbar("Editor");
+        return proposed?.StartsWith("Format sample") == true && File.Exists(file) && File.ReadAllBytes(file).AsSpan(0, 4).SequenceEqual("%PDF"u8);
+    });
+
+    await Check("PowerPoint is saved where the dialog says and imported", async () =>
     {
         await Toolbar("PowerPoint…");
-        var file = await Download("Format sample.pptx", () => page.Locator(".sp-dialog button:text-is('Export .pptx')").ClickAsync());
-        if (!File.Exists(file)) return false;
+        await page.Locator(".sp-dialog button:text-is('Export .pptx')").ClickAsync();
+        var file = Path.Combine(output, "exports", "slides.pptx");
+        if (await Answer(file) is null || !File.Exists(file)) return false;
         using (var zip = ZipFile.OpenRead(file))
             if (zip.GetEntry("ppt/presentation.xml") is null) return false;
         await page.Locator(".sp-dialog .sp-file input").SetInputFilesAsync(file);
         await page.WaitForTimeoutAsync(1500);
-        if (await page.Locator(".sp-dialog h2:text-is('Unsaved changes')").CountAsync() > 0) await Footer("Discard changes");
+        await DiscardChanges();
         await page.Locator(".sp-dialog h2:text-is('PowerPoint')").WaitForAsync();
         await Footer("Close");
-        return await page.Locator(".sp-thumbnail").CountAsync() == 2 && (await page.Locator(".sp-status").InnerTextAsync()).Contains("not saved yet");
+        return await page.Locator(".sp-thumbnail").CountAsync() == 2 && (await Status()).Contains("not saved yet");
+    });
+
+    await Check("saving a document without a name asks for a file", async () =>
+    {
+        await Press(".sp-titlebar button:text-is('Save')");
+        var file = Path.Combine(output, "exports", "imported.storypoint");
+        var proposed = await Answer(file);
+        return proposed is { Length: > 0 } && File.Exists(file) && (await Status()).Contains("imported.storypoint");
     });
 
     if (speaks)
@@ -393,6 +481,14 @@ static bool Speak(string sentence, string language, string path)
 
 static class Native
 {
+    public static void Capture(System.Windows.Rect area, string path)
+    {
+        using var picture = new System.Drawing.Bitmap((int)area.Width, (int)area.Height);
+        using (var graphics = System.Drawing.Graphics.FromImage(picture))
+            graphics.CopyFromScreen((int)area.X, (int)area.Y, 0, 0, picture.Size);
+        picture.Save(path);
+    }
+
     public struct Point { public int X, Y; }
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(nint value);
     [DllImport("user32.dll")] public static extern bool ClientToScreen(nint window, ref Point point);

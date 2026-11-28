@@ -133,6 +133,7 @@ Both show the same components of `UI` with the same services (`AddStoryPoint`). 
 | Microphone | the browser asks | allowed to the application's own page when the button is pressed |
 | Full screen | the browser | the window follows the page |
 | Closing with unsaved changes | the browser's question | a Windows dialog; the recovery copy is kept either way |
+| Choosing files | a list and a name inside the workspace; downloads | `IFileDialogs`: the Windows pickers, any path |
 | Title bar | the browser's | the editor's is the window's (`IWindowFrame`) |
 | Script worker, PDF, PowerPoint, assistant, speech | the same | the same |
 
