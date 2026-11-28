@@ -27,7 +27,8 @@ public sealed class PageRenderer(SlideRenderer slides)
 
     private GroupNode Slide(Story story, StyleResolver styles, Slide slide, PlacedSlide placed, Func<string, ImmutableArray<byte>?> content)
     {
-        var render = slides.Render(story, slide, content);
+        // A static output shows the moment the slide asks for.
+        var render = slides.Render(story, Animation.Timeline.Static(slide), content);
         var thickness = (placed.Outer.Width - placed.Content.Width) / 2;
         var radius = Math.Max(placed.Border.CornerRadius ?? 0, 0);
         var local = new Rect(thickness, thickness, placed.Content.Width, placed.Content.Height);

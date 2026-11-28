@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../StoryPoint.Scripting/StoryPoint.Scripting.csproj" />
+    <ProjectReference Include="../StoryPoint.Scripting.CSharp/StoryPoint.Scripting.CSharp.csproj" />
+    <ProjectReference Include="../StoryPoint.Geometry/StoryPoint.Geometry.csproj" />
+    <PackageReference Include="PySharp.CodeSharp" Version="0.1.0-net11-preview.1" />
+  </ItemGroup>
+</Project>

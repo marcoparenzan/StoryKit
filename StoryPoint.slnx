@@ -8,6 +8,10 @@
     <Project Path="src/StoryPoint.AI/StoryPoint.AI.csproj" />
     <Project Path="src/StoryPoint.AI.AgentFramework/StoryPoint.AI.AgentFramework.csproj" />
     <Project Path="src/StoryPoint.Layout/StoryPoint.Layout.csproj" />
+    <Project Path="src/StoryPoint.Animation/StoryPoint.Animation.csproj" />
+    <Project Path="src/StoryPoint.Scripting/StoryPoint.Scripting.csproj" />
+    <Project Path="src/StoryPoint.Scripting.CSharp/StoryPoint.Scripting.CSharp.csproj" />
+    <Project Path="src/StoryPoint.ScriptWorker/StoryPoint.ScriptWorker.csproj" />
     <Project Path="src/StoryPoint.Export.Pdf/StoryPoint.Export.Pdf.csproj" />
     <Project Path="src/StoryPoint.Application/StoryPoint.Application.csproj" />
     <Project Path="src/StoryPoint.Text/StoryPoint.Text.csproj" />

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../StoryPoint.Commands/StoryPoint.Commands.csproj" />
+    <ProjectReference Include="../StoryPoint.Format/StoryPoint.Format.csproj" />
+    <PackageReference Include="CodeSharp" Version="0.1.0-net11-preview.1" />
+  </ItemGroup>
+</Project>
