@@ -115,6 +115,25 @@ public class PictureTests
     }
 
     [Fact]
+    public async Task A_new_picture_is_seen_over_one_that_fills_the_slide_and_under_the_rest()
+    {
+        var (editor, _) = await Proposed();
+        editor.ShowSlide(first);
+        editor.InsertImage(FakeImages.Png, "full.png");
+        var full = editor.Selection.Single();
+        editor.Execute("fill", new SetFrames([new FrameChange(full, new Rect(0, 0, 960, 540), 0)]));
+        editor.InsertText();
+        var words = editor.Selection.Single();
+
+        await editor.DrawPictures(editor.Chat[^1]);
+
+        var objects = editor.Session.Story.FindSlide(first)!.Objects;
+        Assert.Equal(full, objects[0].Id);
+        Assert.Equal(EditorController.GeneratedTag, objects[1].Semantics!.Tags.Single());
+        Assert.Equal(words, objects[2].Id);
+    }
+
+    [Fact]
     public async Task Refusals_are_reported_and_what_failed_can_be_tried_again()
     {
         var (editor, _) = await Proposed();

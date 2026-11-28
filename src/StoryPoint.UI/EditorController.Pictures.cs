@@ -101,7 +101,15 @@ public sealed partial class EditorController
 
     public void StopDrawing() => drawing?.Cancel();
 
-    /// <summary>Puts a picture on its slide, behind everything else. Returns what went wrong, or null.</summary>
+    /// <summary>Whether a frame hides most of a slide.</summary>
+    private static bool Covers(Rect frame, Size slide) =>
+        Math.Max(Math.Min(frame.Right, slide.Width) - Math.Max(frame.X, 0), 0)
+        * Math.Max(Math.Min(frame.Bottom, slide.Height) - Math.Max(frame.Y, 0), 0) >= 0.8 * slide.Width * slide.Height;
+
+    /// <summary>
+    /// Puts a picture on its slide, behind the other objects but in front of pictures that fill the slide. Returns what
+    /// went wrong, or null.
+    /// </summary>
     private string? Place(PictureRequest request, byte[] bytes)
     {
         if (bytes.Length > MaxImageBytes || ImageInfo.Read(bytes) is not { } info) return "the answer is not a picture that can be used.";
@@ -132,6 +140,11 @@ public sealed partial class EditorController
         if (Session.Story.Resources.All(r => r.Id != resource.Id)) commands.Add(new AddResource(resource));
         commands.Add(new AddObjects(slide.Id, [item]));
         commands.Add(new Reorder([item.Id], ZMove.Back));
+        // A picture that already fills the slide would hide the new one: it stays underneath it.
+        var covering = slide.Objects
+            .Where(o => o is ImageObject && !old.Contains(o.Id) && o.Opacity >= 1 && Covers(o.Frame, slide.Size))
+            .Select(o => o.Id).ToImmutableArray();
+        if (!covering.IsEmpty) commands.Add(new Reorder(covering, ZMove.Back));
 
         var outcome = Session.Execute(new CommandBatch($"Picture for {(slide.Title.Length > 0 ? slide.Title : "a slide")}", [.. commands], ChangeOrigin.Assistant));
         if (!outcome.Success) return outcome.Error;

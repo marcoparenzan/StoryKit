@@ -283,7 +283,8 @@ With an image model configured, ask for example "Draw this story as black and wh
    style. Nothing is drawn yet; open "picture(s) proposed" to read the descriptions.
 2. Press **Generate N picture(s)**. **Each picture is a paid request** to the image service, which receives the
    description; one can take up to a minute.
-3. Every picture is placed behind the objects of its slide as it arrives (one undo step each). **Stop** keeps those
+3. Every picture is placed on its slide as it arrives, behind the other objects but over a picture that already fills
+   the slide (which stays underneath); one undo step each. **Stop** keeps those
    already drawn. What failed can be generated again with the same button.
 
 Drawing a slide again replaces the picture made before; pictures you inserted yourself stay.
