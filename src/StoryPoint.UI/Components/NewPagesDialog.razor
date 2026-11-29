@@ -1,0 +1,55 @@
+@* A new document of empty sheets, on which slides of other documents are composed by hand. *@
+<Modal Title="New pages" Close="Close">
+    <ChildContent>
+        <p class="sp-hint">A document of sheets for composing slides by hand. Its PDF has one page per sheet, at real size.</p>
+        <div class="sp-row">
+            <label>Format
+                <select @bind="format" aria-label="Sheet format">
+                    @foreach (var value in Enum.GetValues<PageFormat>())
+                    {
+                        <option value="@value">@(value == PageFormat.Custom ? "custom" : value.ToString())</option>
+                    }
+                </select>
+            </label>
+            @if (format == PageFormat.Custom)
+            {
+                <NumberField Label="W mm" Value="width" ValueChanged="v => width = Math.Clamp(v, 20, 2000)" />
+                <NumberField Label="H mm" Value="height" ValueChanged="v => height = Math.Clamp(v, 20, 2000)" />
+            }
+            else
+            {
+                <select @bind="landscape" aria-label="Sheet orientation">
+                    <option value="false">portrait</option>
+                    <option value="true">landscape</option>
+                </select>
+            }
+        </div>
+    </ChildContent>
+    <Buttons>
+        <button type="button" class="primary" @onclick="Create">Create</button>
+        <button type="button" @onclick="Close">Cancel</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+    /// <summary>The format and the size in points.</summary>
+    [Parameter] public EventCallback<(PageFormat Format, Size Size)> Chosen { get; set; }
+
+    private PageFormat format = PageFormat.A4;
+    private bool landscape;
+    private double width = 210, height = 297;
+
+    private async Task Create()
+    {
+        Size size;
+        if (format == PageFormat.Custom)
+            size = new Size(Math.Round(width * PageSizes.PointsPerMillimetre, 3), Math.Round(height * PageSizes.PointsPerMillimetre, 3));
+        else
+        {
+            var upright = PageSizes.Of(format);
+            size = landscape ? new Size(upright.Height, upright.Width) : upright;
+        }
+        await Chosen.InvokeAsync((format, size));
+    }
+}

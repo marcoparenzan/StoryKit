@@ -1,0 +1,54 @@
+@* Computing the places of copied slides and pictures again. *@
+@inject EditorController Editor
+
+<Modal Title="Lay out" Close="Close">
+    <ChildContent>
+        @{ var count = Editor.ToLayOut().Count; }
+        <p class="sp-hint">
+            @(count == 0 ? "There is no copied slide or picture to lay out."
+                : Editor.Selection.Count == 0 ? $"Places all the copied slides again ({count})."
+                : $"Places the selected slides and pictures again ({count}).")
+            Their order from back to front is kept; you can then move them by hand.
+        </p>
+        <div class="sp-row">
+            <label>Arrangement
+                <select @bind="mode" aria-label="Arrangement">
+                    <option value="@ArrangeMode.Grid">grid</option>
+                    <option value="@ArrangeMode.Flow">flow</option>
+                </select>
+            </label>
+            @if (mode == ArrangeMode.Grid)
+            {
+                <NumberField Label="Columns" Title="0 chooses the number that shows the slides largest" Step="1" Value="columns"
+                             ValueChanged="v => columns = (int)Math.Clamp(v, 0, 20)" />
+                <span class="sp-hint">0 = automatic</span>
+            }
+        </div>
+        <div class="sp-row">
+            <NumberField Label="Margin" Value="margin" ValueChanged="v => margin = Math.Max(v, 0)" />
+            <NumberField Label="Space" Value="gap" ValueChanged="v => gap = Math.Max(v, 0)" />
+            <span class="sp-hint">in slide units (points on a sheet of paper)</span>
+        </div>
+        @if (Editor.MessageIsError && Editor.Message is { } problem)
+        {
+            <p class="sp-message error">@problem</p>
+        }
+    </ChildContent>
+    <Buttons>
+        <button type="button" class="primary" disabled="@(Editor.ToLayOut().Count == 0)" @onclick="Apply">Lay out</button>
+        <button type="button" @onclick="Close">Cancel</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+
+    private ArrangeMode mode = ArrangeMode.Grid;
+    private int columns;
+    private double margin = 30, gap = 12;
+
+    private async Task Apply()
+    {
+        if (Editor.LayOut(mode, columns, margin, gap)) await Close.InvokeAsync();
+    }
+}

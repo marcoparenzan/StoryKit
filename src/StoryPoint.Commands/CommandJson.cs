@@ -28,7 +28,7 @@ public static class CommandJson
     {
         var (property, types) = info.Type == typeof(ICommand) ? ("$command", Types)
             : info.Type == typeof(VisualObject)
-                ? ("$object", (IReadOnlyList<Type>)[typeof(TextObject), typeof(ImageObject), typeof(ShapeObject), typeof(LineObject), typeof(GroupObject), typeof(CodeObject)])
+                ? ("$object", (IReadOnlyList<Type>)[typeof(TextObject), typeof(ImageObject), typeof(ShapeObject), typeof(LineObject), typeof(GroupObject), typeof(CodeObject), typeof(SlideObject)])
                 : ("", []);
         if (types.Count == 0) return;
         info.PolymorphismOptions = new JsonPolymorphismOptions { TypeDiscriminatorPropertyName = property };

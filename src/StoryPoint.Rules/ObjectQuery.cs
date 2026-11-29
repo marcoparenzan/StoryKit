@@ -18,12 +18,12 @@ public sealed record ObjectQuery
     public string? SlideId { get; init; }
     public string? SectionId { get; init; }
 
-    public static readonly string[] TypeNames = ["text", "image", "shape", "line", "group", "code"];
+    public static readonly string[] TypeNames = ["text", "image", "shape", "line", "group", "code", "slide"];
 
     public static string TypeOf(VisualObject o) => o switch
     {
         TextObject => "text", ImageObject => "image", ShapeObject => "shape", LineObject => "line",
-        GroupObject => "group", CodeObject => "code", _ => "unknown",
+        GroupObject => "group", CodeObject => "code", SlideObject => "slide", _ => "unknown",
     };
 
     /// <summary>Matches in reading order, including objects inside groups.</summary>
@@ -54,6 +54,8 @@ public sealed record ObjectQuery
     {
         TextObject t => t.Body.PlainText,
         CodeObject c => c.Source,
+        SlideObject s => string.Join("\n", s.Content.Objects.Flatten().Select(ContentOf)
+            .Where(words => !string.IsNullOrWhiteSpace(words)).Prepend(s.Content.Title)),
         _ => null,
     };
 }

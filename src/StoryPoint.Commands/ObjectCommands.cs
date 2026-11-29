@@ -139,6 +139,7 @@ public sealed record SetAppearance(ImmutableArray<string> Ids) : ICommand
         LineObject l => l with { Paint = l.Paint.With(paint) },
         ImageObject i => i with { Paint = i.Paint.With(paint) },
         TextObject t => t with { Paint = t.Paint.With(paint) },
+        SlideObject s => s with { Paint = s.Paint.With(paint) },
         GroupObject g => g with { Children = [.. g.Children.Select(c => Painted(c, paint))] },
         _ => o,
     };
@@ -156,8 +157,39 @@ public sealed record SetAppearance(ImmutableArray<string> Ids) : ICommand
         ShapeObject s => s with { Style = style, Paint = Model.Paint.None },
         LineObject l => l with { Style = style, Paint = Model.Paint.None },
         ImageObject i => i with { Style = style, Paint = Model.Paint.None },
+        SlideObject s => s with { Style = style, Paint = Model.Paint.None },
         _ => o,
     };
+}
+
+/// <summary>Hides objects, or shows them again.</summary>
+public sealed record SetHidden(ImmutableArray<string> Ids, bool Hidden) : ICommand
+{
+    public Story Apply(Story story) => Require.Change(story, Ids, o => o.Hidden == Hidden ? o : o with { Hidden = Hidden });
+}
+
+/// <summary>
+/// Takes the copied slide of an object again. The object stays where it is with its width and its border; when the
+/// new copy has other proportions, the height follows around the same centre.
+/// </summary>
+public sealed record ReplaceCopiedSlide(string Id, Slide Content, SlideSource? Source) : ICommand
+{
+    public Story Apply(Story story)
+    {
+        Require.Object<SlideObject>(story, Id);
+        return Require.Change(story, [Id], o =>
+        {
+            var old = (SlideObject)o;
+            var frame = old.Frame;
+            var proportion = Content.Size.Height / Content.Size.Width;
+            if (Math.Abs(proportion - old.Content.Size.Height / old.Content.Size.Width) > 1e-6)
+            {
+                var height = Math.Round(frame.Width * proportion, 3);
+                frame = new Rect(frame.X, Math.Round(frame.CenterY - height / 2, 3), frame.Width, height);
+            }
+            return old with { Content = Content, Source = Source, Frame = frame };
+        });
+    }
 }
 
 public enum ZMove { Front, Back, Forward, Backward }

@@ -1,11 +1,16 @@
 @* Properties of the selection. A bar rather than a permanent side panel. *@
 @inject EditorController Editor
 @inject FontLibrary Fonts
+@inject IServiceProvider Services
 
 <div class="sp-bar sp-properties">
     @if (First is not { } item)
     {
         <span class="sp-hint">Select an object to change it. Double-click text or code to edit. Ctrl-click selects inside a group.</span>
+        @if (Editor.CopiedSlides.Any())
+        {
+            <button type="button" title="Take every copied slide of the document again from its original" @onclick="() => Do(() => Update([.. Editor.CopiedSlides.Select(c => c.Id)]))">Update all copied slides</button>
+        }
     }
     else
     {
@@ -101,13 +106,25 @@
             }
         }
 
-        @if (local is ShapeObject or LineObject or ImageObject or TextObject)
+        @if (local is SlideObject copy)
+        {
+            <span class="sp-separator"></span>
+            <span class="sp-hint sp-origin" title="@copy.Source?.Document">
+                @(copy.Source is { } from ? $"Copy of '{copy.Content.Title}' from {Path.GetFileName(from.Document)}" : $"Copy of '{copy.Content.Title}'")
+            </span>
+            <button type="button" disabled="@(copy.Source is null)" title="Take the selected slides again from their originals; position, size and border stay"
+                    @onclick="() => Do(() => Update([.. Editor.Selected.Select(s => s.Local).OfType<SlideObject>().Select(c => c.Id)]))">Update from original</button>
+            <button type="button" disabled="@(Editor.Selection.Count != 1)" title="Take this copy from another document or slide" @onclick="() => ChooseOriginal.InvokeAsync(copy.Id)">Choose original…</button>
+        }
+
+        @if (local is ShapeObject or LineObject or ImageObject or TextObject or SlideObject)
         {
             var paint = local switch
             {
                 ShapeObject s => resolver.Paint(s, s.Paint),
                 LineObject l => resolver.Paint(l, l.Paint),
                 ImageObject i => resolver.Paint(i, i.Paint),
+                SlideObject c => resolver.Paint(c, c.Paint),
                 _ => ((TextObject)local).Paint,
             };
             <span class="sp-separator"></span>
@@ -164,9 +181,13 @@
                 </select>
             </label>
         }
-        else if (local is ShapeObject or ImageObject or TextObject)
+        else if (local is ShapeObject or ImageObject or TextObject or SlideObject)
         {
-            var paintRadius = local switch { ShapeObject s => s.Paint.CornerRadius, ImageObject i => i.Paint.CornerRadius, _ => ((TextObject)local).Paint.CornerRadius };
+            var paintRadius = local switch
+            {
+                ShapeObject s => s.Paint.CornerRadius, ImageObject i => i.Paint.CornerRadius, SlideObject c => c.Paint.CornerRadius,
+                _ => ((TextObject)local).Paint.CornerRadius,
+            };
             <NumberField Label="Radius" Value="paintRadius ?? 0" ValueChanged="v => Do(() => Editor.SetPaint(new Paint { CornerRadius = Math.Max(v, 0) }))" />
         }
     }
@@ -183,8 +204,12 @@
     [Parameter] public EventCallback<string> ToggleFormat { get; set; }
     [Parameter] public EventCallback EditCode { get; set; }
     [Parameter] public EventCallback<string> RunCode { get; set; }
+    [Parameter] public EventCallback<string> ChooseOriginal { get; set; }
 
     private Placed? First => Editor.Selected.FirstOrDefault();
+
+    /// <summary>The desktop application, which has the dialogs of the system, may read documents anywhere.</summary>
+    private void Update(string[] ids) => Editor.UpdateCopies(ids, Services.GetService(typeof(IFileDialogs)) is not null);
 
     private static string On(bool? value) => value == true ? "on" : "";
     private static string? Empty(ChangeEventArgs e) => e.Value as string is { Length: > 0 } s ? s : null;

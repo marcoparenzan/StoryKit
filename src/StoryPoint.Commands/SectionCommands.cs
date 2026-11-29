@@ -181,6 +181,7 @@ public sealed record UseStyle(ImmutableArray<string> Ids, string Style) : IComma
         ShapeObject s => s.Style == Style && s.Paint == Paint.None ? s : s with { Style = Style, Paint = Paint.None },
         LineObject l => l.Style == Style && l.Paint == Paint.None ? l : l with { Style = Style, Paint = Paint.None },
         ImageObject i => i.Style == Style && i.Paint == Paint.None ? i : i with { Style = Style, Paint = Paint.None },
+        SlideObject s => s.Style == Style && s.Paint == Paint.None ? s : s with { Style = Style, Paint = Paint.None },
         _ => o,
     });
 }

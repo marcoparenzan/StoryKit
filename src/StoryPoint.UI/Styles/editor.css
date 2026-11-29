@@ -177,6 +177,14 @@
     .sp-table th { @apply py-0.5 pr-2 text-left font-semibold text-faint; }
     .sp-table td { @apply py-0.5 pr-2; }
     .sp-table td:first-child input { @apply w-[150px]; }
+    .sp-choose-slides { @apply grid max-h-[55vh] grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 overflow-auto; }
+    .sp-choose-slides button { @apply flex flex-col items-stretch gap-1 rounded-none border-2 border-transparent bg-transparent p-1 text-left; }
+    .sp-choose-slides button:hover:not(:disabled) { @apply border-accent-line bg-accent-soft; }
+    .sp-choose-slides button.on, .sp-choose-slides button.on:hover:not(:disabled) { @apply border-accent bg-accent-muted/60 text-slate-900; }
+    .sp-choose-slides .sp-preview svg { @apply block h-[110px] w-full; }
+    .sp-choose-slides button > span:last-child { @apply truncate; }
+    .sp-origin { @apply max-w-[200px] truncate; }
+    .sp-panel select.sp-hidden-objects { @apply w-36; }
     .sp-list { @apply flex flex-col gap-1; }
     .sp-list button { @apply flex w-full justify-between gap-3 py-1.5 text-left; }
     .sp-list span { @apply text-faint; }

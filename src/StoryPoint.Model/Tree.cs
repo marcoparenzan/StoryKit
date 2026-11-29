@@ -16,6 +16,21 @@ public static class Tree
         }
     }
 
+    /// <summary>The ids of the resources a slide shows, also through the slides copied into it.</summary>
+    public static IEnumerable<string> UsedResources(this Slide slide) =>
+        slide.Background?.Image is { } image
+            ? slide.Objects.UsedResources().Prepend(image)
+            : slide.Objects.UsedResources();
+
+    public static IEnumerable<string> UsedResources(this IEnumerable<VisualObject> objects) =>
+        objects.Flatten().SelectMany(o => o switch
+        {
+            ImageObject i => [i.Resource],
+            CodeObject { Resource: { } code } => [code],
+            SlideObject s => s.Content.UsedResources(),
+            _ => Enumerable.Empty<string>(),
+        });
+
     public static Slide? FindSlide(this Story story, string id) => story.Slides.FirstOrDefault(s => s.Id == id);
 
     public static Section? SectionOf(this Story story, string slideId) =>

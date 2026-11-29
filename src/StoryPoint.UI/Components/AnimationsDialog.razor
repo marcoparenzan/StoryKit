@@ -229,12 +229,7 @@
         Editor.Report("");
     }
 
-    private static string Describe(VisualObject item)
-    {
-        var words = item.Name ?? (item as TextObject)?.Body.PlainText.ReplaceLineEndings(" ").Trim();
-        if (string.IsNullOrEmpty(words)) return $"{Rules.ObjectQuery.TypeOf(item)} {item.Id}";
-        return words.Length > 30 ? words[..30] + "…" : words;
-    }
+    private static string Describe(VisualObject item) => EditorController.Label(item);
 
     private void Replace(int index, AnimationSequence sequence)
     {

@@ -64,7 +64,8 @@ of a step run together: `target`, `property` (x, y, width, height, rotation, opa
 ## Objects
 
 Common: `type`, `id`, `name`, `frame: [x, y, width, height]`, `rotation` (degrees clockwise), `opacity` (0..1),
-`continuity`, `style`, `semantics` (`role`, `level`, `description`, `tags`, `relations: [{type, target}]`).
+`continuity`, `style`, `hidden` (kept, but not shown or exported), `semantics` (`role`, `level`, `description`,
+`tags`, `relations: [{type, target}]`).
 
 | `type` | Own properties | `style` refers to |
 |---|---|---|
@@ -74,6 +75,12 @@ Common: `type`, `id`, `name`, `frame: [x, y, width, height]`, `rotation` (degree
 | `line` | `flipX`, `flipY`, `startCap`, `endCap` (none, arrow, dot), `paint` | shape style |
 | `group` | `children`, positioned relative to the group origin; not empty | — |
 | `code` | `language`, `source` **or** `resource`, `theme` (light, dark), `lineNumbers`, `highlight` (`"2,5-7"`), `overflow` (clip, wrap, shrink), `format`, `run` (script, output) | text style |
+| `slide` | `content` (a slide, copied), `source` (`document`: a name in the documents folder or a full path; `slide`: its id there), `paint` (the border) | shape style |
+
+The **content** of a `slide` object is a slide that depends on nothing around it: no shared styles and no palette
+colors; its ids are its own; the resources it uses are listed by the document. The program writes it without
+animations, transition and notes. `hidden` and the `slide` type were added within version 1: earlier builds report
+them as unknown.
 
 A **paragraph** has `align`, `list` (none, bullet, number), `level` (0..8), `lineSpacing`, `spaceBefore`,
 `spaceAfter` and `runs`; a run is `text` plus text properties. A line feed inside a run is a line break.

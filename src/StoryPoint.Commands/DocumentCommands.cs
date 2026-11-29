@@ -123,7 +123,7 @@ public sealed record ResizeSlide(string SlideId, Size Size, ResizeMode Mode) : I
     }
 
     /// <summary>Scales one object. Sizes inherited from a shared style become local overrides, so the style is not touched.</summary>
-    private static VisualObject Scale(Styles styles, VisualObject o, double f, double dx, double dy)
+    internal static VisualObject Scale(Styles styles, VisualObject o, double f, double dx, double dy)
     {
         var frame = new Rect(o.Frame.X * f + dx, o.Frame.Y * f + dy, o.Frame.Width * f, o.Frame.Height * f);
 
@@ -159,6 +159,7 @@ public sealed record ResizeSlide(string SlideId, Size Size, ResizeMode Mode) : I
             ShapeObject s => s with { Paint = PaintBy(s.Paint) },
             LineObject l => l with { Paint = PaintBy(l.Paint) },
             ImageObject i => i with { Paint = i.Paint with { StrokeWidth = i.Paint.StrokeWidth * f, CornerRadius = i.Paint.CornerRadius * f } },
+            SlideObject s => s with { Paint = PaintBy(s.Paint) },
             GroupObject g => g with { Children = [.. g.Children.Select(c => Scale(styles, c, f, 0, 0))] },
             _ => o,
         };

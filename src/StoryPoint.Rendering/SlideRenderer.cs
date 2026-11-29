@@ -31,7 +31,7 @@ public sealed class SlideRenderer(FontLibrary fonts, ICodeHighlighter highlighte
         var background = ImmutableArray.CreateBuilder<Node>();
         background.Add(new RectNode(area, styles.Color(slide.Background?.Color) ?? "#FFFFFF", null));
         if (slide.Background?.Image is { } image) background.Add(new ImageNode(area, image));
-        return new SlideRender(slide.Size, background.ToImmutable(), [.. slide.Objects.Select(o => Render(story, styles, o, content))]);
+        return new SlideRender(slide.Size, background.ToImmutable(), [.. slide.Objects.Where(o => !o.Hidden).Select(o => Render(story, styles, o, content))]);
     }
 
     private GroupNode Render(Story story, StyleResolver styles, VisualObject o, Func<string, ImmutableArray<byte>?> content)
@@ -47,7 +47,8 @@ public sealed class SlideRenderer(FontLibrary fonts, ICodeHighlighter highlighte
             LineObject l => Line(styles, l, local),
             ImageObject i => Image(styles, i, local),
             CodeObject c => Code(styles, c, local, content),
-            GroupObject g => [.. g.Children.Select(child => Render(story, styles, child, content))],
+            GroupObject g => [.. g.Children.Where(child => !child.Hidden).Select(child => Render(story, styles, child, content))],
+            SlideObject s => Copy(story, styles, s, local, content),
             _ => [],
         };
         var node = new GroupNode(children)
@@ -58,6 +59,36 @@ public sealed class SlideRenderer(FontLibrary fonts, ICodeHighlighter highlighte
         cache.AddOrUpdate(o, new Cached(story.Styles, story.Resources, node));
         return node;
     }
+
+    /// <summary>A copied slide uses no styles of the document it is copied into.</summary>
+    private static readonly Styles NoStyles = new();
+
+    /// <summary>The copy drawn like any slide, fitted into the frame, with the border of the object around it.</summary>
+    private ImmutableArray<Node> Copy(Story story, StyleResolver styles, SlideObject o, Rect r, Func<string, ImmutableArray<byte>?> content)
+    {
+        var size = o.Content.Size;
+        var scale = Math.Min(r.Width / size.Width, r.Height / size.Height);
+        if (!(scale > 0)) return [new HitNode(r)];
+        var surface = new Rect((r.Width - size.Width * scale) / 2, (r.Height - size.Height * scale) / 2, size.Width * scale, size.Height * scale);
+        var paint = styles.Paint(o, o.Paint);
+        var radius = paint.CornerRadius ?? 0;
+
+        var drawn = Render(story with { Styles = NoStyles }, o.Content, content);
+        var nodes = ImmutableArray.CreateBuilder<Node>();
+        nodes.Add(new HitNode(r));
+        // Nothing of the copy goes beyond its surface, and none of its parts can be picked on its own.
+        nodes.Add(new GroupNode([new GroupNode([.. drawn.Background, .. drawn.Objects.Select(Anonymous)]) { Scale = scale }])
+        {
+            X = surface.X, Y = surface.Y, Clip = new Rect(0, 0, surface.Width, surface.Height), ClipRadius = radius,
+        });
+        if (styles.Stroke(paint) is { } stroke) nodes.Add(new RectNode(surface, null, stroke, radius));
+        return nodes.ToImmutable();
+    }
+
+    private static GroupNode Anonymous(GroupNode group) => group with
+    {
+        Id = null, Children = [.. group.Children.Select(child => child is GroupNode inner ? Anonymous(inner) : child)],
+    };
 
     /// <summary>The laid-out text of a box, in box coordinates without the padding.</summary>
     public LaidText LayoutText(Styles styles, TextObject t) => text.Layout(

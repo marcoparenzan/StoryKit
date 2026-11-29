@@ -77,6 +77,21 @@
 - The PDF has no tags, links or bookmarks. Ligatures may be copied from it as single characters.
 - Export runs in the browser window's own thread of work: a very large document makes that window wait.
 
+### Copied slides
+
+- A copy is not live: it changes only with **Update from original**, which reads the original as last saved. Nothing
+  says that an original has changed.
+- A copy cannot be edited or opened inside, nor turned into ordinary objects; its animations do not play.
+- Originals are found by name or path: after moving or renaming one, each copy needs **Choose original…**.
+- The full path of an original outside the documents folder is stored in the file.
+- Importing puts all the chosen slides on one sheet; spreading them over several sheets is done by hand.
+- Every copy holds its slide, so a document with many copies of large slides grows, and slides copied twice are
+  stored twice (pictures once).
+- The assistant sees copies but has no tool to import, update, lay out or hide them.
+- A program version older than this feature cannot read documents with copies or hidden objects (the format version
+  did not change).
+- PowerPoint export does not cut what reaches beyond the edges of a copied slide.
+
 ### PowerPoint
 
 - Export: one slide size for all; no layouts or placeholders (so PowerPoint's outline view and accessibility tools
@@ -156,6 +171,10 @@
 
 ## Not tested
 
+- Copied slides and the new dialogs **in the desktop application**: the desktop check was run once after this change
+  while the computer was in use, a typed key reached a Windows dialog, and everything from "Save as" on failed. The
+  checks before it passed (title bar, editor, opening the sample, code run, code editor, presentation).
+- Copied slides by hand in a real window, with large real documents, and a source with fonts that are missing.
 - The assistant with other models or providers, long conversations, service limits (429), very large documents.
 - Its results vary from run to run; the real-model tests check a few properties of a few requests.
 - Browsers other than Microsoft Edge (drag and drop included); touch and pen; input methods for East Asian

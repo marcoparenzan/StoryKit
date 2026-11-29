@@ -147,12 +147,14 @@ public sealed partial class EditorController
         var changes = Selected.Select(i =>
         {
             var f = i.Local.Frame;
+            // A copied slide keeps its proportions: one side decides the other.
+            var ratio = i.Local is SlideObject copy ? copy.Content.Size.Height / copy.Content.Size.Width : (double?)null;
             return property switch
             {
                 "x" => new FrameChange(i.Local.Id, f with { X = value }, i.Local.Rotation),
                 "y" => new FrameChange(i.Local.Id, f with { Y = value }, i.Local.Rotation),
-                "width" => new FrameChange(i.Local.Id, f with { Width = value }, i.Local.Rotation),
-                "height" => new FrameChange(i.Local.Id, f with { Height = value }, i.Local.Rotation),
+                "width" => new FrameChange(i.Local.Id, f with { Width = value, Height = ratio is { } r ? Math.Round(value * r, 3) : f.Height }, i.Local.Rotation),
+                "height" => new FrameChange(i.Local.Id, f with { Height = value, Width = ratio is { } q ? Math.Round(value / q, 3) : f.Width }, i.Local.Rotation),
                 _ => new FrameChange(i.Local.Id, f, value),
             };
         }).ToImmutableArray();

@@ -226,6 +226,22 @@ public static partial class StoryValidator
                     case GroupObject g:
                         if (g.Children.IsEmpty) Fail(o.Id, "a group cannot be empty");
                         break;
+                    case SlideObject s:
+                        Ref<ShapeStyle>(o.Id, o.Style, "shape style"); PaintCheck(o.Id, s.Paint);
+                        if (s.Source is { } source)
+                        {
+                            Text(o.Id, source.Document);
+                            Text(o.Id, source.Slide);
+                        }
+                        // The copy is checked as a document of its own that has no styles: it must not need any.
+                        var copy = new Story
+                        {
+                            Id = "copied-document", Resources = story.Resources,
+                            Sections = [new Section { Id = "copied-section", Slides = [s.Content] }],
+                        };
+                        foreach (var problem in Validate(copy).Where(p => story.Resources.All(r => r.Id != p.Id)))
+                            Fail(o.Id, $"in the copied slide, {problem}");
+                        break;
                 }
             }
             foreach (var sequence in slide.Timeline)

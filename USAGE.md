@@ -124,8 +124,8 @@ the three views and the presentation, slide size and zoom.
 
 | Tab | Tools |
 |---|---|
-| File | New, Open…, Save as…, PowerPoint…; on the desktop also Save as folder… and Unsaved work… |
-| Home | Clipboard, Text, Shape, Line, Arrow, Code, Image, Arrange, Group |
+| File | New, New pages…, Open…, Save as…, PowerPoint…; on the desktop also Save as folder… and Unsaved work… |
+| Home | Clipboard, Text, Shape, Line, Arrow, Code, Image, Import slides…, Arrange, Group, Lay out…, Hide |
 | Design | Slide…, Meaning…, Styles…, Rules… |
 | Animate | Animations… |
 | Develop | Scripts… |
@@ -150,7 +150,8 @@ next control instead of indenting.
 | Format | Property bar above the slide; Ctrl+B, Ctrl+I, Ctrl+U while editing text |
 | Arrange | Toolbar: Arrange (order, align, distribute), Group, Ungroup |
 | Slides | Buttons above the thumbnails: add, duplicate, move, delete |
-| Slide size, background, border | Slide… |
+| Keep an object but not show it | **Hide**; **Hidden (n)…** shows it again |
+| Slide size, background, border | Slide… (ready sizes include A4 and A3, upright and landscape) |
 | Palette and shared styles | Styles… |
 
 Keyboard: Ctrl+Z / Ctrl+Y undo and redo, Ctrl+C / X / V / D copy, cut, paste, duplicate, Ctrl+A select all,
@@ -174,6 +175,34 @@ The clipboard is internal to the application: it does not exchange content with 
 | Rules | **Rules…**: an instruction in words, a scope, an optional condition, and placements by role in percent of the slide with an optional style. **Apply** changes the objects as one undoable step |
 
 The words of a rule are only a note for now: what is applied is the list of placements.
+
+## Composing slides by hand
+
+The **Pages** view composes the slides of a document automatically (see [Pages and PDF](#pages-and-pdf)). To place
+them freely, make **another document** of sheets and copy slides into it.
+
+| To | Do |
+|---|---|
+| Start | File: **New pages…**, then A4, A3, A5 or a custom size, upright or landscape. Each slide of this document is a sheet |
+| Copy slides in | Home: **Import slides…**, choose a document (on the desktop also **Choose file…**), pick the slides, with or without a border. On an empty sheet they are laid out in a grid |
+| Move, resize | As any object; a copied slide always keeps its proportions |
+| Border | Select one or more copies: **Border** (color or none), **Width**, **Dash**, **Radius** in the bar above the sheet |
+| Place them again | **Lay out…**: grid (columns, 0 = automatic) or flow (same width), margin and space; the selected slides and pictures, or all the copied slides |
+| Leave one out for now | **Hide**; **Hidden (n)…** brings it back. Hidden objects stay in the file and are not presented or exported |
+| Add shapes and texts | Home, as on any slide |
+| Follow the original | Select copies, **Update from original**; with nothing selected, **Update all copied slides** |
+| Use another original | Select one copy, **Choose original…** (also after a document was moved or renamed) |
+| Export | **Pages**, **Export PDF**: one page per sheet, at real size |
+
+A copy is **self-contained**: the document opens and exports also without the original. It shows the slide in its
+static state (see [Animations](#animations)), without animations, notes, run actions or hidden objects; shared
+styles and palette colors become formatting of its own, and pictures are copied. It cannot be edited inside: change
+the original and update. Updating keeps position, width and border; the height follows if the slide changed shape.
+The original is read **as last saved**.
+
+The copy remembers where it comes from: the name of the document when it is in the documents folder, otherwise its
+**full path, which is then stored in the file** (it may contain your user name; choose another original or send the
+PDF if that matters). The browser reads originals only from the documents folder.
 
 ## Presentation
 
@@ -267,7 +296,8 @@ conversion a table says what was lost, adapted or ignored, and on which slides.
 
 Exported objects stay editable: text with its formatting and lists, shapes, lines, pictures (PNG, JPEG, GIF),
 groups, backgrounds, notes and sections. Every slide is scaled to fit the chosen shape. Animations, transitions,
-descriptions, meaning, scripts, rules and the page composition are not exported; code becomes colored text.
+descriptions, meaning, scripts, rules, the page composition and hidden objects are not exported; code becomes colored
+text, and a copied slide becomes a group of objects (what reaches beyond its edges is then visible).
 
 Imported: slide size, order and sections, text with the formatting inherited from layouts and master, pictures,
 simple shapes, lines, groups, backgrounds, master and layout decorations, notes; tables become text boxes. The
@@ -396,7 +426,8 @@ dotnet run --file ops/SpeechCheck.cs -- http://localhost:5210/ <outputFolder> it
 ### Desktop check
 
 Starts the built application with test folders, drives it through the debugging port of its web view, answers the
-question asked on closing, and ends it. A window opens: do not use it meanwhile.
+file dialogs of Windows and the question asked on closing, and ends it. Windows and dialogs open on the screen: **do
+not use the computer meanwhile** — keys typed then go into the dialogs and make the check fail.
 
 ```text
 dotnet build src/StoryPoint.Desktop

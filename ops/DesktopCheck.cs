@@ -388,6 +388,30 @@ try
         return proposed is { Length: > 0 } && File.Exists(file) && (await Status()).Contains("imported.storypoint");
     });
 
+    await Check("slides of a file chosen with the dialog of Windows are composed on new pages", async () =>
+    {
+        // Outside the documents folder: only the desktop application may read it again.
+        var other = Path.Combine(output, "exports", "other.storypoint");
+        File.Copy(Path.Combine(workspace, "from-dialog.storypoint"), other, overwrite: true);
+        await Toolbar("New pages…"); await page.WaitForTimeoutAsync(600);
+        await Footer("Create");
+        await DiscardChanges(); await page.WaitForTimeoutAsync(600);
+        await Toolbar("Import slides…"); await page.WaitForTimeoutAsync(600);
+        await page.Locator(".sp-dialog button:text-is('Choose file…')").ClickAsync();
+        if (await Answer(other) is null) return false;
+        await Press(".sp-dialog button:text-is('All')");
+        await Footer("Import 2 slides");
+        var copies = await page.Locator("svg.sp-canvas > g > g[data-id]").CountAsync();
+        await Press(".sp-properties button:text-is('Update from original')");
+        var status = await Status();
+        await Shot("43-desktop-composed");
+        if (copies != 2 || !status.Contains("2 slides already up to date")) Console.WriteLine($"      {copies} copies, {status}");
+        await Press(".sp-titlebar button:text-is('Save')");
+        var file = Path.Combine(output, "exports", "composed.storypoint");
+        return await Answer(file) is not null && copies == 2 && status.Contains("2 slides already up to date")
+            && File.Exists(file) && (await Status()).Contains("composed.storypoint");
+    });
+
     if (speaks)
         await Check("speech reaches the draft through the microphone of the web view", async () =>
         {

@@ -169,7 +169,7 @@ public sealed partial class EditorController
     {
         if (slideId is null || Session.Story.FindSlide(slideId) is null) slideId = Session.Story.Slides.FirstOrDefault()?.Id;
         var slide = slideId is null ? null : Session.Story.FindSlide(slideId);
-        selection.RemoveAll(id => slide?.FindObject(id) is null);
+        selection.RemoveAll(id => slide?.FindObject(id) is not { Hidden: false });
         slideSelection.RemoveAll(id => Session.Story.FindSlide(id) is null);
         if (EditingId is not null && slide?.FindObject(EditingId) is null) EditingId = null;
     }
@@ -262,7 +262,7 @@ public sealed partial class EditorController
     public void Select(params IEnumerable<string> ids)
     {
         selection.Clear();
-        selection.AddRange(ids.Where(id => Slide.FindObject(id) is not null).Distinct());
+        selection.AddRange(ids.Where(id => Slide.FindObject(id) is { Hidden: false }).Distinct());
         Notify();
     }
 
@@ -330,7 +330,7 @@ public sealed partial class EditorController
     }
 
     private Snapper SnapperFor(IReadOnlyCollection<string> moving) =>
-        new(Slide.Size, Slide.Objects.Where(o => !new[] { o }.Flatten().Any(c => moving.Contains(c.Id))).Select(Shapes.Bounds));
+        new(Slide.Size, Slide.Objects.Where(o => !o.Hidden && !new[] { o }.Flatten().Any(c => moving.Contains(c.Id))).Select(Shapes.Bounds));
 
     public void PointerMove(PointerInfo p)
     {
@@ -352,7 +352,7 @@ public sealed partial class EditorController
         {
             case GestureKind.Marquee:
                 Marquee = Shapes.FromPoints(gesture.Start, point);
-                var inside = Slide.Objects.Where(o => Shapes.Intersects(Marquee.Value, Shapes.Bounds(o))).Select(o => o.Id);
+                var inside = Slide.Objects.Where(o => !o.Hidden && Shapes.Intersects(Marquee.Value, Shapes.Bounds(o))).Select(o => o.Id);
                 selection.Clear();
                 selection.AddRange(gesture.Previous.Union(inside));
                 break;
@@ -376,7 +376,8 @@ public sealed partial class EditorController
             case GestureKind.Resize:
                 var item = gesture.Items[0];
                 // Images and groups keep their proportions unless Shift is held; for the rest Shift keeps them.
-                var keep = item.Local is ImageObject or GroupObject ? !p.Shift : p.Shift;
+                // A copied slide always keeps the proportions of its slide.
+                var keep = item.Local is SlideObject || (item.Local is ImageObject or GroupObject ? !p.Shift : p.Shift);
                 if (!p.Alt && !keep && item.Rotation == 0 && item.ParentRotation == 0) delta = SnapResize(item.Frame, gesture.Handle, delta, tolerance);
                 var frame = Shapes.Resize(item.Local.Frame, item.Local.Rotation, gesture.Handle, delta.Rotate(-item.ParentRotation), keep);
                 Preview([new FrameChange(item.Local.Id, frame, item.Local.Rotation)]);

@@ -84,8 +84,24 @@ internal static class Views
         language = (o as CodeObject)?.Language,
         code = o is CodeObject code ? Cut(code.Source ?? "(kept in a file of the document)", 3000) : null,
         geometry = (o as ShapeObject)?.Geometry,
-        paint = o switch { ShapeObject s => Paint(s.Paint), LineObject l => Paint(l.Paint), TextObject x => Paint(x.Paint), _ => null },
+        paint = o switch
+        {
+            ShapeObject s => Paint(s.Paint), LineObject l => Paint(l.Paint), TextObject x => Paint(x.Paint),
+            SlideObject s => Paint(s.Paint), _ => null,
+        },
         children = o is GroupObject group ? group.Children.Select(Object) : null,
+        hidden = o.Hidden ? true : (bool?)null,
+        copiedSlide = o is SlideObject copy
+            ? new
+            {
+                title = copy.Content.Title,
+                size = new[] { R(copy.Content.Size.Width), R(copy.Content.Size.Height) },
+                description = Cut(copy.Content.Description?.PlainText, 1500),
+                words = Cut(Rules.ObjectQuery.ContentOf(copy), 1500),
+                // The name of the file only: where the person keeps documents is not the model's business.
+                from = copy.Source is { } source ? Path.GetFileName(source.Document) : null,
+            }
+            : null,
     };
 
     private static object? Format(TextProps p) =>

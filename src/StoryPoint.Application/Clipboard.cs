@@ -19,10 +19,8 @@ public sealed record ClipboardContent(
         var objects = Collect(slide.Objects).ToImmutableArray();
         if (objects.IsEmpty) return null;
 
-        var resources = objects.Flatten()
-            .Select(o => o switch { ImageObject i => i.Resource, CodeObject c => c.Resource, _ => null })
-            .Where(id => id is not null).Distinct()
-            .Select(id => (session.Story.Resources.First(r => r.Id == id), session.Content(id!)!.Value))
+        var resources = objects.UsedResources().Distinct()
+            .Select(id => (session.Story.Resources.First(r => r.Id == id), session.Content(id)!.Value))
             .ToImmutableArray();
         return new ClipboardContent(slideId, objects, session.Story.Styles, resources);
 
@@ -79,13 +77,14 @@ public sealed record ClipboardContent(
                     _ => o,
                 };
                 break;
-            case ShapeObject or LineObject or ImageObject when o.Style is not null && destination.Styles.ShapeStyle(o.Style) is null:
+            case ShapeObject or LineObject or ImageObject or SlideObject when o.Style is not null && destination.Styles.ShapeStyle(o.Style) is null:
                 var paint = Styles.ShapeStyle(o.Style)?.Paint ?? Paint.None;
                 o = o switch
                 {
                     ShapeObject s => s with { Style = null, Paint = paint.With(s.Paint) },
                     LineObject l => l with { Style = null, Paint = paint.With(l.Paint) },
                     ImageObject i => i with { Style = null, Paint = paint.With(i.Paint) },
+                    SlideObject s => s with { Style = null, Paint = paint.With(s.Paint) },
                     _ => o,
                 };
                 break;
@@ -109,7 +108,21 @@ public sealed record ClipboardContent(
             ShapeObject s => s with { Paint = PaintIn(s.Paint) },
             LineObject l => l with { Paint = PaintIn(l.Paint) },
             GroupObject g => g with { Children = [.. g.Children.Select(c => Adapt(c, destination, resources))] },
+            // The copied slide needs no styles; only its files have other ids in the destination.
+            SlideObject s => s with { Paint = PaintIn(s.Paint), Content = Moved(s.Content, resources) },
             _ => o,
         };
     }
+
+    private static Slide Moved(Slide slide, IReadOnlyDictionary<string, string> resources) => slide with
+    {
+        Background = slide.Background is { Image: { } image } background ? background with { Image = resources[image] } : slide.Background,
+        Objects = Tree.Rewrite(slide.Objects, o => o switch
+        {
+            ImageObject i => i with { Resource = resources[i.Resource] },
+            CodeObject { Resource: { } code } c => c with { Resource = resources[code] },
+            SlideObject s => s with { Content = Moved(s.Content, resources) },
+            _ => o,
+        }),
+    };
 }

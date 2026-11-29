@@ -40,8 +40,9 @@ public sealed class SlideMarkup(SlideRenderer renderer, PageRenderer pages, Font
 
     public string Background(DocumentSession session, SlideRender slide) => Writer(session, "cb").Fragment(slide.Background);
 
-    public string Thumbnail(DocumentSession session, Slide slide) =>
-        Writer(session, "t-" + slide.Id).Document(Render(session, session.Story, slide));
+    /// <param name="scope">Tells apart drawings of slides that may have the same id, such as those of two documents.</param>
+    public string Thumbnail(DocumentSession session, Slide slide, string? scope = null) =>
+        Writer(session, scope ?? "t-" + slide.Id).Document(Render(session, session.Story, slide));
 
     /// <summary>Editable HTML for text that is not on a slide, such as notes, at the size of the interface.</summary>
     public string RichEditor(Story story, RichText text) => TextEditor(story, new TextObject

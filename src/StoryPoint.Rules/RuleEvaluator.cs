@@ -95,7 +95,7 @@ public static class RuleEvaluator
             var compatible = item switch
             {
                 TextObject or CodeObject => story.Styles.TextStyle(style) is not null,
-                ShapeObject or LineObject or ImageObject => story.Styles.ShapeStyle(style) is not null,
+                ShapeObject or LineObject or ImageObject or SlideObject => story.Styles.ShapeStyle(style) is not null,
                 _ => false,
             };
             if (compatible) styles[item.Id] = style;
@@ -112,6 +112,7 @@ public static class RuleEvaluator
         ShapeObject s => s.Paint != Paint.None,
         LineObject l => l.Paint != Paint.None,
         ImageObject i => i.Paint != Paint.None,
+        SlideObject s => s.Paint != Paint.None,
         _ => false,
     };
 }

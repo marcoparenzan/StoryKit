@@ -12,17 +12,22 @@ public sealed partial class EditorController
     /// <summary>Opens a <c>.storypoint</c> file, a document folder or the <c>story.yaml</c> of one.</summary>
     public bool OpenPath(string path) => Try(() => Read(path));
 
-    private void Read(string path)
+    /// <summary>The document a chosen file stands for.</summary>
+    private static string DocumentPath(string path)
     {
         path = Path.GetFullPath(path);
-        if (File.Exists(path))
-        {
-            // A folder document is chosen by its main file.
-            if (string.Equals(Path.GetFileName(path), StoryYaml.FileName, StringComparison.OrdinalIgnoreCase))
-                path = Path.GetDirectoryName(path)!;
-            else if (Path.GetExtension(path).ToLowerInvariant() is ".yaml" or ".yml")
-                throw new StoryFormatException($"Open a {PackageStore.ZipExtension} file, or the {StoryYaml.FileName} of a folder document.");
-        }
+        if (!File.Exists(path)) return path;
+        // A folder document is chosen by its main file.
+        if (string.Equals(Path.GetFileName(path), StoryYaml.FileName, StringComparison.OrdinalIgnoreCase))
+            return Path.GetDirectoryName(path)!;
+        if (Path.GetExtension(path).ToLowerInvariant() is ".yaml" or ".yml")
+            throw new StoryFormatException($"Open a {PackageStore.ZipExtension} file, or the {StoryYaml.FileName} of a folder document.");
+        return path;
+    }
+
+    private void Read(string path)
+    {
+        path = DocumentPath(path);
         var session = DocumentSession.Open(path);
         var name = NameOf(path);
         Load(session, name);

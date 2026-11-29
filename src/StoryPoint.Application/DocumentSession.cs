@@ -78,7 +78,24 @@ public sealed class DocumentSession
         Sections = [new Section { Id = Ids.New("section"), Slides = [new Slide { Id = Ids.New("slide"), Title = "Slide 1" }] }],
     };
 
-    public static DocumentSession New() => new(StoryPackage.Of(NewStory()), null, PackageKind.Folder, saved: true);
+    /// <param name="story">What the new document starts with; null for the usual one.</param>
+    public static DocumentSession New(Story? story = null) => new(StoryPackage.Of(story ?? NewStory()), null, PackageKind.Folder, saved: true);
+
+    /// <summary>A document of one empty sheet, for composing pages by hand: its PDF has one page per slide, at real size.</summary>
+    public static Story NewPages(PageFormat format, Size size)
+    {
+        var story = NewStory("Pages");
+        return story with
+        {
+            Metadata = story.Metadata with { DefaultSlideSize = size },
+            Layout = new PageLayout
+            {
+                Page = new PageSetup { Format = format, Size = size, MarginTop = 0, MarginRight = 0, MarginBottom = 0, MarginLeft = 0, GapX = 0, GapY = 0 },
+                Mode = LayoutMode.Grid, Rows = 1, Columns = 1, AlignX = TextAlign.Center, AlignY = VerticalAlign.Middle,
+            },
+            Sections = [story.Sections[0] with { Slides = [new Slide { Id = Ids.New("slide"), Title = "Page 1", Size = size }] }],
+        };
+    }
 
     public static DocumentSession Open(string path)
     {

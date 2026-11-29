@@ -122,7 +122,7 @@ internal static class StoryWriter
             .Add("type", o switch
             {
                 TextObject => "text", ImageObject => "image", ShapeObject => "shape", LineObject => "line",
-                GroupObject => "group", CodeObject => "code",
+                GroupObject => "group", CodeObject => "code", SlideObject => "slide",
                 _ => throw new InvalidOperationException($"Unknown object {o.GetType().Name}."),
             })
             .Add("id", o.Id)
@@ -132,6 +132,7 @@ internal static class StoryWriter
             .Add("opacity", Unless(o.Opacity, 1))
             .Add("continuity", o.Continuity)
             .Add("style", o.Style)
+            .Add("hidden", o.Hidden ? true : null)
             .AddPresent("semantics", o.Semantics is { } s
                 ? new Map()
                     .Add("role", s.Role).Add("level", s.Level).Add("description", s.Description)
@@ -160,6 +161,10 @@ internal static class StoryWriter
                 .Add("overflow", c.Overflow == CodeOverflow.Clip ? null : Name(c.Overflow))
                 .Add("format", Props(new Map(), c.Props))
                 .AddPresent("run", c.Run is { } run ? new Map().Add("script", run.Script).Add("output", run.Output) : null),
+            SlideObject copy => map
+                .AddPresent("source", copy.Source is { } from ? new Map().Add("document", from.Document).Add("slide", from.Slide) : null)
+                .Add("paint", PaintInto(new Map(), copy.Paint))
+                .Add("content", Slide(copy.Content)),
             _ => map,
         };
     }

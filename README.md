@@ -4,7 +4,8 @@ A programmable editor for presentations and visual stories: slides with their ow
 semantic objects, animations, scripting and an AI chat. C#, .NET 11, Blazor.
 
 **Status: phases 1 to 7, in two hosts.** There are a single-slide editor, a sections view, descriptions and notes,
-object meaning, search, rules, presentation mode with animations and transitions, a page view with PDF export,
+object meaning, search, rules, presentation mode with animations and transitions, a page view with PDF export, pages
+composed by hand from slides of other documents,
 protection of unsaved work, an AI chat that edits the document (typed or spoken) and draws pictures on request, C#
 and Python scripts run on request and PowerPoint import and export. The same editor runs in the browser (Blazor Server) and in a Windows
 desktop application (.NET MAUI). See [ROADMAP.md](ROADMAP.md) and [OPENPOINTS.md](OPENPOINTS.md).

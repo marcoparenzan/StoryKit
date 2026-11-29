@@ -70,6 +70,8 @@ public abstract record VisualObject
     public string? Continuity { get; init; }
     public string? Style { get; init; }
     public Semantics? Semantics { get; init; }
+    /// <summary>Kept in the document, but neither shown nor exported.</summary>
+    public bool Hidden { get; init; }
 }
 
 public sealed record TextObject : VisualObject
@@ -93,6 +95,23 @@ public sealed record ShapeObject : VisualObject
     public string Geometry { get; init; } = "rect";
     public Paint Paint { get; init; } = Paint.None;
 }
+
+/// <summary>
+/// A copy of a slide, usually of another document, shown as one object: it is moved and resized as a whole and keeps
+/// the proportions of the slide. The copy is self-contained: it has no shared styles, palette colors or animations, and
+/// the files it uses are resources of this document. Its ids are its own.
+/// </summary>
+public sealed record SlideObject : VisualObject
+{
+    public required Slide Content { get; init; }
+    /// <summary>Where the copy comes from, so that it can be taken again.</summary>
+    public SlideSource? Source { get; init; }
+    public Paint Paint { get; init; } = Paint.None;
+}
+
+/// <param name="Document">The name of a document of the documents folder, or the full path of a document.</param>
+/// <param name="Slide">The id of the slide in that document.</param>
+public sealed record SlideSource(string Document, string Slide);
 
 /// <summary>A segment between two opposite corners of the frame.</summary>
 public sealed record LineObject : VisualObject

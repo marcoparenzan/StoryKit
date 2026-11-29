@@ -35,6 +35,7 @@
         </div>
         <div class="sp-panel" data-panel="File" role="toolbar" aria-label="File" hidden="@(tab != "File")">
             <button type="button" @onclick="() => Guard(Editor.NewDocument)"><Icon Name="new" />New</button>
+            <button type="button" title="A document of sheets, such as A4 or A3, for composing slides by hand" @onclick="() => Show(Dialog.NewPages)"><Icon Name="pages" />New pages…</button>
             <button type="button" @onclick="OpenDocument"><Icon Name="open" />Open…</button>
             <button type="button" @onclick="SaveDocumentAs"><Icon Name="save" />Save as…</button>
             @if (Files is not null)
@@ -66,6 +67,7 @@
                 <button type="button" @onclick="() => Do(() => Editor.InsertLine(true))"><Icon Name="arrow" />Arrow</button>
                 <button type="button" @onclick="() => Do(Editor.InsertCode)"><Icon Name="code" />Code</button>
                 <label class="sp-file"><Icon Name="image" />Image…<InputFile OnChange="InsertImage" accept="image/png,image/jpeg,image/gif,image/webp" @key="imageInput" /></label>
+                <button type="button" disabled="@(!Editor.HasSlide)" title="Copy slides of another document onto this one" @onclick="() => ShowImportSlides(null)"><Icon Name="slides" />Import slides…</button>
                 <span class="sp-separator"></span>
                 <select aria-label="Arrange" value="" disabled="@(Editor.Selection.Count == 0)" @onchange="Arrange" @key="@($"arrange-{arrangeCount}")">
                     <option value="" disabled selected>Arrange…</option>
@@ -88,6 +90,21 @@
                 </select>
                 <button type="button" disabled="@(Editor.Selection.Count < 2)" title="Ctrl+G" @onclick="() => Do(Editor.GroupSelection)"><Icon Name="group" />Group</button>
                 <button type="button" disabled="@(!Editor.Selected.Any(s => s.Local is GroupObject))" title="Ctrl+Shift+G" @onclick="() => Do(Editor.UngroupSelection)"><Icon Name="ungroup" />Ungroup</button>
+                <button type="button" disabled="@(Editor.ToLayOut().Count == 0)" title="Place copied slides and pictures again, in a grid or a flow" @onclick="() => Show(Dialog.LayOut)"><Icon Name="sections" />Lay out…</button>
+                <span class="sp-separator"></span>
+                <button type="button" disabled="@(Editor.Selection.Count == 0)" title="Keep the selected objects in the document, but do not show or export them" @onclick="() => Do(Editor.HideSelection)"><Icon Name="hide" />Hide</button>
+                var hidden = Editor.HiddenObjects.ToList();
+                @if (hidden.Count > 0)
+                {
+                    <select class="sp-hidden-objects" aria-label="Hidden objects" value="" @onchange="ShowHidden" @key="@($"hidden-{Editor.Session.Version}")">
+                        <option value="" disabled selected>Hidden (@hidden.Count)…</option>
+                        <option value="*">Show all</option>
+                        @foreach (var item in hidden)
+                        {
+                            <option value="@item.Id">Show @EditorController.Label(item)</option>
+                        }
+                    </select>
+                }
             }
             else
             {
@@ -128,7 +145,7 @@
     @if (Editor.Mode == EditorMode.Slide)
     {
         <PropertyBar Do="Do" Format="FormatText" Paragraph="FormatParagraph" ToggleFormat="Toggle" EditCode="() => Show(Dialog.Code)"
-                 RunCode="id => RunScript(() => Editor.RunCode(id))" />
+                 RunCode="id => RunScript(() => Editor.RunCode(id))" ChooseOriginal="id => ShowImportSlides(id)" />
 
         <div class="sp-main">
             <nav class="sp-thumbnails" aria-label="Slides">
@@ -374,6 +391,18 @@
             <BorderDialog Close="CloseDialog" />
             break;
 
+        case Dialog.NewPages:
+            <NewPagesDialog Close="CloseDialog" Chosen="CreatePages" />
+            break;
+
+        case Dialog.ImportSlides:
+            <ImportSlidesDialog Close="CloseDialog" Replacing="@replacing" />
+            break;
+
+        case Dialog.LayOut:
+            <LayOutDialog Close="CloseDialog" />
+            break;
+
         case Dialog.Presentation:
             <PresentationDialog Close="CloseDialog" />
             break;
@@ -398,7 +427,7 @@
 </div>
 
 @code {
-    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation, Animations, Scripts, PowerPoint, NotSaved, ReplaceFolder }
+    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation, Animations, Scripts, PowerPoint, NotSaved, ReplaceFolder, NewPages, ImportSlides, LayOut }
 
     /// <summary>What the editing surface contains and which text is selected.</summary>
     public sealed record EditorState(EditedParagraph[] Paragraphs, TextRange? Range);
@@ -752,6 +781,29 @@
                 case "distribute": Editor.Distribute(Enum.Parse<DistributeAxis>(parts[1])); break;
             }
         });
+    }
+
+    // ───── copied slides and hidden objects ─────
+
+    /// <summary>The copy whose original is being chosen; null while new slides are imported.</summary>
+    private string? replacing;
+
+    private Task ShowImportSlides(string? copy)
+    {
+        replacing = copy;
+        return Show(Dialog.ImportSlides);
+    }
+
+    private async Task CreatePages((PageFormat Format, Size Size) chosen)
+    {
+        CloseDialog();
+        await Guard(() => Editor.NewPages(chosen.Format, chosen.Size));
+    }
+
+    private Task ShowHidden(ChangeEventArgs e)
+    {
+        var id = (string)e.Value!;
+        return Do(() => Editor.Unhide(id == "*" ? [.. Editor.HiddenObjects.Select(o => o.Id)] : [id]));
     }
 
     // ───── dialogs and saving ─────

@@ -1254,6 +1254,124 @@ await Check("a file that is not a presentation is refused", async () =>
     return text.Contains("not a .pptx file") && await story.Locator(".sp-thumbnail").CountAsync() == 2;
 });
 
+// ───── pages composed by hand ─────
+
+ILocator Copies() => story.Locator("svg.sp-canvas > g > g[data-id]");
+ILocator Property(string label) => story.Locator($".sp-properties .sp-number:has(> span:text-is('{label}')) input");
+async Task Discard()
+{
+    if (await story.Locator(".sp-dialog h2:text-is('Unsaved changes')").CountAsync() > 0) await Footer("Discard changes");
+}
+async Task Pick(int index)
+{
+    var box = await Copies().Nth(index).BoundingBoxAsync() ?? throw new InvalidOperationException("not visible");
+    await story.Mouse.ClickAsync(box.X + box.Width / 2, box.Y + box.Height / 2);
+    await story.WaitForTimeoutAsync(450);
+}
+async Task<string> Says() => await story.Locator(".sp-status .sp-message").InnerTextAsync();
+async Task Change(string selector, string value) { await (await Shown(story, selector)).SelectOptionAsync(value); await story.WaitForTimeoutAsync(600); }
+
+await Check("new pages make an empty A4 sheet", async () =>
+{
+    await Press(story, ".sp-toolbar button:text-is('New pages…')");
+    await Footer("Create");
+    await Discard();
+    await story.WaitForTimeoutAsync(600);
+    var box = await story.Locator("svg.sp-canvas").GetAttributeAsync("viewBox");
+    return box == "0 0 595.276 841.89" && await Copies().CountAsync() == 0;
+});
+
+await Check("slides of another document are chosen and copied onto the sheet", async () =>
+{
+    await Press(story, ".sp-toolbar button:text-is('Import slides…')");
+    await Change(".sp-dialog select[aria-label='Source document']", "sample");
+    var offered = await story.Locator(".sp-choose-slides button").CountAsync();
+    await Press(story, ".sp-dialog button:text-is('All')");
+    await Picture("40-import-slides");
+    await Footer($"Import {offered} slides");
+    await Picture("41-imported");
+    return offered == 2 && await Copies().CountAsync() == 2 && (await SlideText(story)).Contains("Adding")
+        && (await Says()).Contains("Imported 2 slides from sample");
+});
+
+await Check("a copy is moved, keeps its proportions when resized and gets another border", async () =>
+{
+    await story.Keyboard.PressAsync("Escape");
+    await Pick(0);
+    double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);
+    var (w, h) = (Number(await Property("W").InputValueAsync()), Number(await Property("H").InputValueAsync()));
+    await Property("W").FillAsync("200"); await Property("W").PressAsync("Tab"); await story.WaitForTimeoutAsync(450);
+    var proportional = Math.Abs(Number(await Property("H").InputValueAsync()) - 200 * h / w) < 0.01;
+    var x = Number(await Property("X").InputValueAsync());
+    await story.Keyboard.PressAsync("Escape");
+    await Pick(0);
+    await story.Locator(".sp-status").ClickAsync(new() { Position = new() { X = 600, Y = 10 } });
+    await story.Keyboard.PressAsync("Shift+ArrowRight"); await story.WaitForTimeoutAsync(450);
+    var moved = Math.Abs(Number(await Property("X").InputValueAsync()) - x - 10) < 0.02;
+    await Property("Width").FillAsync("4"); await Property("Width").PressAsync("Tab"); await story.WaitForTimeoutAsync(450);
+    await Picture("42-border");
+    var thick = await story.Locator("svg.sp-canvas rect[stroke-width='4']").CountAsync() == 1;
+    var color = story.Locator(".sp-properties select[aria-label='Border source']");
+    await color.SelectOptionAsync("none"); await story.WaitForTimeoutAsync(450);
+    // No color is a fully transparent one.
+    var gone = await story.Locator("svg.sp-canvas rect[stroke-width='4'][stroke='#00000000']").CountAsync() == 1;
+    await story.Keyboard.PressAsync("Control+z"); await story.WaitForTimeoutAsync(450);
+    if (!(proportional && moved && thick && gone)) Console.WriteLine($"      {proportional} {moved} {thick} {gone}");
+    return proportional && moved && thick && gone;
+});
+
+await Check("a copy is hidden and shown again", async () =>
+{
+    await story.Keyboard.PressAsync("Escape");
+    await Pick(1);
+    await Press(story, ".sp-toolbar button:text-is('Hide')");
+    var hidden = await Copies().CountAsync() == 1;
+    await Picture("43-hidden");
+    await Change("select[aria-label='Hidden objects']", "*");
+    return hidden && await Copies().CountAsync() == 2 && await story.Locator("select[aria-label='Hidden objects']").CountAsync() == 0;
+});
+
+await Check("laying out places the copies again", async () =>
+{
+    await story.Keyboard.PressAsync("Escape");
+    async Task<string> Places() => string.Join(";", await Copies().EvaluateAllAsync<string[]>("all => all.map(g => g.getAttribute('transform'))"));
+    var before = await Places();
+    await Press(story, ".sp-toolbar button:text-is('Lay out…')");
+    await Change(".sp-dialog select[aria-label='Arrangement']", "Flow");
+    await Picture("44-lay-out");
+    await Footer("Lay out");
+    await Picture("45-laid-out");
+    return await Places() != before;
+});
+
+await Check("copies are updated from their originals", async () =>
+{
+    await Pick(0);
+    await Press(story, ".sp-properties button:text-is('Update from original')");
+    var same = (await Says()).Contains("already up to date");
+    var file = Path.Combine(workspace, "sample", "story.yaml");
+    File.WriteAllText(file, File.ReadAllText(file).Replace("\"Adding \"", "\"Summing \""));
+    await story.Keyboard.PressAsync("Escape"); await story.WaitForTimeoutAsync(450);
+    await Press(story, ".sp-properties button:text-is('Update all copied slides')");
+    await Picture("46-updated");
+    var told = await Says();
+    if (!(same && told.Contains("Updated 1 slide"))) Console.WriteLine($"      {same} {told}");
+    return same && told.Contains("Updated 1 slide") && (await SlideText(story)).Contains("Summing");
+});
+
+await Check("the sheet is exported as one A4 page", async () =>
+{
+    await Press(story, ".sp-toolbar button:text-is('Pages')");
+    await Picture("47-pages-view");
+    var download = await story.RunAndWaitForDownloadAsync(() => story.Locator("button:text-is('Export PDF')").ClickAsync());
+    var file = Path.Combine(output, "composed.pdf");
+    await download.SaveAsAsync(file);
+    using var pdf = UglyToad.PdfPig.PdfDocument.Open(file);
+    var words = string.Concat(pdf.GetPage(1).Letters.Select(l => l.Value));
+    await Press(story, ".sp-toolbar button:text-is('Editor')");
+    return pdf.NumberOfPages == 1 && Math.Abs(pdf.GetPage(1).Width - 595.276) < 0.5 && words.Contains("Summing");
+});
+
 await Check("every file comes from the server itself", () =>
 {
     foreach (var address in outside.Distinct().Take(5)) Console.WriteLine("      " + address);

@@ -28,7 +28,8 @@ internal sealed class PptxExporter(Story story, Func<string, ImmutableArray<byte
     {
         public SlidePart Part => part;
         public int Number => number;
-        public double Scale => scale;
+        /// <summary>Output units per unit of what is being written; smaller inside a copied slide.</summary>
+        public double Scale { get; set; } = scale;
         public int NextId { get; set; } = 2;
         public Dictionary<string, string> Pictures { get; } = new(StringComparer.Ordinal);
     }
@@ -164,6 +165,9 @@ internal sealed class PptxExporter(Story story, Func<string, ImmutableArray<byte
         Lost(slide.Border is not null, "Slide borders belong to the page view and are not exported.");
         Lost(objects.Any(o => o.Semantics is not null || o.Continuity is not null), "Meaning of objects (roles, tags, relations) is not exported.");
         Lost(objects.OfType<CodeObject>().Any(c => c.Run is not null), "Run actions of code blocks are not exported.");
+        Lost(objects.Any(o => o.Hidden), "Hidden objects are not exported.");
+        if (objects.Any(o => o is SlideObject && !o.Hidden))
+            report.Add(NoteKind.Adapted, "Copied slides became groups of objects; what reaches beyond their edges is not cut.", number);
     }
 
     private static void Notes(SlidePart slide, NotesMasterPart master, RichText notes)
@@ -197,6 +201,7 @@ internal sealed class PptxExporter(Story story, Func<string, ImmutableArray<byte
     /// <param name="opacity">Opacity inherited from the groups around the object.</param>
     private XElement? Object(Page page, VisualObject o, double dx, double dy, double opacity)
     {
+        if (o.Hidden) return null;
         var s = page.Scale;
         var frame = new Rect(o.Frame.X * s + dx, o.Frame.Y * s + dy, o.Frame.Width * s, o.Frame.Height * s);
         var alpha = opacity * o.Opacity;
@@ -208,15 +213,10 @@ internal sealed class PptxExporter(Story story, Func<string, ImmutableArray<byte
             case GroupObject g:
             {
                 var children = g.Children.Select(c => Object(page, c, 0, 0, alpha)).OfType<XElement>().ToList();
-                if (children.Count == 0) return null;
-                var transform = Transform(frame, o.Rotation);
-                transform.Add(new XElement(A + "chOff", new XAttribute("x", 0), new XAttribute("y", 0)),
-                    new XElement(A + "chExt", new XAttribute("cx", Emu(frame.Width)), new XAttribute("cy", Emu(frame.Height))));
-                return new XElement(P + "grpSp",
-                    new XElement(P + "nvGrpSpPr", Name(page, name, meaning), new XElement(P + "cNvGrpSpPr"), new XElement(P + "nvPr")),
-                    new XElement(P + "grpSpPr", transform),
-                    children);
+                return children.Count == 0 ? null : Grouped(page, name, meaning, frame, o.Rotation, children);
             }
+            case SlideObject copy:
+                return Copy(page, copy, name, meaning, frame, alpha);
             case TextObject t:
                 return Shape(page, name, Transform(frame, o.Rotation), Geometry((t.Paint.CornerRadius ?? 0) > 0 ? "roundRect" : "rect", frame, (t.Paint.CornerRadius ?? 0) * s),
                     Fill(t.Paint, alpha), Line(styles.Stroke(t.Paint), s, alpha), Text(t, s, alpha), textBox: true, meaning);
@@ -263,6 +263,46 @@ internal sealed class PptxExporter(Story story, Func<string, ImmutableArray<byte
                 report.Add(NoteKind.Lost, "An object of an unknown type was left out.", page.Number);
                 return null;
         }
+    }
+
+    private static XElement Grouped(Page page, string name, string? description, Rect frame, double rotation, IEnumerable<XElement> children)
+    {
+        var transform = Transform(frame, rotation);
+        transform.Add(new XElement(A + "chOff", new XAttribute("x", 0), new XAttribute("y", 0)),
+            new XElement(A + "chExt", new XAttribute("cx", Emu(frame.Width)), new XAttribute("cy", Emu(frame.Height))));
+        return new XElement(P + "grpSp",
+            new XElement(P + "nvGrpSpPr", Name(page, name, description), new XElement(P + "cNvGrpSpPr"), new XElement(P + "nvPr")),
+            new XElement(P + "grpSpPr", transform),
+            children);
+    }
+
+    /// <summary>A copied slide as a group: its background, its objects at its scale, and the border.</summary>
+    private XElement? Copy(Page page, SlideObject o, string name, string? description, Rect frame, double alpha)
+    {
+        var outer = page.Scale;
+        var size = o.Content.Size;
+        var fit = Math.Min(o.Frame.Width / size.Width, o.Frame.Height / size.Height);
+        if (!(fit > 0)) return null;
+        var area = new Rect((frame.Width - size.Width * fit * outer) / 2, (frame.Height - size.Height * fit * outer) / 2,
+            size.Width * fit * outer, size.Height * fit * outer);
+        var paint = styles.Paint(o, o.Paint);
+        var radius = (paint.CornerRadius ?? 0) * outer;
+        var geometry = radius > 0 ? "roundRect" : "rect";
+
+        var children = new List<XElement>
+        {
+            Shape(page, name + " background", Transform(area, 0), Geometry(geometry, area, radius),
+                Solid(styles.Color(o.Content.Background?.Color) ?? "#FFFFFF", alpha), NoLine(), null),
+        };
+        if (o.Content.Background?.Image is { } image && Picture(page, image) is { } relation)
+            children.Add(PictureShape(page, name + " background picture", null, relation, Transform(area, 0), Geometry(geometry, area, radius), alpha, NoLine()));
+        page.Scale = outer * fit;
+        children.AddRange(o.Content.Objects.Select(c => Object(page, c, area.X, area.Y, alpha)).OfType<XElement>().ToList());
+        page.Scale = outer;
+        if (styles.Stroke(paint) is { } stroke)
+            children.Add(Shape(page, name + " border", Transform(area, 0), Geometry(geometry, area, radius),
+                new XElement(A + "noFill"), Line(stroke, outer, alpha), null));
+        return Grouped(page, name, description, frame, o.Rotation, children);
     }
 
     private static XElement Name(Page page, string name, string? description) =>

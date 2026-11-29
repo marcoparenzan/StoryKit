@@ -112,6 +112,9 @@ public class CommandJsonTests
             new PutSlideBorderStyle(new ShapeStyle("b1", new Paint { StrokeWidth = 2 })), new PutRule(new Rule { Id = "r9", Apply = [new RulePlacement { Role = "title", X = 0 }] }),
             new DeleteRule("r9"), new SetPageLayout(new PageLayout { Rows = 4 }), new SetPresentation(new Presentation { Background = "#333333" }),
             new AddResource(new Resource { Id = "res-x", Kind = ResourceKind.Image, Path = "resources/images/x.png", MediaType = "image/png", Sha256 = new string('0', 64) }),
+            new AddObjects("sl-code", [new SlideObject { Id = "new-copy", Frame = new(0, 0, 96, 54), Content = new Slide { Id = "inner" }, Source = new SlideSource("a", "b") }]),
+            new ReplaceCopiedSlide("new-copy", new Slide { Id = "inner", Title = "again", Size = new Size(10, 10) }, null),
+            new SetHidden(["new-copy"], true),
         ];
         Assert.Equal(CommandJson.Types.Select(t => t.Name), commands.Select(c => c.GetType().Name).Distinct().Order(StringComparer.Ordinal));
 

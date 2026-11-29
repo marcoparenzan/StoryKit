@@ -14,6 +14,8 @@ Later decisions override earlier documents, including `Prompt-completo.md`.
 | 2026-11-28 | D2: **Azure Speech SDK accepted** ("nessun problema con la 1"), although its licence is Microsoft proprietary. | Used only by `StoryPoint.Speech.Azure`. Its distribution terms apply if the application is distributed. |
 | 2026-11-28 | D5: **MAUI workload approved** ("vai anche con D5"). | `maui-windows` may be installed; the desktop host starts. |
 | 2026-11-28 | Desktop target framework (consequence of D5). | `StoryPoint.Desktop` targets `net11.0-windows10.0.19041.0`, which MAUI requires: a single target, no multi-targeting. All other projects stay on `net11.0`. |
+| 2026-11-29 | Free composition in XY is **another document**, not a mode of the page view: slides of paper size into which slides of other documents are imported. | The page view keeps flow and grid. Copied slides are objects of a slide. |
+| 2026-11-29 | Imported slides are **copies with "Update from original"** ("la terza è perfetta"), not live links. | The document is self-contained and remembers the original. |
 
 The same file has Azure Speech settings: only its `AzureSpeech` section is read, for speech input.
 

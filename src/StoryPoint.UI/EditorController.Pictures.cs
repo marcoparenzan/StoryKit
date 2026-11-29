@@ -188,7 +188,7 @@ public sealed partial class EditorController
         commands.Add(new Reorder([item.Id], ZMove.Back));
         // A picture that already fills the slide would hide the new one: it stays underneath it.
         var covering = slide.Objects
-            .Where(o => o is ImageObject && !old.Contains(o.Id) && o.Opacity >= 1 && Covers(o.Frame, slide.Size))
+            .Where(o => o is ImageObject && !old.Contains(o.Id) && !o.Hidden && o.Opacity >= 1 && Covers(o.Frame, slide.Size))
             .Select(o => o.Id).ToImmutableArray();
         if (!covering.IsEmpty) commands.Add(new Reorder(covering, ZMove.Back));
 

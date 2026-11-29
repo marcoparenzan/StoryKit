@@ -252,6 +252,13 @@ internal sealed class StoryReader
                 Props = Child(m, "format", Props, TextProps.None),
                 Run = OptionalChild(m, "run", r => new RunAction { Script = r.OptionalString("script"), Output = r.OptionalString("output") }),
             },
+            "slide" => new SlideObject
+            {
+                Id = id, Frame = frame,
+                Source = OptionalChild(m, "source", s => new SlideSource(s.String("document"), s.String("slide"))),
+                Paint = Child(m, "paint", PaintFrom, Paint.None),
+                Content = Complete(m.Required("content"), "A copied slide", Slide),
+            },
             _ => throw MapReader.Error(m.Required("type"), $"'{type}' is not a known object type."),
         };
 
@@ -262,6 +269,7 @@ internal sealed class StoryReader
             Opacity = m.Double("opacity", 1),
             Continuity = m.OptionalString("continuity"),
             Style = m.OptionalString("style"),
+            Hidden = m.Bool("hidden", false),
             Semantics = OptionalChild(m, "semantics", s => new Semantics
             {
                 Role = s.OptionalString("role"),

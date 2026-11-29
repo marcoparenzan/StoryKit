@@ -75,6 +75,20 @@ The PDF writer shapes text with the same font files and the same HarfBuzz calls 
 every glyph; a test compares positions read from the file with those of the layout. Only `Server` knows the PDF
 writer, through `IPdfExporter`.
 
+## Copied slides
+
+```text
+other document ─> SlideCopier ─> self-contained Slide ─> SlideObject in this document ─> SlideRenderer (scaled, clipped)
+                  (static state, styles and colors made local, files imported)          └─> PowerPoint: a group
+```
+
+Composing by hand adds no second editor: a sheet is an ordinary slide of paper size, and a copied slide is one more
+kind of object, so moving, resizing, ordering, borders, undo, presentation and export work as for the others. The
+copy is stored inside the object, with its own ids and no styles; the validator checks it as a document of its own
+without styles, so a copy that depends on its surroundings cannot be stored. Its files are resources of the document.
+`SlideSource` remembers the original; it is read only when the person asks, never on opening, and never from a
+network path. `SlideArrangement` computes grid and flow positions with the page layout engine.
+
 ## An assistant turn
 
 ```text

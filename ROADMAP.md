@@ -42,6 +42,8 @@ Acceptance criteria: [docs/PROPOSAL.md](docs/PROPOSAL.md), section 10.3.
 - [x] Native file dialogs on the desktop (open, save, folder, exports); the browser shows where it saves
 - [x] Installation for the current user with a Start menu entry (`ops/Install.cs`)
 - [x] Progress of the assistant and of the pictures while they work
+- [x] Pages composed by hand: slides of other documents copied onto sheets (A4, A3, free), moved, resized, bordered,
+      laid out, hidden and updated from their originals: **waiting for the owner's review**
 - [ ] Installer package for other computers (see [OPENPOINTS.md](OPENPOINTS.md))
 - [x] Code editor (Monaco) for scripts and code blocks; flat interface with title bar, toolbar tabs and status bar,
       styled with Tailwind CSS: **waiting for the owner's review**

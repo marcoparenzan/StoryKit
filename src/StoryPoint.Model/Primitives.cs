@@ -62,6 +62,11 @@ public static class SlidePresets
         ("Square", new(720, 720)),
         ("Portrait", new(540, 960)),
         ("Tall narrow", new(360, 960)),
+        // Sheets of paper in points, for pages composed by hand: exported to PDF they keep their real size.
+        ("A4", new(595.276, 841.89)),
+        ("A4 landscape", new(841.89, 595.276)),
+        ("A3", new(841.89, 1190.551)),
+        ("A3 landscape", new(1190.551, 841.89)),
     ];
 
     public static Size Landscape => All[0].Size;
