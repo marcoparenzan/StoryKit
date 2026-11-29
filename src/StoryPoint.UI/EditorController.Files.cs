@@ -31,6 +31,7 @@ public sealed partial class EditorController
         var session = DocumentSession.Open(path);
         var name = NameOf(path);
         Load(session, name);
+        recent.Add(path);
         var note = OpenElsewhere ? " It is open in another window: you can look and try changes, but save under another name." : "";
         Report($"Opened {name}.{note} {string.Join(" ", session.Warnings)}".TrimEnd(), error: OpenElsewhere);
     }
@@ -62,6 +63,7 @@ public sealed partial class EditorController
             locks?.TryHold(this, path);
             OpenElsewhere = false;
             DocumentName = NameOf(path);
+            recent.Add(path);
             Report($"Saved {path}");
         });
     }

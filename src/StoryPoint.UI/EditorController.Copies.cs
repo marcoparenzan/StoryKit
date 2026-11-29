@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using StoryPoint.Application;
 using StoryPoint.Commands;
 using StoryPoint.Format;
+using StoryPoint.Geometry;
 using StoryPoint.Layout;
 using StoryPoint.Model;
 
@@ -30,8 +31,180 @@ public sealed partial class EditorController
     public DocumentSession? ReadSource(string path)
     {
         DocumentSession? source = null;
-        Try(() => source = DocumentSession.Open(DocumentPath(path)));
+        if (Try(() => source = DocumentSession.Open(DocumentPath(path)))) recent.Add(source!.Location!);
         return source;
+    }
+
+    /// <summary>Whether the panel with the slides of another document is open.</summary>
+    public bool ShowsImport { get; private set; }
+    /// <summary>The document whose slides the panel offers. It stays chosen while other work goes on.</summary>
+    public DocumentSession? SourceDocument { get; private set; }
+    /// <summary>Whether slides added from now on get a border.</summary>
+    public bool BorderCopies { get; set; } = true;
+    private DateTime sourceWritten;
+
+    /// <summary>
+    /// Opens the panel on the document used for this one: the one chosen before, otherwise the original of its latest
+    /// copy, otherwise the latest document used.
+    /// </summary>
+    /// <param name="anyPlace">Whether documents outside the documents folder may be read.</param>
+    public void ShowImport(bool anyPlace)
+    {
+        ShowsImport = true;
+        if (SourceDocument is { Location: { } chosen } && !IsThisDocument(chosen)) RefreshSource();
+        else
+        {
+            SourceDocument = null;
+            var used = CopiedSlides.Reverse().Select(c => c.Source).OfType<SlideSource>().Select(s => TryFind(s, anyPlace)).OfType<string>();
+            foreach (var path in used.Concat(KnownDocuments(anyPlace)))
+                if (Quietly(path) is { } source)
+                {
+                    Keep(source);
+                    break;
+                }
+        }
+        Notify();
+    }
+
+    public void CloseImport()
+    {
+        ShowsImport = false;
+        Notify();
+    }
+
+    /// <summary>Chooses the document of the panel.</summary>
+    public bool ChooseSource(string path)
+    {
+        if (ReadSource(path) is not { } source) return false;
+        Keep(source);
+        (Message, MessageIsError) = (null, false);
+        Notify();
+        return true;
+    }
+
+    /// <summary>Reads the document of the panel again if it was saved since it was read.</summary>
+    public void RefreshSource()
+    {
+        if (SourceDocument?.Location is not { } path || Written(path) == sourceWritten) return;
+        if (Quietly(path) is { } source) Keep(source);
+    }
+
+    /// <summary>
+    /// Documents whose slides can be offered: those used lately, those the copies of this document come from, and
+    /// those of the documents folder. The open document is not among them.
+    /// </summary>
+    public IReadOnlyList<string> KnownDocuments(bool anyPlace) =>
+    [
+        .. recent.List()
+            .Concat(CopiedSlides.Select(c => c.Source).OfType<SlideSource>().Select(s => TryFind(s, anyPlace)).OfType<string>())
+            .Concat(Workspace.List().Select(e => Workspace.PathOf(e.Name, e.Kind)))
+            .Where(p => (anyPlace || IsInWorkspace(p)) && Path.Exists(p) && !IsThisDocument(p))
+            .Distinct(StringComparer.OrdinalIgnoreCase),
+    ];
+
+    private bool IsThisDocument(string path) => string.Equals(path, Session.Location, StringComparison.OrdinalIgnoreCase);
+
+    private void Keep(DocumentSession source)
+    {
+        SourceDocument = source;
+        sourceWritten = Written(source.Location!);
+    }
+
+    private static DateTime Written(string path) =>
+        File.GetLastWriteTimeUtc(Directory.Exists(path) ? Path.Combine(path, StoryYaml.FileName) : path);
+
+    private static DocumentSession? Quietly(string path)
+    {
+        try { return DocumentSession.Open(path); }
+        catch (Exception e) when (e is StoryFormatException or IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+    }
+
+    private string? TryFind(SlideSource source, bool anyPlace)
+    {
+        try { return FindSource(source, anyPlace); }
+        catch (IOException) { return null; }
+    }
+
+    /// <summary>The numbers of the slides of this document that show a copy of a slide of the panel.</summary>
+    public IReadOnlyList<int> PagesWith(string sourceSlideId)
+    {
+        if (SourceDocument?.Location is not { } location) return [];
+        var wanted = new SlideSource(SourceName(location), sourceSlideId);
+        return [.. Session.Story.Slides.Select((slide, i) => (slide, Number: i + 1))
+            .Where(x => x.slide.Objects.Flatten().OfType<SlideObject>().Any(c => c.Source is { } from
+                && from.Slide == wanted.Slide && string.Equals(from.Document, wanted.Document, StringComparison.OrdinalIgnoreCase)))
+            .Select(x => x.Number)];
+    }
+
+    /// <summary>
+    /// Copies one slide of the document of the panel onto the current slide: at a point, or in the first free place.
+    /// Its longer side is that of the copy added before it, so that a page fills up evenly with upright and wide slides.
+    /// </summary>
+    /// <param name="at">Where its centre goes, in slide units.</param>
+    public bool AddFromSource(string slideId, Vec? at = null)
+    {
+        RefreshSource();
+        if (!HasSlide || SourceDocument is not { Location: { } location } source) return false;
+        if (source.Story.FindSlide(slideId) is not { } slide)
+        {
+            Report("That slide is no longer in the document.", error: true);
+            return false;
+        }
+        var copier = new SlideCopier(Session);
+        Slide? copy = null;
+        if (!Try(() => copy = copier.Copy(source, slide))) return false;
+
+        var surface = Slide.Size;
+        var shortest = Math.Min(surface.Width, surface.Height);
+        var (margin, gap) = (Math.Min(30, shortest * 0.05), Math.Min(CopyGap, shortest * 0.02));
+        var shown = Slide.Objects.Where(o => !o.Hidden).ToList();
+        var side = shown.OfType<SlideObject>().LastOrDefault() is { } before
+            ? Math.Max(before.Frame.Width, before.Frame.Height)
+            : (surface.Width - 2 * margin - gap) / 2;
+        var scale = new[] { side / Math.Max(copy!.Size.Width, copy.Size.Height),
+            (surface.Width - 2 * margin) / copy.Size.Width, (surface.Height - 2 * margin) / copy.Size.Height }.Min();
+        var size = new Size(Math.Round(copy.Size.Width * scale, 3), Math.Round(copy.Size.Height * scale, 3));
+
+        var crowded = false;
+        Rect frame;
+        if (at is { } point)
+            frame = new Rect(
+                Math.Round(Math.Clamp(point.X - size.Width / 2, 0, Math.Max(surface.Width - size.Width, 0)), 3),
+                Math.Round(Math.Clamp(point.Y - size.Height / 2, 0, Math.Max(surface.Height - size.Height, 0)), 3),
+                size.Width, size.Height);
+        else
+        {
+            // Something that covers nearly everything, such as a frame around the page, does not take the room.
+            var taken = shown.Select(Shapes.Bounds).Where(b => b.Width * b.Height < 0.8 * surface.Width * surface.Height).ToList();
+            if (SlideArrangement.FreeSpot(surface, taken, size, margin, gap) is { } free) frame = free;
+            else
+            {
+                crowded = true;
+                frame = new Rect(Math.Round((surface.Width - size.Width) / 2, 3), Math.Round((surface.Height - size.Height) / 2, 3), size.Width, size.Height);
+                while (Slide.Objects.Any(o => o.Frame.X == frame.X && o.Frame.Y == frame.Y))
+                    frame = frame.Translate(DuplicateOffset, DuplicateOffset);
+            }
+        }
+
+        var item = new SlideObject
+        {
+            Id = Model.Ids.New("obj"), Frame = frame, Content = copy,
+            Source = new SlideSource(SourceName(location), copy.Id),
+            Paint = BorderCopies ? CopyBorder : Paint.None,
+        };
+        if (!Execute("Add slide copy", [.. copier.Commands, new AddObjects(Slide.Id, [item])])) return false;
+        Select(item.Id);
+        if (crowded) Report("There is no free room here: the slide was put in the middle. Move it, or add a new page.");
+        return true;
+    }
+
+    /// <summary>Adds to the current slide every slide of the panel that the document does not show yet.</summary>
+    public bool AddRemaining()
+    {
+        RefreshSource();
+        if (SourceDocument is not { } source) return false;
+        var left = source.Story.Slides.Select(s => s.Id).Where(id => PagesWith(id).Count == 0).ToList();
+        return ImportSlides(source, left, BorderCopies);
     }
 
     /// <summary>How a copy remembers its document: by name in the documents folder, otherwise by its full path.</summary>

@@ -84,7 +84,8 @@
 - A copy cannot be edited or opened inside, nor turned into ordinary objects; its animations do not play.
 - Originals are found by name or path: after moving or renaming one, each copy needs **Choose original…**.
 - The full path of an original outside the documents folder is stored in the file.
-- Importing puts all the chosen slides on one sheet; spreading them over several sheets is done by hand.
+- Slides are distributed over the sheets by hand: nothing fills several sheets by itself.
+- While a slide is dragged from the panel no outline shows where it will land or how large it will be.
 - Every copy holds its slide, so a document with many copies of large slides grows, and slides copied twice are
   stored twice (pictures once).
 - The assistant sees copies but has no tool to import, update, lay out or hide them.
@@ -175,6 +176,8 @@
   while the computer was in use, a typed key reached a Windows dialog, and everything from "Save as" on failed. The
   checks before it passed (title bar, editor, opening the sample, code run, code editor, presentation).
 - Copied slides by hand in a real window, with large real documents, and a source with fonts that are missing.
+- Dragging a slide from the panel in the desktop application (tested in the browser only), and how quickly the panel
+  responds with a large source document.
 - The assistant with other models or providers, long conversations, service limits (429), very large documents.
 - Its results vary from run to run; the real-model tests check a few properties of a few requests.
 - Browsers other than Microsoft Edge (drag and drop included); touch and pen; input methods for East Asian

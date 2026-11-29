@@ -1281,17 +1281,49 @@ await Check("new pages make an empty A4 sheet", async () =>
     return box == "0 0 595.276 841.89" && await Copies().CountAsync() == 0;
 });
 
-await Check("slides of another document are chosen and copied onto the sheet", async () =>
+ILocator Offered() => story.Locator(".sp-source-panel .sp-choose-slides button");
+
+await Check("slides of another document are added one at a time from a panel that stays open", async () =>
 {
     await Press(story, ".sp-toolbar button:text-is('Import slides…')");
-    await Change(".sp-dialog select[aria-label='Source document']", "sample");
-    var offered = await story.Locator(".sp-choose-slides button").CountAsync();
-    await Press(story, ".sp-dialog button:text-is('All')");
-    await Picture("40-import-slides");
-    await Footer($"Import {offered} slides");
+    await story.Locator(".sp-source-panel").WaitForAsync();
+    // The sample was used before, so it is offered and chosen without asking.
+    var chosen = await story.Locator(".sp-source-panel select option:checked").InnerTextAsync();
+    var offered = await Offered().CountAsync();
+    await Picture("40-import-panel");
+    await Offered().Nth(0).ClickAsync(); await story.WaitForTimeoutAsync(600);
+    var one = await Copies().CountAsync() == 1 && (await SlideText(story)).Contains("Adding");
+    await Picture("40b-one-added");
+    var sheet = await story.Locator("svg.sp-canvas").BoundingBoxAsync() ?? throw new InvalidOperationException("no page");
+    var stage = await story.Locator(".sp-stage").BoundingBoxAsync() ?? throw new InvalidOperationException("no stage");
+    var (toX, toY) = (sheet.X + sheet.Width * 0.6f, sheet.Y + sheet.Height * 0.65f);
+    await Offered().Nth(1).DragToAsync(story.Locator(".sp-stage"), new() { TargetPosition = new() { X = toX - stage.X, Y = toY - stage.Y } });
+    await story.WaitForTimeoutAsync(800);
     await Picture("41-imported");
-    return offered == 2 && await Copies().CountAsync() == 2 && (await SlideText(story)).Contains("Adding")
-        && (await Says()).Contains("Imported 2 slides from sample");
+    var marks = await story.Locator(".sp-source-panel .sp-used").AllInnerTextsAsync();
+    var second = await Copies().Nth(1).BoundingBoxAsync();
+    // The slide is centred where it was dropped.
+    var there = second is not null && Math.Abs(second.X + second.Width / 2 - toX) < 8 && Math.Abs(second.Y + second.Height / 2 - toY) < 8;
+    if (!(one && marks.Count == 2 && there && chosen == "sample"))
+        Console.WriteLine($"      chosen '{chosen}', offered {offered}, one {one}, marks {marks.Count}, copies {await Copies().CountAsync()}, there {there}");
+    return chosen == "sample" && offered == 2 && one && await Copies().CountAsync() == 2 && marks.Count == 2 && there
+        && marks[0].Contains("on page 1") && await story.Locator(".sp-source-panel").CountAsync() == 1;
+});
+
+await Check("a new page is added from the panel, filled, and the panel closed", async () =>
+{
+    await Press(story, ".sp-source-panel button:text-is('New page')");
+    var empty = await Copies().CountAsync() == 0;
+    await Offered().Nth(0).ClickAsync(); await story.WaitForTimeoutAsync(600);
+    var marked = (await story.Locator(".sp-source-panel .sp-used").First.InnerTextAsync()).Contains("1, 2");
+    await Picture("41b-second-page");
+    await story.Keyboard.PressAsync("Escape");
+    await story.Locator(".sp-status").ClickAsync(new() { Position = new() { X = 600, Y = 10 } });
+    await story.Keyboard.PressAsync("Control+z"); await story.WaitForTimeoutAsync(450);
+    await story.Keyboard.PressAsync("Control+z"); await story.WaitForTimeoutAsync(450);
+    await Press(story, ".sp-source-panel button[title='Close the panel']");
+    return empty && marked && await story.Locator(".sp-source-panel").CountAsync() == 0
+        && await story.Locator(".sp-thumbnail").CountAsync() == 1 && await Copies().CountAsync() == 2;
 });
 
 await Check("a copy is moved, keeps its proportions when resized and gets another border", async () =>

@@ -30,6 +30,7 @@ public sealed partial class EditorController
     private readonly IPresentationConverter? converter;
     private readonly Speech.ISpeechRecognizer? speech;
     private readonly AI.IPictureGenerator? pictures;
+    private readonly RecentDocuments recent;
 
     /// <param name="locks">Shared by all the editors of a process.</param>
     /// <param name="store">Where copies of unsaved work are kept; none are made without it.</param>
@@ -39,8 +40,10 @@ public sealed partial class EditorController
     /// <param name="speech">Turns speech into text for the chat.</param>
     public EditorController(Workspace workspace, DocumentLocks? locks = null, RecoveryStore? store = null,
         AI.AssistantTurn? assistant = null, Scripting.IScriptRunner? scripts = null,
-        IPresentationConverter? converter = null, Speech.ISpeechRecognizer? speech = null, AI.IPictureGenerator? pictures = null)
+        IPresentationConverter? converter = null, Speech.ISpeechRecognizer? speech = null, AI.IPictureGenerator? pictures = null,
+        RecentDocuments? recent = null)
     {
+        this.recent = recent ?? new RecentDocuments();
         this.assistant = assistant;
         this.scripts = scripts;
         this.converter = converter;

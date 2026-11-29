@@ -308,12 +308,32 @@ export function attach(root, dotnet) {
         document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
     }
 
+    // A slide of another document dragged onto the slide being edited.
+    const offered = 'application/x-storypoint-slide';
+    const dropsHere = event => event.dataTransfer?.types.includes(offered) && event.target.closest?.('[data-drop="slides"]') && canvas();
+
+    function onDragOver(event) {
+        if (!dropsHere(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+    }
+
     function onDrop(event) {
-        if (event.target.closest && event.target.closest(surfaces)) event.preventDefault();
+        if (dropsHere(event)) {
+            event.preventDefault();
+            const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(canvas().getScreenCTM().inverse());
+            send('OnDropSlide', { slide: event.dataTransfer.getData(offered), x: at.x, y: at.y });
+        } else if (event.target.closest && event.target.closest(surfaces)) event.preventDefault();
     }
 
     // Some browsers start a drag only when it carries data. What is moved is decided in C#.
     function onDragStart(event) {
+        const source = event.target.closest && event.target.closest('[data-source-slide]');
+        if (source) {
+            event.dataTransfer.setData(offered, source.dataset.sourceSlide);
+            event.dataTransfer.effectAllowed = 'copy';
+            return;
+        }
         const tile = event.target.closest && event.target.closest('[data-slide]');
         if (tile) event.dataTransfer.setData('text/plain', tile.dataset.slide);
     }
@@ -324,6 +344,7 @@ export function attach(root, dotnet) {
 
     root.addEventListener('pointerdown', onPointerDown);
     root.addEventListener('paste', onPaste);
+    root.addEventListener('dragover', onDragOver);
     root.addEventListener('drop', onDrop);
     root.addEventListener('dragstart', onDragStart);
     window.addEventListener('pointermove', onPointerMove);
@@ -395,6 +416,7 @@ export function attach(root, dotnet) {
             stopWatching();
             root.removeEventListener('pointerdown', onPointerDown);
             root.removeEventListener('paste', onPaste);
+            root.removeEventListener('dragover', onDragOver);
             root.removeEventListener('drop', onDrop);
             root.removeEventListener('dragstart', onDragStart);
             window.removeEventListener('pointermove', onPointerMove);

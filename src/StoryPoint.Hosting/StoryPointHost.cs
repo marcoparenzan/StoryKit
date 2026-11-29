@@ -57,6 +57,9 @@ public static class StoryPointHost
         var program = AppContext.BaseDirectory;
         services.AddSingleton(new Workspace(WorkspaceFolder(configuration)));
         services.AddSingleton(new RecoveryStore(RecoveryFolder(configuration)));
+        // The list of recent documents is kept beside the recovery copies.
+        services.AddSingleton(new RecentDocuments(Path.Combine(
+            Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(RecoveryFolder(configuration))))!, "recent.txt")));
         services.AddSingleton<DocumentLocks>();
         services.AddSingleton(_ => new FontLibrary(Path.Combine(program, "fonts")));
         services.AddSingleton<ICodeHighlighter, TextMateHighlighter>();

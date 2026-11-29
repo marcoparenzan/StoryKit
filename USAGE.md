@@ -184,7 +184,10 @@ them freely, make **another document** of sheets and copy slides into it.
 | To | Do |
 |---|---|
 | Start | File: **New pages…**, then A4, A3, A5 or a custom size, upright or landscape. Each slide of this document is a sheet |
-| Copy slides in | Home: **Import slides…**, choose a document (on the desktop also **Choose file…**), pick the slides, with or without a border. On an empty sheet they are laid out in a grid |
+| Show the slides of a document | Home: **Import slides…** opens a panel beside the sheet and stays open. Choose the document in its list, or on the desktop with **Choose file…** |
+| Add one | Click it: it goes to the first free place, from the top and the left, with the same longer side as the one before. Or drag it where you want it |
+| Next sheet | **New page** in the panel, then go on adding; the panel marks the slides already used and on which pages |
+| Add the rest | **Add all not used yet** (on an empty sheet, in a grid) |
 | Move, resize | As any object; a copied slide always keeps its proportions |
 | Border | Select one or more copies: **Border** (color or none), **Width**, **Dash**, **Radius** in the bar above the sheet |
 | Place them again | **Lay out…**: grid (columns, 0 = automatic) or flow (same width), margin and space; the selected slides and pictures, or all the copied slides |
@@ -199,6 +202,11 @@ static state (see [Animations](#animations)), without animations, notes, run act
 styles and palette colors become formatting of its own, and pictures are copied. It cannot be edited inside: change
 the original and update. Updating keeps position, width and border; the height follows if the slide changed shape.
 The original is read **as last saved**.
+
+The list of the panel holds the documents opened, saved or used lately, the originals of the copies of the open
+document and those of the documents folder; the open document is not in it. The panel opens on the document chosen
+before, otherwise on the original of the latest copy, so it need not be chosen again. The list of recent documents
+is a local file, `recent.txt`, beside the recovery folder (`%LOCALAPPDATA%\StoryPoint` by default).
 
 The copy remembers where it comes from: the name of the document when it is in the documents folder, otherwise its
 **full path, which is then stored in the file** (it may contain your user name; choose another original or send the

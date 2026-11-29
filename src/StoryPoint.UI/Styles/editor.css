@@ -177,12 +177,24 @@
     .sp-table th { @apply py-0.5 pr-2 text-left font-semibold text-faint; }
     .sp-table td { @apply py-0.5 pr-2; }
     .sp-table td:first-child input { @apply w-[150px]; }
+    .sp-source-panel { @apply flex min-h-0 w-[240px] flex-none flex-col border-l border-line bg-white; }
+    .sp-source-panel > header { @apply flex items-center justify-between gap-2 border-b border-line px-3 py-2; }
+    .sp-source-panel > header button { @apply border-transparent bg-transparent px-2; }
+    .sp-source-tools { @apply flex flex-col gap-1.5 border-b border-line px-3 py-2; }
+    .sp-source-tools select { @apply w-full; }
+    .sp-source-tools .sp-row { @apply gap-1.5; }
+    .sp-source-tools .sp-row button { @apply inline-flex items-center gap-1.5; }
+    .sp-source-panel .sp-choose-slides { @apply max-h-none flex-1 grid-cols-1 content-start p-2; }
+    .sp-source-panel .sp-choose-slides button { @apply cursor-grab; }
+    .sp-choose-slides button.used .sp-preview { @apply opacity-55; }
+    .sp-used { @apply text-xs text-green-700; }
+
     .sp-choose-slides { @apply grid max-h-[55vh] grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 overflow-auto; }
     .sp-choose-slides button { @apply flex flex-col items-stretch gap-1 rounded-none border-2 border-transparent bg-transparent p-1 text-left; }
     .sp-choose-slides button:hover:not(:disabled) { @apply border-accent-line bg-accent-soft; }
     .sp-choose-slides button.on, .sp-choose-slides button.on:hover:not(:disabled) { @apply border-accent bg-accent-muted/60 text-slate-900; }
     .sp-choose-slides .sp-preview svg { @apply block h-[110px] w-full; }
-    .sp-choose-slides button > span:last-child { @apply truncate; }
+    .sp-choose-slides button > .sp-caption-line { @apply truncate; }
     .sp-origin { @apply max-w-[200px] truncate; }
     .sp-panel select.sp-hidden-objects { @apply w-36; }
     .sp-list { @apply flex flex-col gap-1; }

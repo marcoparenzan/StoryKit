@@ -3,7 +3,7 @@
 @inject EditorController Editor
 @inject SlideMarkup Markup
 
-<div class="sp-stage">
+<div class="sp-stage" data-drop="slides">
     @if (Editor.HasSlide)
     {
         // While animations are previewed the canvas shows their frames, without the editing decorations.

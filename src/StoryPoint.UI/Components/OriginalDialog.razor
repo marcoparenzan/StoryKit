@@ -1,0 +1,94 @@
+@* Giving a copied slide another original: a slide of a document. *@
+@inject EditorController Editor
+@inject SlideMarkup Markup
+@inject IServiceProvider Services
+
+<Modal Title="Choose the original" Wide="true" Close="Close">
+    <ChildContent>
+        <p class="sp-hint">Slides are read as their document was last saved.</p>
+        <div class="sp-row">
+            <label>Document
+                <select aria-label="Source document" value="@(source?.Location ?? "")" @onchange="e => Show((string?)e.Value)">
+                    <option value="" disabled>Choose a document…</option>
+                    @foreach (var path in known)
+                    {
+                        <option value="@path" title="@path">@Path.GetFileName(path)</option>
+                    }
+                </select>
+            </label>
+            @if (Files is not null)
+            {
+                <button type="button" @onclick="Browse">Choose file…</button>
+            }
+            @if (source is not null)
+            {
+                <span class="sp-hint" title="@source.Location">@Path.GetFileName(source.Location) · @slides.Count slides</span>
+            }
+        </div>
+        @if (source is not null)
+        {
+            <div class="sp-choose-slides" role="listbox" aria-label="Slides of the document">
+                @foreach (var (slide, picture, number) in slides)
+                {
+                    var on = selected == slide.Id;
+                    <button type="button" @key="slide.Id" role="option" aria-selected="@(on ? "true" : "false")" class="@(on ? "on" : "")"
+                            title="@slide.Title" @onclick="() => selected = slide.Id">
+                        <span class="sp-preview">@((MarkupString)picture)</span>
+                        <span class="sp-caption-line">@number · @slide.Title</span>
+                    </button>
+                }
+            </div>
+        }
+        @if (Editor.MessageIsError && Editor.Message is { } problem)
+        {
+            <p class="sp-message error">@problem</p>
+        }
+    </ChildContent>
+    <Buttons>
+        <button type="button" class="primary" disabled="@(selected is null)" @onclick="Apply">Use this slide</button>
+        <button type="button" @onclick="Close">Cancel</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+    /// <summary>The copy that gets another original.</summary>
+    [Parameter, EditorRequired] public string Replacing { get; set; } = "";
+
+    private IReadOnlyList<string> known = [];
+    private DocumentSession? source;
+    private List<(Slide Slide, string Picture, int Number)> slides = [];
+    private string? selected;
+
+    private IFileDialogs? Files => (IFileDialogs?)Services.GetService(typeof(IFileDialogs));
+
+    protected override void OnInitialized()
+    {
+        known = Editor.KnownDocuments(Files is not null);
+        Editor.Report("");
+    }
+
+    private async Task Browse()
+    {
+        if (Files is { } dialogs && await Editor.Choose(() => dialogs.OpenDocument(Editor.StartFolder())) is { } path) Show(path);
+    }
+
+    private void Show(string? path)
+    {
+        if (path is not { Length: > 0 }) return;
+        selected = null;
+        slides = [];
+        Editor.Report("");
+        source = Editor.ReadSource(path);
+        if (source is null) return;
+        known = Editor.KnownDocuments(Files is not null);
+        var other = source;
+        slides = [.. other.Story.Slides.Select((s, i) =>
+            (s, Markup.Thumbnail(other, StoryPoint.Animation.Timeline.Static(s), "original-" + s.Id), i + 1))];
+    }
+
+    private async Task Apply()
+    {
+        if (source is not null && selected is not null && Editor.ReplaceCopy(Replacing, source, selected)) await Close.InvokeAsync();
+    }
+}

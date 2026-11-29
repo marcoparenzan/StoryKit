@@ -44,6 +44,7 @@ Acceptance criteria: [docs/PROPOSAL.md](docs/PROPOSAL.md), section 10.3.
 - [x] Progress of the assistant and of the pictures while they work
 - [x] Pages composed by hand: slides of other documents copied onto sheets (A4, A3, free), moved, resized, bordered,
       laid out, hidden and updated from their originals: **waiting for the owner's review**
+- [x] Slides added one at a time from a panel that stays open, by click or drag, with the documents used lately
 - [ ] Installer package for other computers (see [OPENPOINTS.md](OPENPOINTS.md))
 - [x] Code editor (Monaco) for scripts and code blocks; flat interface with title bar, toolbar tabs and status bar,
       styled with Tailwind CSS: **waiting for the owner's review**

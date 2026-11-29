@@ -77,6 +77,24 @@ public static class SlideArrangement
     }
 
     /// <summary>
+    /// The first place, from the top and then from the left, where a thing of a size fits inside the margins without
+    /// touching what is already there; null when there is none.
+    /// </summary>
+    public static Rect? FreeSpot(Size surface, IReadOnlyList<Rect> taken, Size item, double margin, double gap)
+    {
+        const double tolerance = 0.01;
+        // Where it can start: at the margin, or just after something already placed.
+        var columns = taken.Select(r => r.Right + gap).Append(margin).Distinct().Order().ToList();
+        var rows = taken.Select(r => r.Bottom + gap).Append(margin).Distinct().Order().ToList();
+        foreach (var y in rows.Where(y => y >= margin - tolerance && y + item.Height <= surface.Height - margin + tolerance))
+            foreach (var x in columns.Where(x => x >= margin - tolerance && x + item.Width <= surface.Width - margin + tolerance))
+                if (taken.All(r => x >= r.Right + gap - tolerance || x + item.Width <= r.X - gap + tolerance
+                        || y >= r.Bottom + gap - tolerance || y + item.Height <= r.Y - gap + tolerance))
+                    return new Rect(Math.Round(x, 3), Math.Round(y, 3), item.Width, item.Height);
+        return null;
+    }
+
+    /// <summary>
     /// The number of columns whose areas have the largest product: it favours showing all items large over showing one
     /// of them very large and another very small.
     /// </summary>

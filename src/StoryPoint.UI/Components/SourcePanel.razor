@@ -1,0 +1,109 @@
+@* The slides of another document, beside the slide being composed: they are added one at a time. *@
+@inject EditorController Editor
+@inject SlideMarkup Markup
+@inject IServiceProvider Services
+
+<aside class="sp-source-panel" aria-label="Slides to import">
+    <header>
+        <strong>Slides to import</strong>
+        <button type="button" title="Close the panel" @onclick="Editor.CloseImport">✕</button>
+    </header>
+    <div class="sp-source-tools">
+        @{ var source = Editor.SourceDocument; }
+        <select aria-label="Source document" value="@(source?.Location ?? "")" @onchange="Pick" @key="@($"source-{source?.Location}-{known.Count}")">
+            <option value="" disabled selected="@(source is null)">Choose a document…</option>
+            @foreach (var path in known)
+            {
+                <option value="@path" title="@path" selected="@Same(path, source?.Location)">@Name(path, known)</option>
+            }
+        </select>
+        <div class="sp-row">
+            @if (Files is not null)
+            {
+                <button type="button" title="Choose any .storypoint file, or the story.yaml of a folder document" @onclick="Browse">Choose file…</button>
+            }
+            <button type="button" title="Add a page after this one" @onclick="() => Do(Editor.AddSlide)"><Icon Name="plus" />New page</button>
+        </div>
+        <label><input type="checkbox" @bind="Editor.BorderCopies" /> Draw a border</label>
+        @if (source is not null)
+        {
+            <p class="sp-hint">Click a slide to add it to page @Number, or drag it where you want it.</p>
+            <button type="button" disabled="@(slides.All(s => Editor.PagesWith(s.Slide.Id).Count > 0))"
+                    @onclick="() => Do(() => Editor.AddRemaining())">Add all not used yet</button>
+        }
+        else if (known.Count == 0)
+        {
+            <p class="sp-hint">@(Files is null ? $"The documents folder ({Editor.Workspace.Root}) has no other document." : "Choose a file to see its slides.")</p>
+        }
+    </div>
+    <div class="sp-choose-slides">
+        @foreach (var (slide, picture, number) in slides)
+        {
+            var pages = Editor.PagesWith(slide.Id);
+            <button type="button" @key="slide.Id" class="@(pages.Count > 0 ? "used" : "")" draggable="true" data-source-slide="@slide.Id"
+                    title="@slide.Title" @onclick="() => Do(() => Editor.AddFromSource(slide.Id))">
+                <span class="sp-preview">@((MarkupString)picture)</span>
+                <span class="sp-caption-line">@number · @slide.Title</span>
+                @if (pages.Count > 0)
+                {
+                    <span class="sp-used">✓ on page @string.Join(", ", pages)</span>
+                }
+            </button>
+        }
+    </div>
+</aside>
+
+@code {
+    /// <summary>Changes at every render of the parent, so that the panel is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+    /// <summary>Runs an action after the text being edited has been stored.</summary>
+    [Parameter, EditorRequired] public Func<Action, Task> Do { get; set; } = default!;
+
+    private DocumentSession? drawn;
+    private List<(Slide Slide, string Picture, int Number)> slides = [];
+    private IReadOnlyList<string> known = [];
+    private (DocumentSession?, DocumentSession?, long)? listed;
+
+    private IFileDialogs? Files => (IFileDialogs?)Services.GetService(typeof(IFileDialogs));
+
+    private int Number => Editor.Session.Story.Slides.TakeWhile(s => s.Id != Editor.Slide.Id).Count() + 1;
+
+    /// <summary>
+    /// The pictures of the slides are made once for each reading of the document, and the documents offered are looked
+    /// for only after a change: this runs at every movement of the pointer.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        var source = Editor.SourceDocument;
+        var state = ((DocumentSession?)Editor.Session, source, Editor.Session.Version);
+        if (listed != state)
+        {
+            listed = state;
+            known = Editor.KnownDocuments(Files is not null);
+        }
+        if (ReferenceEquals(source, drawn)) return;
+        drawn = source;
+        slides = source is null ? [] : [.. source.Story.Slides.Select((s, i) =>
+            (s, Markup.Thumbnail(source, StoryPoint.Animation.Timeline.Static(s), "import-" + s.Id), i + 1))];
+    }
+
+    private static bool Same(string a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The name of the document, with its folder when two have the same name.</summary>
+    private static string Name(string path, IReadOnlyList<string> all)
+    {
+        var name = Path.GetFileName(path);
+        return all.Count(p => Same(Path.GetFileName(p), name)) < 2 ? name : $"{name} ({Path.GetFileName(Path.GetDirectoryName(path))})";
+    }
+
+    private void Pick(ChangeEventArgs e)
+    {
+        if (e.Value is string { Length: > 0 } path) Editor.ChooseSource(path);
+    }
+
+    private async Task Browse()
+    {
+        if (Files is { } dialogs && await Editor.Choose(() => dialogs.OpenDocument(Editor.StartFolder())) is { } path)
+            Editor.ChooseSource(path);
+    }
+}

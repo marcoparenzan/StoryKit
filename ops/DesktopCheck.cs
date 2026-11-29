@@ -397,11 +397,17 @@ try
         await Footer("Create");
         await DiscardChanges(); await page.WaitForTimeoutAsync(600);
         await Toolbar("Import slides…"); await page.WaitForTimeoutAsync(600);
-        await page.Locator(".sp-dialog button:text-is('Choose file…')").ClickAsync();
+        await page.Locator(".sp-source-panel button:text-is('Choose file…')").ClickAsync();
         if (await Answer(other) is null) return false;
-        await Press(".sp-dialog button:text-is('All')");
-        await Footer("Import 2 slides");
+        await Press(".sp-source-panel .sp-choose-slides button >> nth=0");
+        await page.Locator(".sp-source-panel .sp-choose-slides button").Nth(1)
+            .DragToAsync(page.Locator(".sp-stage"));
+        await page.WaitForTimeoutAsync(800);
         var copies = await page.Locator("svg.sp-canvas > g > g[data-id]").CountAsync();
+        await Press("svg.sp-canvas > g > g[data-id] >> nth=0");
+        await Press("svg.sp-canvas > g > g[data-id] >> nth=1");
+        await Press(".sp-source-panel button[title='Close the panel']");
+        await page.Keyboard.PressAsync("Control+a"); await page.WaitForTimeoutAsync(600);
         await Press(".sp-properties button:text-is('Update from original')");
         var status = await Status();
         await Shot("43-desktop-composed");

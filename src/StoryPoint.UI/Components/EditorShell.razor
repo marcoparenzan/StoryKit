@@ -67,7 +67,8 @@
                 <button type="button" @onclick="() => Do(() => Editor.InsertLine(true))"><Icon Name="arrow" />Arrow</button>
                 <button type="button" @onclick="() => Do(Editor.InsertCode)"><Icon Name="code" />Code</button>
                 <label class="sp-file"><Icon Name="image" />Image…<InputFile OnChange="InsertImage" accept="image/png,image/jpeg,image/gif,image/webp" @key="imageInput" /></label>
-                <button type="button" disabled="@(!Editor.HasSlide)" title="Copy slides of another document onto this one" @onclick="() => ShowImportSlides(null)"><Icon Name="slides" />Import slides…</button>
+                <button type="button" disabled="@(!Editor.HasSlide)" class="@(Editor.ShowsImport ? "on" : "")" aria-pressed="@(Editor.ShowsImport ? "true" : "false")"
+                        title="Show the slides of another document, to copy them onto this one" @onclick="ToggleImport"><Icon Name="slides" />Import slides…</button>
                 <span class="sp-separator"></span>
                 <select aria-label="Arrange" value="" disabled="@(Editor.Selection.Count == 0)" @onchange="Arrange" @key="@($"arrange-{arrangeCount}")">
                     <option value="" disabled selected>Arrange…</option>
@@ -145,7 +146,7 @@
     @if (Editor.Mode == EditorMode.Slide)
     {
         <PropertyBar Do="Do" Format="FormatText" Paragraph="FormatParagraph" ToggleFormat="Toggle" EditCode="() => Show(Dialog.Code)"
-                 RunCode="id => RunScript(() => Editor.RunCode(id))" ChooseOriginal="id => ShowImportSlides(id)" />
+                 RunCode="id => RunScript(() => Editor.RunCode(id))" ChooseOriginal="ChooseOriginal" />
 
         <div class="sp-main">
             <nav class="sp-thumbnails" aria-label="Slides">
@@ -186,6 +187,10 @@
         <PageView Revision="++revision" EditBorder="() => Show(Dialog.Border)" />
     }
     </div>
+    @if (Editor.ShowsImport && Editor.Mode == EditorMode.Slide)
+    {
+        <SourcePanel Revision="++revision" Do="Do" />
+    }
     @if (chatOpen)
     {
         <ChatPanel Revision="++revision" Run="Ask" Close="() => chatOpen = false" OpenPowerPoint="ShowPowerPoint" />
@@ -395,8 +400,8 @@
             <NewPagesDialog Close="CloseDialog" Chosen="CreatePages" />
             break;
 
-        case Dialog.ImportSlides:
-            <ImportSlidesDialog Close="CloseDialog" Replacing="@replacing" />
+        case Dialog.Original:
+            <OriginalDialog Close="CloseDialog" Replacing="@replacing" />
             break;
 
         case Dialog.LayOut:
@@ -427,7 +432,7 @@
 </div>
 
 @code {
-    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation, Animations, Scripts, PowerPoint, NotSaved, ReplaceFolder, NewPages, ImportSlides, LayOut }
+    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation, Animations, Scripts, PowerPoint, NotSaved, ReplaceFolder, NewPages, Original, LayOut }
 
     /// <summary>What the editing surface contains and which text is selected.</summary>
     public sealed record EditorState(EditedParagraph[] Paragraphs, TextRange? Range);
@@ -785,14 +790,26 @@
 
     // ───── copied slides and hidden objects ─────
 
-    /// <summary>The copy whose original is being chosen; null while new slides are imported.</summary>
-    private string? replacing;
+    /// <summary>The copy whose original is being chosen.</summary>
+    private string replacing = "";
 
-    private Task ShowImportSlides(string? copy)
+    private Task ChooseOriginal(string copy)
     {
         replacing = copy;
-        return Show(Dialog.ImportSlides);
+        return Show(Dialog.Original);
     }
+
+    private Task ToggleImport() => Do(() =>
+    {
+        if (Editor.ShowsImport) Editor.CloseImport();
+        else Editor.ShowImport(Files is not null);
+    });
+
+    /// <summary>A slide of the panel dropped on the canvas.</summary>
+    public sealed record DroppedSlide(string Slide, double X, double Y);
+
+    [JSInvokable]
+    public Task OnDropSlide(DroppedSlide dropped) => Handle(() => { }, () => Do(() => Editor.AddFromSource(dropped.Slide, new Vec(dropped.X, dropped.Y))));
 
     private async Task CreatePages((PageFormat Format, Size Size) chosen)
     {

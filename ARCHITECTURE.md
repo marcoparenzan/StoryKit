@@ -87,7 +87,11 @@ kind of object, so moving, resizing, ordering, borders, undo, presentation and e
 copy is stored inside the object, with its own ids and no styles; the validator checks it as a document of its own
 without styles, so a copy that depends on its surroundings cannot be stored. Its files are resources of the document.
 `SlideSource` remembers the original; it is read only when the person asks, never on opening, and never from a
-network path. `SlideArrangement` computes grid and flow positions with the page layout engine.
+network path. `SlideArrangement` computes grid and flow positions with the page layout engine, and the free place
+for a slide added by itself. The chosen source document is state of the editor, so the panel keeps it between
+sheets; it is read again when its file changes. `RecentDocuments` keeps the paths used lately in a local file. A
+slide dragged from the panel is dropped through a small browser interop that only turns the point into slide
+coordinates.
 
 ## An assistant turn
 

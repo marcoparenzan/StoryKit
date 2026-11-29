@@ -341,6 +341,133 @@ public class CopiedSlideTests(RenderingFixture fixture) : IClassFixture<Renderin
     }
 
     [Fact]
+    public void Slides_added_one_at_a_time_fill_the_page_and_are_marked_as_used()
+    {
+        var editor = Editor();
+        Directory.CreateDirectory(editor.Workspace.Root);
+        var path = editor.Workspace.PathOf("source", PackageKind.Zip);
+        var source = Source(path);
+        editor.NewPages(PageFormat.A4, PageSizes.Of(PageFormat.A4));
+        editor.ShowImport(anyPlace: false);
+        Assert.True(editor.ShowsImport);
+        Assert.True(editor.ChooseSource(path), editor.Message);
+        var first = source.Story.Slides.First().Id;
+
+        Assert.True(editor.AddFromSource(first), editor.Message);
+        Assert.True(editor.AddFromSource("tall"), editor.Message);
+        Assert.True(editor.AddFromSource(first), editor.Message);
+
+        var copies = Copies(editor);
+        var sheet = editor.Slide.Size;
+        Assert.Equal([copies[2].Id], editor.Selection);
+        // The longer sides match; two beside each other from the top left, the third below the first.
+        Assert.Equal(copies[0].Frame.Width, copies[1].Frame.Height, 2);
+        Assert.Equal(copies[0].Frame.Width, copies[2].Frame.Width, 2);
+        Assert.Equal(copies[0].Frame.Y, copies[1].Frame.Y);
+        Assert.True(copies[1].Frame.X > copies[0].Frame.Right);
+        Assert.Equal(copies[0].Frame.X, copies[2].Frame.X);
+        Assert.True(copies[2].Frame.Y > copies[0].Frame.Bottom);
+        Assert.All(copies, c => Assert.True(c.Frame.Right <= sheet.Width && c.Frame.Bottom <= sheet.Height, c.Frame.ToString()));
+        Assert.False(Geometry.Shapes.Intersects(copies[2].Frame, copies[1].Frame));
+        Assert.Single(editor.Session.Story.Resources);
+        Assert.Equal([1], editor.PagesWith("tall"));
+
+        editor.AddSlide();
+        Assert.True(editor.AddFromSource("tall", new Geometry.Vec(10, 800)), editor.Message);
+        var dropped = Copies(editor).Single();
+        // Under the pointer, but kept on the page.
+        Assert.Equal(0, dropped.Frame.X);
+        Assert.Equal(sheet.Height, dropped.Frame.Bottom, 2);
+        Assert.Equal([1, 2], editor.PagesWith("tall"));
+        Assert.Equal([1], editor.PagesWith(first));
+
+        editor.Undo();
+        Assert.Empty(editor.Slide.Objects);
+    }
+
+    [Fact]
+    public void A_full_page_says_so_and_the_slides_not_used_yet_can_be_added_together()
+    {
+        var editor = Editor();
+        var path = Path.Combine(TestData.NewTemporaryFolder(), "source.storypoint");
+        Source(path);
+        editor.NewPages(PageFormat.A5, PageSizes.Of(PageFormat.A5));
+        editor.ShowImport(anyPlace: true);
+        Assert.True(editor.ChooseSource(path), editor.Message);
+        for (var i = 0; i < 12; i++) Assert.True(editor.AddFromSource("tall"), editor.Message);
+        Assert.Contains("no free room", editor.Message);
+
+        editor.AddSlide();
+        Assert.True(editor.AddRemaining(), editor.Message);
+
+        Assert.Equal("Opening", Copies(editor).Single().Content.Title);
+        Assert.False(editor.AddRemaining());
+    }
+
+    [Fact]
+    public void The_panel_reads_a_document_again_after_it_is_saved()
+    {
+        var editor = Editor();
+        var path = Path.Combine(TestData.NewTemporaryFolder(), "source.storypoint");
+        var source = Source(path);
+        editor.NewPages(PageFormat.A4, PageSizes.Of(PageFormat.A4));
+        Assert.True(editor.ChooseSource(path), editor.Message);
+
+        Run(source, new SetText("words", RichText.Plain("Saved later")));
+        source.Save(path, PackageKind.Zip, overwrite: true);
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(5));
+        Assert.True(editor.AddFromSource(source.Story.Slides.First().Id), editor.Message);
+
+        Assert.Equal("Saved later", ((TextObject)Copies(editor).Single().Content.Objects[0]).Body.PlainText);
+    }
+
+    [Fact]
+    public void Documents_used_before_are_offered_again_and_the_panel_opens_on_the_one_of_the_copies()
+    {
+        var folder = TestData.NewTemporaryFolder();
+        var list = Path.Combine(folder, "recent.txt");
+        EditorController Window() => new(new Workspace(Path.Combine(folder, "documents")), recent: new RecentDocuments(list));
+        var story = Path.Combine(folder, "story.storypoint");
+        var other = Path.Combine(folder, "other.storypoint");
+        var source = Source(story);
+        Source(other);
+
+        var first = Window();
+        Assert.True(first.OpenPath(other), first.Message);
+        // The open document is not offered to itself.
+        Assert.Empty(first.KnownDocuments(anyPlace: true));
+        first.NewPages(PageFormat.A4, PageSizes.Of(PageFormat.A4));
+        first.ShowImport(anyPlace: true);
+        Assert.Equal(other, first.SourceDocument!.Location);
+        Assert.True(first.ChooseSource(story), first.Message);
+        Assert.True(first.AddFromSource(source.Story.Slides.First().Id), first.Message);
+        var pages = Path.Combine(folder, "pages.storypoint");
+        Assert.True(first.SaveTo(pages, PackageKind.Zip), first.Message);
+        Assert.True(first.ChooseSource(other), first.Message);
+
+        // Another day: the list is read from its file.
+        var second = Window();
+        Assert.True(second.OpenPath(pages), second.Message);
+        second.ShowImport(anyPlace: true);
+
+        Assert.Equal(story, second.SourceDocument!.Location);
+        Assert.Equal([other, story], second.KnownDocuments(anyPlace: true));
+        // A browser is offered only what is in the documents folder.
+        Assert.Empty(second.KnownDocuments(anyPlace: false));
+    }
+
+    [Fact]
+    public void A_free_place_is_found_from_the_top_and_left()
+    {
+        var surface = new Size(100, 100);
+
+        Assert.Equal(new Rect(5, 5, 40, 20), SlideArrangement.FreeSpot(surface, [], new Size(40, 20), 5, 2));
+        Assert.Equal(new Rect(47, 5, 40, 20), SlideArrangement.FreeSpot(surface, [new Rect(5, 5, 40, 20)], new Size(40, 20), 5, 2));
+        Assert.Equal(new Rect(5, 27, 90, 20), SlideArrangement.FreeSpot(surface, [new Rect(5, 5, 40, 20)], new Size(90, 20), 5, 2));
+        Assert.Null(SlideArrangement.FreeSpot(surface, [new Rect(5, 5, 90, 90)], new Size(10, 10), 5, 2));
+    }
+
+    [Fact]
     public void The_pdf_has_one_sheet_per_slide_at_real_size_without_hidden_objects()
     {
         var (editor, _, _) = Composed();
