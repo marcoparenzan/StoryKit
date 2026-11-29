@@ -16,6 +16,7 @@ Later decisions override earlier documents, including `Prompt-completo.md`.
 | 2026-11-28 | Desktop target framework (consequence of D5). | `StoryPoint.Desktop` targets `net11.0-windows10.0.19041.0`, which MAUI requires: a single target, no multi-targeting. All other projects stay on `net11.0`. |
 | 2026-11-29 | Free composition in XY is **another document**, not a mode of the page view: slides of paper size into which slides of other documents are imported. | The page view keeps flow and grid. Copied slides are objects of a slide. |
 | 2026-11-29 | Imported slides are **copies with "Update from original"** ("la terza è perfetta"), not live links. | The document is self-contained and remembers the original. |
+| 2026-11-29 | The tool for developing ideas in a tree of conversations is **a separate application, StoryWords**, with the same style, technology and assistant. | [Proposal](storywords/PROPOSAL.md), waiting for approval. |
 
 The same file has Azure Speech settings: only its `AzureSpeech` section is read, for speech input.
 

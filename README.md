@@ -29,6 +29,7 @@ dotnet run --project src/StoryPoint.Desktop
 | [docs/format/FORMAT.md](docs/format/FORMAT.md) | The YAML document format, with a [sample](docs/format/sample/story.yaml) |
 | [ROADMAP.md](ROADMAP.md) · [OPENPOINTS.md](OPENPOINTS.md) | What is done, what is missing, what is not tested |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Owner decisions that override earlier documents |
+| [docs/storywords/PROPOSAL.md](docs/storywords/PROPOSAL.md) | StoryWords, a second application to develop ideas: proposal |
 | [Prompt-completo.md](Prompt-completo.md) | Requirements (Italian) |
 | [AGENT-PROMPT.md](AGENT-PROMPT.md) · [docs/PROPOSAL.md](docs/PROPOSAL.md) | Working method and the approved proposal |
 
