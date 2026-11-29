@@ -174,6 +174,8 @@ public class PictureTests
         var drawing = editor.DrawPictures(editor.Chat[^1]);
         Assert.True(editor.IsDrawing);
         Assert.Equal((2, 2), editor.DrawingProgress);
+        Assert.Equal([PictureStatus.Done, PictureStatus.Drawing], editor.DrawingSeries.Select(p => p.Status));
+        Assert.NotNull(editor.DrawingRemaining);
         editor.StopDrawing();
         await drawing;
 

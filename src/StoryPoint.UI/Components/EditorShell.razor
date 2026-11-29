@@ -189,6 +189,14 @@
         {
             <span class="sp-badge" title="Save under another name, or close the other window first">open in another window</span>
         }
+        @if (Editor.IsDrawing || Editor.AssistantBusy)
+        {
+            @* Visible also while the assistant is closed. *@
+            <button type="button" class="sp-working" title="Show the assistant" @onclick="() => chatOpen = true">
+                <span class="sp-spinner" aria-hidden="true"></span>
+                @(Editor.IsDrawing ? $"Drawing picture {Editor.DrawingProgress.Current} of {Editor.DrawingProgress.Total}" : "The assistant is working")
+            </button>
+        }
         <span class="sp-message @(Editor.MessageIsError ? "error" : "")" role="status">@Editor.Message</span>
         <span class="sp-spacer"></span>
         <span class="sp-group" role="group" aria-label="Views">

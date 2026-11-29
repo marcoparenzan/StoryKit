@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Diagnostics;
 using StoryPoint.AI;
 
 namespace StoryPoint.UI;
@@ -33,6 +35,16 @@ public sealed partial class EditorController
     public bool AssistantBusy => asking is not null;
     /// <summary>What the assistant is doing right now.</summary>
     public string? AssistantActivity { get; private set; }
+    /// <summary>What it has done in the answer in progress, oldest first.</summary>
+    public ImmutableArray<string> AssistantSteps { get; private set; } = [];
+    /// <summary>The words of the answer that have arrived so far.</summary>
+    public string AssistantDraftText { get; private set; } = "";
+    /// <summary>How long the answer in progress has been going on.</summary>
+    public TimeSpan AssistantElapsed => asking is null ? TimeSpan.Zero : Stopwatch.GetElapsedTime(askedAt);
+    private long askedAt, progressShownAt;
+
+    /// <summary>Raised often while an answer is written; <see cref="Changed"/> is raised only at its steps.</summary>
+    public event Action? Progressed;
     public string? AssistantUnavailable => assistant is null ? "No assistant is configured." : assistant.Assistant.Unavailable;
     public string AssistantName => assistant?.Assistant.Name ?? "";
 
@@ -59,15 +71,22 @@ public sealed partial class EditorController
         chat.Add(new ChatEntry(true, message));
         using var cancellation = asking = new CancellationTokenSource();
         AssistantActivity = "Thinking";
+        (AssistantSteps, AssistantDraftText, askedAt) = ([], "", Stopwatch.GetTimestamp());
         Notify();
         try
         {
             var (story, version) = (session.Story, session.Version);
-            var result = await assistant!.RunAsync(story, version, context, history, message, activity =>
+            var result = await assistant!.RunAsync(story, version, context, history, message, step =>
             {
-                AssistantActivity = activity;
+                if (!ReferenceEquals(asking, cancellation)) return;
+                // A tool takes no time: after it the model thinks again.
+                AssistantSteps = AssistantSteps.Add(step);
+                AssistantActivity = "Thinking";
                 Notify();
-            }, cancellation.Token);
+            }, cancellation.Token, arrived =>
+            {
+                if (ReferenceEquals(asking, cancellation)) Show(arrived);
+            });
             // Another document was opened meanwhile: the answer is about one that is gone.
             if (!ReferenceEquals(session, Session)) return;
 
@@ -102,8 +121,28 @@ public sealed partial class EditorController
         {
             if (ReferenceEquals(asking, cancellation)) asking = null;
             AssistantActivity = null;
+            (AssistantSteps, AssistantDraftText) = ([], "");
             Notify();
         }
+    }
+
+    private void Show(ReplyEvent arrived)
+    {
+        switch (arrived)
+        {
+            case ReplyText text:
+                AssistantDraftText += text.Added;
+                AssistantActivity = "Writing the answer";
+                break;
+            case ReplyToolRequest request:
+                var what = request.Tool == "request_pictures" ? "Writing the picture descriptions" : "Preparing a change";
+                AssistantActivity = request.Characters > 0 ? $"{what} ({request.Characters:N0} characters)" : what;
+                break;
+        }
+        // Pieces arrive many times a second: showing a few of those states is enough.
+        if (Stopwatch.GetElapsedTime(progressShownAt) < TimeSpan.FromMilliseconds(150)) return;
+        progressShownAt = Stopwatch.GetTimestamp();
+        Progressed?.Invoke();
     }
 
     public void StopAssistant() => asking?.Cancel();

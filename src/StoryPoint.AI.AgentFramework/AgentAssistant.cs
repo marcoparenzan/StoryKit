@@ -1,8 +1,10 @@
 using System.ClientModel;
+using System.Text;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using OpenAI;
+using OpenAI.Responses;
 
 namespace StoryPoint.AI.AgentFramework;
 
@@ -31,12 +33,50 @@ public sealed class AgentAssistant : IAssistant
     public string Name { get; }
 
     public async Task<AssistantReply> ReplyAsync(string instructions, IReadOnlyList<ChatTurn> conversation, IReadOnlyList<AITool> tools,
-        CancellationToken cancellationToken)
+        Action<ReplyEvent>? events, CancellationToken cancellationToken)
     {
         var agent = new ChatClientAgent(client, instructions: instructions, name: "StoryPoint", tools: [.. tools]);
         var messages = conversation.Select(t => new ChatMessage(t.FromUser ? ChatRole.User : ChatRole.Assistant, t.Text)).ToList();
-        var response = await agent.RunAsync(messages, cancellationToken: cancellationToken);
+        // Streamed, so that the person sees something while the model writes.
+        var updates = new List<AgentResponseUpdate>();
+        var requests = new ToolRequests();
+        await foreach (var update in agent.RunStreamingAsync(messages, cancellationToken: cancellationToken))
+        {
+            updates.Add(update);
+            if (events is null) continue;
+            if (update.Text is { Length: > 0 } words) events(new ReplyText(words));
+            if (requests.Read(update) is { } writing) events(writing);
+        }
+        var response = updates.ToAgentResponse();
         return new AssistantReply(response.Text, response.Usage?.InputTokenCount ?? 0, response.Usage?.OutputTokenCount ?? 0);
+    }
+
+    /// <summary>
+    /// Follows the requests to tools while they are written. Only the Responses interface tells about them before they
+    /// are complete; with any other, nothing is reported.
+    /// </summary>
+    private sealed class ToolRequests
+    {
+        private readonly Dictionary<string, (string Tool, int Characters)> written = new(StringComparer.Ordinal);
+
+        public ReplyToolRequest? Read(AgentResponseUpdate update)
+        {
+            var raw = (update.RawRepresentation as ChatResponseUpdate)?.RawRepresentation;
+#pragma warning disable OPENAI001
+            switch (raw)
+            {
+                case StreamingResponseOutputItemAddedUpdate { Item: FunctionCallResponseItem call }:
+                    written[call.Id] = (call.FunctionName, 0);
+                    return new ReplyToolRequest(call.FunctionName, 0);
+                case StreamingResponseFunctionCallArgumentsDeltaUpdate more when written.TryGetValue(more.ItemId, out var so):
+                    var now = (so.Tool, so.Characters + Encoding.UTF8.GetCharCount(more.Delta.ToMemory().Span));
+                    written[more.ItemId] = now;
+                    return new ReplyToolRequest(now.Tool, now.Item2);
+                default:
+                    return null;
+            }
+#pragma warning restore OPENAI001
+        }
     }
 }
 

@@ -23,15 +23,17 @@ public sealed class AssistantTurn(IAssistant assistant, IReadOnlyList<string> fo
     public IAssistant Assistant => assistant;
 
     /// <param name="version">The version of the document the changes are based on.</param>
+    /// <param name="progress">Told each thing a tool does, as it happens.</param>
+    /// <param name="events">Told what arrives from the model while it is answering.</param>
     public async Task<TurnResult> RunAsync(Story story, long version, AssistantContext context, IReadOnlyList<ChatTurn> history,
-        string message, Action<string>? progress, CancellationToken cancellationToken)
+        string message, Action<string>? progress, CancellationToken cancellationToken, Action<ReplyEvent>? events = null)
     {
         var draft = new AssistantDraft(story, textOverflows);
         var canDraw = pictures is { Unavailable: null };
         var tools = new StoryTools(draft, context, fonts, progress, canDraw).All();
         List<ChatTurn> conversation = [.. history.TakeLast(HistoryLimit), new ChatTurn(true, message)];
 
-        var reply = await assistant.ReplyAsync(Instructions(story, context, canDraw), conversation, tools, cancellationToken);
+        var reply = await assistant.ReplyAsync(Instructions(story, context, canDraw), conversation, tools, events, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
         var commands = draft.Commands;

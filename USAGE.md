@@ -32,8 +32,22 @@ system and no Node is needed.
    dotnet run --project src/StoryPoint.Desktop
    ```
 
-It runs from the build output; there is no installer. It needs the .NET 11 runtime and the WebView2 runtime that
-Windows 11 includes. It is not part of `StoryPoint.slnx`, so that the rest builds without the workload.
+That runs it from the build output. It needs the .NET 11 runtime and the WebView2 runtime that Windows 11 includes.
+It is not part of `StoryPoint.slnx`, so that the rest builds without the workload.
+
+#### In the Start menu
+
+From the repository root, with StoryPoint closed:
+
+```text
+dotnet run --file ops/Install.cs
+```
+
+This installs it for the current user, without an administrator: the program in
+`%LOCALAPPDATA%\Programs\StoryPoint` and **StoryPoint**, with its icon, in the Start menu (from there it can be
+pinned to Start or to the task bar). **Run the same command to update it**: the installed copy does not follow the
+sources. `dotnet run --file ops/Install.cs -- --uninstall` removes it; documents, settings and recovery copies stay.
+What is replaced or removed goes to `D:\Dev\BuildArtifacts\trash`.
 
 It reads the settings below from **user secrets** (shared with the server) and **environment variables**; it has no
 `appsettings.json`. It uses the same document and recovery folders as the server.
@@ -51,7 +65,7 @@ with unsaved changes asks first.
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `StoryPoint:Workspace` (`StoryPoint__Workspace`) | Folder of the documents: the browser opens and saves only there, the desktop dialogs start there | `Documents\StoryPoint` |
+| `StoryPoint:Workspace` (`StoryPoint__Workspace`) | Folder of the documents: the browser opens and saves only there, the desktop dialogs start there | `%USERPROFILE%\StoryPoint` |
 | `StoryPoint:Recovery` (`StoryPoint__Recovery`) | Folder for copies of unsaved work | `%LOCALAPPDATA%\StoryPoint\recovery` |
 | `Urls` | Address of the server | `http://localhost:5210` |
 
@@ -274,6 +288,8 @@ Open **✦ Assistant**. Write what you want; Enter sends, Shift+Enter starts a n
   see the code and agree as for any run.
 - It can offer a PowerPoint export (you choose the options). It cannot import files: insert picture files with
   **Image…**.
+- While it works, the chat shows what it is doing, the time passed, the last things done and the words of the answer
+  as they arrive. The status bar shows that it is working also when the chat is closed. **Stop** changes nothing.
 - The conversation lasts as long as the window and the document; it is not saved.
 
 ### Pictures
@@ -284,9 +300,11 @@ With an image model configured, ask for example "Draw this story as black and wh
    style. Nothing is drawn yet; open "picture(s) proposed" to read the descriptions.
 2. Press **Generate N picture(s)**. **Each picture is a paid request** to the image service, which receives the
    description; one can take up to a minute.
-3. Every picture is placed on its slide as it arrives, behind the other objects but over a picture that already fills
-   the slide (which stays underneath); one undo step each. **Stop** keeps those
-   already drawn. What failed can be generated again with the same button.
+3. The chat lists the slides of the series with their state and time, a progress bar and, after the first picture,
+   the time left. Click a name to see its slide.
+4. Every picture is placed on its slide as it arrives, behind the other objects but over a picture that already fills
+   the slide (which stays underneath); one undo step each. **Stop** keeps those already drawn. What failed can be
+   generated again with the same button.
 
 Drawing a slide again replaces the picture made before; pictures you inserted yourself stay.
 - The conversation lasts as long as the window and the document; it is not saved.
@@ -313,7 +331,9 @@ status bar shows its name (point at it to see the whole path), and every save sa
 | Export | PDF and PowerPoint ask where to save | The file is downloaded |
 
 **Save** (Ctrl+S) writes where the document is. The dialogs start beside the open document, otherwise in the
-workspace (`Documents\StoryPoint`, which OneDrive may redirect).
+workspace: `%USERPROFILE%\StoryPoint`, a folder that is not synchronized. Earlier versions used
+`Documents\StoryPoint`; documents saved there stay there (open them from the desktop application, move them, or set
+`StoryPoint:Workspace`).
 
 - Opening or creating a document with unsaved changes asks first. There is no automatic save of the document itself.
 - A **recovery copy** of unsaved changes is kept apart from the document. If a window or the server ends before

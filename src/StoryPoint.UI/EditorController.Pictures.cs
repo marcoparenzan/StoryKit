@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Text;
 using StoryPoint.AI;
 using StoryPoint.Application;
@@ -6,6 +7,12 @@ using StoryPoint.Commands;
 using StoryPoint.Model;
 
 namespace StoryPoint.UI;
+
+public enum PictureStatus { Waiting, Drawing, Done, Failed }
+
+/// <summary>One picture of the series being drawn.</summary>
+/// <param name="Took">How long the service took, once it answered.</param>
+public sealed record PictureProgress(string SlideId, PictureStatus Status, string? Problem = null, TimeSpan? Took = null);
 
 /// <summary>
 /// Drawing the pictures the assistant proposed. It starts only when the person asks, because it costs money. Each
@@ -23,6 +30,26 @@ public sealed partial class EditorController
     public bool IsDrawing => drawing is not null;
     /// <summary>The series in progress: which picture, of how many.</summary>
     public (int Current, int Total) DrawingProgress { get; private set; }
+    /// <summary>The state of every picture of the series in progress.</summary>
+    public ImmutableArray<PictureProgress> DrawingSeries { get; private set; } = [];
+    private long seriesStartedAt, pictureStartedAt;
+    public TimeSpan DrawingElapsed => IsDrawing ? Stopwatch.GetElapsedTime(seriesStartedAt) : TimeSpan.Zero;
+    /// <summary>How long the picture being drawn has been waited for.</summary>
+    public TimeSpan PictureElapsed => IsDrawing ? Stopwatch.GetElapsedTime(pictureStartedAt) : TimeSpan.Zero;
+
+    /// <summary>The time the rest of the series should take, judging by the pictures already answered.</summary>
+    public TimeSpan? DrawingRemaining
+    {
+        get
+        {
+            var took = DrawingSeries.Where(p => p.Status == PictureStatus.Done && p.Took is not null).Select(p => p.Took!.Value.Ticks).ToList();
+            if (!IsDrawing || took.Count == 0) return null;
+            var each = TimeSpan.FromTicks((long)took.Average());
+            var waiting = DrawingSeries.Count(p => p.Status == PictureStatus.Waiting);
+            var current = DrawingSeries.Any(p => p.Status == PictureStatus.Drawing) ? each - PictureElapsed : TimeSpan.Zero;
+            return each * waiting + (current > TimeSpan.Zero ? current : TimeSpan.Zero);
+        }
+    }
 
     /// <summary>Raised with the error of a picture that could not be made, for the log of the host.</summary>
     public event Action<Exception>? PictureFailed;
@@ -40,16 +67,34 @@ public sealed partial class EditorController
         var errors = new List<string>();
         using var cancellation = drawing = new CancellationTokenSource();
         var made = 0;
+        DrawingSeries = [.. series.Select(p => new PictureProgress(p.SlideId, PictureStatus.Waiting))];
+        seriesStartedAt = pictureStartedAt = Stopwatch.GetTimestamp();
+
+        void Mark(int i, PictureStatus status, string? problem = null)
+        {
+            // The series may have been replaced when another document was opened.
+            if (!ReferenceEquals(drawing, cancellation)) return;
+            var took = status is PictureStatus.Done or PictureStatus.Failed ? Stopwatch.GetElapsedTime(pictureStartedAt) : (TimeSpan?)null;
+            DrawingSeries = DrawingSeries.SetItem(i, DrawingSeries[i] with { Status = status, Problem = problem, Took = took });
+            Notify();
+        }
+        void Fail(int i, string problem)
+        {
+            errors.Add($"Picture {i + 1}: {problem}");
+            Mark(i, PictureStatus.Failed, problem);
+        }
+
         try
         {
             for (var i = 0; i < series.Length; i++)
             {
                 var request = series[i];
                 DrawingProgress = (i + 1, series.Length);
-                Notify();
+                pictureStartedAt = Stopwatch.GetTimestamp();
+                Mark(i, PictureStatus.Drawing);
                 if (session.Story.FindSlide(request.SlideId) is not { } slide)
                 {
-                    errors.Add($"Picture {i + 1}: its slide no longer exists.");
+                    Fail(i, "its slide no longer exists.");
                     left = left.Remove(request);
                     continue;
                 }
@@ -60,17 +105,18 @@ public sealed partial class EditorController
                     var picture = await pictures!.GenerateAsync(request.Prompt, shape, cancellation.Token);
                     cancellation.Token.ThrowIfCancellationRequested();
                     if (!ReferenceEquals(session, Session)) return;
-                    if (Place(request, picture.Bytes) is { } problem) errors.Add($"Picture {i + 1}: {problem}");
+                    if (Place(request, picture.Bytes) is { } problem) Fail(i, problem);
                     else
                     {
                         made++;
                         left = left.Remove(request);
+                        Mark(i, PictureStatus.Done);
                     }
                 }
                 catch (PictureException e)
                 {
                     PictureFailed?.Invoke(e);
-                    errors.Add($"Picture {i + 1}: {e.Message}");
+                    Fail(i, e.Message);
                     if (e.StopsSeries) break;
                 }
             }
@@ -87,7 +133,7 @@ public sealed partial class EditorController
         }
         finally
         {
-            if (ReferenceEquals(drawing, cancellation)) drawing = null;
+            if (ReferenceEquals(drawing, cancellation)) (drawing, DrawingSeries) = (null, []);
             // The conversation is gone when another document was opened.
             if (ReferenceEquals(session, Session) && index < chat.Count && ReferenceEquals(chat[index], entry))
             {

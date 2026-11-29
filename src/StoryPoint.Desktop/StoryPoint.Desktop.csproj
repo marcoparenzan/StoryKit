@@ -12,6 +12,9 @@
     <SingleProject>true</SingleProject>
     <EnableDefaultCssItems>false</EnableDefaultCssItems>
     <ApplicationTitle>StoryPoint</ApplicationTitle>
+    <!-- The name Windows shows for the program, for example in the Task Manager. -->
+    <AssemblyTitle>StoryPoint</AssemblyTitle>
+    <Product>StoryPoint</Product>
     <ApplicationId>org.storypoint.desktop</ApplicationId>
     <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>

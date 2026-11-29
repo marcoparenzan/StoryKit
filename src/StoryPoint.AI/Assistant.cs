@@ -7,6 +7,16 @@ public sealed record ChatTurn(bool FromUser, string Text);
 
 public sealed record AssistantReply(string Text, long InputTokens = 0, long OutputTokens = 0);
 
+/// <summary>Something that arrived while the model was still answering.</summary>
+public abstract record ReplyEvent;
+
+/// <summary>More words of the answer.</summary>
+public sealed record ReplyText(string Added) : ReplyEvent;
+
+/// <summary>The model is writing a request to a tool, which can take long when there is much to write.</summary>
+/// <param name="Characters">How much of the request has arrived.</param>
+public sealed record ReplyToolRequest(string Tool, int Characters) : ReplyEvent;
+
 /// <summary>
 /// A language model that can call tools. Implemented by an orchestration adapter; the tools and the document do not
 /// know which framework or provider is behind it.
@@ -20,8 +30,9 @@ public interface IAssistant
     string Name { get; }
 
     /// <summary>Answers the last message of the conversation, calling tools as needed.</summary>
+    /// <param name="events">Told what arrives while answering; it may be called from any thread.</param>
     Task<AssistantReply> ReplyAsync(string instructions, IReadOnlyList<ChatTurn> conversation, IReadOnlyList<AITool> tools,
-        CancellationToken cancellationToken);
+        Action<ReplyEvent>? events, CancellationToken cancellationToken);
 }
 
 /// <summary>Used when no provider is configured: it explains what is missing.</summary>
@@ -31,5 +42,5 @@ public sealed class UnavailableAssistant(string reason) : IAssistant
     public string Name => "none";
 
     public Task<AssistantReply> ReplyAsync(string instructions, IReadOnlyList<ChatTurn> conversation, IReadOnlyList<AITool> tools,
-        CancellationToken cancellationToken) => throw new InvalidOperationException(reason);
+        Action<ReplyEvent>? events, CancellationToken cancellationToken) => throw new InvalidOperationException(reason);
 }

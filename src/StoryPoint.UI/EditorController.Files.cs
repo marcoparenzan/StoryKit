@@ -90,7 +90,7 @@ public sealed partial class EditorController
         try { return Directory.CreateDirectory(Workspace.Root).FullName; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         }
     }
 

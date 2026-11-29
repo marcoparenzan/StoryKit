@@ -267,7 +267,24 @@
     .sp-message-bubble ul { @apply mt-1 list-disc pl-5; }
     .sp-prompts { @apply mt-1 flex max-h-48 list-decimal flex-col gap-1.5 overflow-auto pl-5 text-xs; }
     .sp-prompts span { @apply block text-slate-600; }
-    .sp-busy { @apply flex flex-none items-center gap-2.5 text-faint; }
+    .sp-work { @apply border-accent flex flex-none flex-col gap-1.5 border-l-2 bg-slate-50 px-3 py-2; }
+    .sp-work-head { @apply flex items-center gap-2; }
+    .sp-work-head strong { @apply flex-1 font-semibold; }
+    .sp-time { @apply text-faint text-xs tabular-nums; }
+    .sp-work progress { @apply h-1.5 w-full; accent-color: var(--color-accent); }
+    .sp-steps { @apply text-faint list-decimal pl-5 text-xs; }
+    .sp-series { @apply flex max-h-56 list-none flex-col overflow-auto text-xs; }
+    .sp-series li { @apply flex items-baseline gap-2; }
+    .sp-series li button { @apply flex-1 truncate border-0 bg-transparent px-0 text-left hover:underline; }
+    .sp-series li span { @apply text-faint flex-none tabular-nums; }
+    .sp-series li[data-status='drawing'] { @apply font-semibold; }
+    .sp-series li[data-status='done'] span { @apply text-green-700; }
+    .sp-series li[data-status='failed'] span { @apply flex-initial text-red-700; }
+    .sp-draft { @apply text-slate-700; }
+    .sp-spinner { @apply border-accent inline-block size-3 flex-none animate-spin rounded-full border-2 border-t-transparent; }
+    @media (prefers-reduced-motion: reduce) { .sp-spinner { animation: none; } }
+    .sp-working { @apply flex items-center gap-1.5; }
+    .sp-status .sp-spinner { border-color: currentColor; border-top-color: transparent; }
     .sp-quick { @apply flex flex-wrap gap-1 px-3 pt-1.5; }
     .sp-chat-input { @apply flex items-end gap-1.5 px-3 pt-2 pb-3; }
     .sp-chat-input textarea { @apply flex-1 resize-y; }

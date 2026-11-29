@@ -37,10 +37,14 @@ public static class StoryPointHost
             configuration.AddInMemoryCollection(external.GetSection(section).AsEnumerable().Where(p => p.Value is not null));
     }
 
+    /// <summary>
+    /// Where documents are kept unless the settings say otherwise: a folder of the user profile. Not "Documents", which
+    /// Windows often moves into a synchronized folder such as OneDrive.
+    /// </summary>
     public static string WorkspaceFolder(IConfiguration configuration) =>
         configuration["StoryPoint:Workspace"] is { Length: > 0 } configured
             ? configured
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "StoryPoint");
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "StoryPoint");
 
     public static string RecoveryFolder(IConfiguration configuration) =>
         configuration["StoryPoint:Recovery"] is { Length: > 0 } configured

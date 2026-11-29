@@ -162,6 +162,12 @@ turn: request_pictures ─> proposals in the draft ─> chat entry ─> user pre
 The tool only records what to draw: spending money is the user's decision, like running code. The contract is in
 `AI`, the adapter in `AI.AgentFramework`.
 
+## Progress
+
+The answer is streamed. `IAssistant` reports `ReplyEvent`s (words, a tool request being written) and the tools report
+what they do; the controller keeps them as its state. Frequent pieces raise `Progressed`, which only the chat
+listens to, at most about seven times a second, so that the whole editor is not drawn again for every word.
+
 ## Speech
 
 ```text

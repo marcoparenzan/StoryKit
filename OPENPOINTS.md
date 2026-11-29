@@ -110,7 +110,10 @@
 
 ### Desktop application
 
-- Windows only. No installer, not signed; it needs the .NET 11 and WebView2 runtimes.
+- Windows only, not signed; it needs the .NET 11 and WebView2 runtimes.
+- `ops/Install.cs` installs from the sources on this computer (it uses `D:\Dev\BuildArtifacts`); there is no
+  package for other computers, no entry in the installed apps of Windows and no automatic update. The installation
+  takes about 320 MB, and every update moves the previous one to the trash folder.
 - The title band of MAUI is removed by relying on the names of two of its elements; check after updating MAUI.
 - While presenting in a window (not full screen), the window cannot be moved.
 - Moving the window by dragging, snap layouts, screens with scaling other than 100% and several screens were not
@@ -129,7 +132,11 @@
 - Pictures: consistency between them relies on the written style only (no reference images); quality and size are
   not chosen in the window; the cost is not shown; at most 40 proposals at a time; the proposals are lost with the
   conversation. Pictures are about 2 MB each, and a document with many of them makes every recovery copy large.
-- Answers appear when complete (no streaming); a turn can take tens of seconds.
+- A turn can take tens of seconds, much of it with only "Thinking" and the time: the model's reasoning is not
+  shown, and the service may deliver what it writes in bursts (in the real test the count of characters of a tool
+  request appeared only once).
+- A picture shows no partial image while it is drawn (the service offers it; not used). The canvas does not move to
+  the slide being drawn.
 - Each request sends the instructions, the state and about 35 tool declarations: roughly 11,000 to 25,000 tokens in
   the tests. There is no budget, no rate limit of its own and the `RateLimits` settings of the file are ignored.
 - The reasoning effort setting is not passed to the model.
@@ -161,8 +168,9 @@
 - The desktop application on Windows 10, with several windows or screens, with a real microphone, or by hand: it was
   driven by the desktop check on Windows 11, which types paths into the file dialogs. Replacing a file or a folder
   document through them, and choosing a PowerPoint file to import in the Windows picker.
-- The picture button of the chat in a browser, and a whole series with the real service (one picture was generated
-  by the real-service test; the rest with a simulated generator).
+- A series of several pictures with the real service (one picture at a time was generated with it, in a test and in
+  the browser; series with a simulated generator).
+- The progress of the assistant and of pictures in the desktop application with the real services.
 - Speech with a real microphone and a real voice, noise, long dictation, other languages than Italian, other
   browsers (they must resample the microphone to 16 kHz). Recognition was tried with a synthetic Italian voice.
 - PowerPoint files from other programs (LibreOffice, Google Slides, Keynote), from older versions, in the strict

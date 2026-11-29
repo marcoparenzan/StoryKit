@@ -88,16 +88,56 @@
         }
         @if (Editor.IsDrawing)
         {
-            <div class="sp-busy" role="status">
-                <span>Generating picture @Editor.DrawingProgress.Current of @Editor.DrawingProgress.Total… (it can take a minute each)</span>
-                <button type="button" @onclick="Editor.StopDrawing">Stop</button>
+            var done = Editor.DrawingSeries.Count(p => p.Status is PictureStatus.Done or PictureStatus.Failed);
+            <div class="sp-work sp-drawing">
+                <div class="sp-work-head">
+                    <span class="sp-spinner" aria-hidden="true"></span>
+                    <strong role="status">Drawing picture @Editor.DrawingProgress.Current of @Editor.DrawingProgress.Total</strong>
+                    <span class="sp-time">@Clock(Editor.DrawingElapsed)</span>
+                    <button type="button" @onclick="Editor.StopDrawing">Stop</button>
+                </div>
+                <progress max="@Editor.DrawingProgress.Total" value="@done" aria-label="Pictures answered"></progress>
+                <ol class="sp-series">
+                    @foreach (var picture in Editor.DrawingSeries)
+                    {
+                        <li data-status="@picture.Status.ToString().ToLowerInvariant()">
+                            <button type="button" title="Show the slide" @onclick="() => ShowSlide(picture.SlideId)">@SlideName(picture.SlideId)</button>
+                            <span>@Describe(picture)</span>
+                        </li>
+                    }
+                </ol>
+                <small class="sp-hint">
+                    Each picture appears on its slide as soon as it arrives; one can take a minute.
+                    @if (Editor.DrawingRemaining is { } left)
+                    {
+                        <text>About @Clock(left) left.</text>
+                    }
+                </small>
             </div>
         }
         @if (Editor.AssistantBusy)
         {
-            <div class="sp-busy" role="status">
-                <span>@Editor.AssistantActivity…</span>
-                <button type="button" @onclick="Editor.StopAssistant">Stop</button>
+            <div class="sp-work">
+                <div class="sp-work-head">
+                    <span class="sp-spinner" aria-hidden="true"></span>
+                    <strong role="status">@Editor.AssistantActivity…</strong>
+                    <span class="sp-time">@Clock(Editor.AssistantElapsed)</span>
+                    <button type="button" @onclick="Editor.StopAssistant">Stop</button>
+                </div>
+                @if (!Editor.AssistantSteps.IsEmpty)
+                {
+                    <ol class="sp-steps" aria-label="Done so far" start="@(Math.Max(Editor.AssistantSteps.Length - ShownSteps, 0) + 1)">
+                        @foreach (var step in Editor.AssistantSteps.TakeLast(ShownSteps))
+                        {
+                            <li>@step</li>
+                        }
+                    </ol>
+                }
+                @if (Editor.AssistantDraftText.Length > 0)
+                {
+                    <div class="sp-message-text sp-draft" aria-live="off">@Editor.AssistantDraftText</div>
+                }
+                <small class="sp-hint">The changes are applied together when the answer is complete.</small>
             </div>
         }
     </div>
@@ -140,7 +180,39 @@
 
     private ElementReference log;
     private IJSObjectReference? module;
-    private (int Count, string? Activity) shown;
+    private (int Count, string? Activity, int Steps, int Text) shown;
+    private const int ShownSteps = 6;
+    private ITimer? clock;
+
+    protected override void OnInitialized()
+    {
+        Editor.Progressed += Refresh;
+        // The elapsed times move also while nothing arrives.
+        clock = TimeProvider.System.CreateTimer(_ =>
+        {
+            if (Editor.AssistantBusy || Editor.IsDrawing) Refresh();
+        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private static string Clock(TimeSpan time) => time.TotalSeconds < 60
+        ? $"{(int)time.TotalSeconds} s"
+        : $"{(int)time.TotalMinutes} min {time.Seconds} s";
+
+    private string Describe(PictureProgress picture) => picture.Status switch
+    {
+        PictureStatus.Drawing => $"drawing… {Clock(Editor.PictureElapsed)}",
+        PictureStatus.Done => $"done in {Clock(picture.Took ?? TimeSpan.Zero)}",
+        PictureStatus.Failed => picture.Problem ?? "failed",
+        _ => "waiting",
+    };
+
+    private Task ShowSlide(string id) => Run(() =>
+    {
+        if (Editor.Session.Story.FindSlide(id) is not null) Editor.ShowSlide(id);
+        return Task.CompletedTask;
+    });
     private IJSObjectReference? microphone;
     private IJSObjectReference? capture;
     private DotNetObjectReference<ChatPanel>? self;
@@ -230,7 +302,8 @@
     {
         // The editor stops listening by itself after an error or the time limit.
         if (!Editor.IsListening && !toggling) await CloseMicrophone();
-        var now = (Editor.Chat.Count, Editor.AssistantActivity ?? (Editor.IsDrawing ? $"drawing {Editor.DrawingProgress.Current}" : null));
+        var now = (Editor.Chat.Count, Editor.IsDrawing ? $"drawing {Editor.DrawingProgress.Current}" : Editor.AssistantBusy ? "asking" : null,
+            Editor.AssistantSteps.Length, Editor.AssistantDraftText.Length / 80);
         if (now == shown) return;
         shown = now;
         try
@@ -267,6 +340,8 @@
 
     public async ValueTask DisposeAsync()
     {
+        Editor.Progressed -= Refresh;
+        clock?.Dispose();
         try
         {
             // Closing the chat closes the microphone.
