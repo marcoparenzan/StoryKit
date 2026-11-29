@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../StoryPoint.AI/StoryPoint.AI.csproj" />
-    <PackageReference Include="Microsoft.Agents.AI" Version="1.28.0" />
-    <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.28.0" />
+    <ProjectReference Include="../StoryKit.AI.AgentFramework/StoryKit.AI.AgentFramework.csproj" />
+    <Using Include="StoryKit.AI" />
+    <Using Include="StoryKit.AI.AgentFramework" />
   </ItemGroup>
 </Project>

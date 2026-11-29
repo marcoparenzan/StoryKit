@@ -52,7 +52,7 @@ public class RealAssistantTests(RenderingFixture fixture, ITestOutputHelper outp
         using var exporter = new PdfExporter(new PageRenderer(fixture.Renderer), fixture.Fonts);
         var result = exporter.Export(editor.Session.Story, editor.Session.Content);
         File.WriteAllBytes(Path.Combine(folder, name + ".pdf"), result.Bytes);
-        editor.Session.Save(Path.Combine(folder, name + ".storypoint"), Format.PackageKind.Zip, overwrite: true);
+        editor.Session.Save(Path.Combine(folder, name + ".storypoint"), PackageKind.Zip, overwrite: true);
         foreach (var warning in result.Warnings) output.WriteLine("pdf warning: " + warning);
     }
 

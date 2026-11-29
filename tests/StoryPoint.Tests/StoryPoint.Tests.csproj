@@ -16,5 +16,10 @@
     <ProjectReference Include="../../src/StoryPoint.Interop.Pptx/StoryPoint.Interop.Pptx.csproj" />
     <ProjectReference Include="../../src/StoryPoint.Speech.Azure/StoryPoint.Speech.Azure.csproj" />
   </ItemGroup>
-  <ItemGroup><Using Include="Xunit" /></ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="StoryKit.Packages" />
+    <Using Include="StoryKit.AI" />
+    <Using Include="StoryKit.AI.AgentFramework" />
+  </ItemGroup>
 </Project>

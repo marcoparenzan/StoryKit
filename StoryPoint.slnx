@@ -1,5 +1,12 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/StoryWords.Core/StoryWords.Core.csproj" />
+    <Project Path="src/StoryWords.UI/StoryWords.UI.csproj" />
+    <Project Path="src/StoryWords.Server/StoryWords.Server.csproj" />
+    <Project Path="src/StoryKit.Packages/StoryKit.Packages.csproj" />
+    <Project Path="src/StoryKit.AI/StoryKit.AI.csproj" />
+    <Project Path="src/StoryKit.AI.AgentFramework/StoryKit.AI.AgentFramework.csproj" />
+    <Project Path="src/StoryKit.UI/StoryKit.UI.csproj" />
     <Project Path="src/StoryPoint.Model/StoryPoint.Model.csproj" />
     <Project Path="src/StoryPoint.Format/StoryPoint.Format.csproj" />
     <Project Path="src/StoryPoint.Geometry/StoryPoint.Geometry.csproj" />
@@ -26,5 +33,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/StoryPoint.Tests/StoryPoint.Tests.csproj" />
+    <Project Path="tests/StoryWords.Tests/StoryWords.Tests.csproj" />
   </Folder>
 </Solution>

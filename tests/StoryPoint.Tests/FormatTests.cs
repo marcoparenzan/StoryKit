@@ -134,7 +134,7 @@ public class FormatTests
         var text = SampleText();
         Assert.Contains(from, text);
 
-        var error = Assert.Throws<StoryFormatException>(() => StoryYaml.Read(text.Replace(from, to)));
+        var error = Assert.Throws<DocumentFormatException>(() => StoryYaml.Read(text.Replace(from, to)));
 
         Assert.Contains(message, error.Message);
         Assert.Contains(id, error.Message);
@@ -158,7 +158,7 @@ public class FormatTests
         var text = SampleText();
         Assert.Contains(from, text);
 
-        var error = Assert.Throws<StoryFormatException>(() => StoryYaml.Read(text.Replace(from, to)));
+        var error = Assert.Throws<DocumentFormatException>(() => StoryYaml.Read(text.Replace(from, to)));
 
         Assert.Contains(message, error.Message);
         Assert.True(error.Line > 0, error.Message);
@@ -187,7 +187,7 @@ public class FormatTests
         Assert.True(result.Migrated);
         Assert.Equal("Old document", result.Story.Metadata.Title);
         Assert.Contains("formatVersion: 1", StoryYaml.Write(result.Story));
-        Assert.Throws<StoryFormatException>(() => StoryYaml.Read(old));
+        Assert.Throws<DocumentFormatException>(() => StoryYaml.Read(old));
     }
 
     [Theory]
@@ -205,7 +205,7 @@ public class FormatTests
             archive.CreateEntry(entryName);
         }
 
-        Assert.Throws<StoryFormatException>(() => PackageStore.Load(zip));
+        Assert.Throws<DocumentFormatException>(() => PackageStore.Load(zip));
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public class FormatTests
         var sample = Sample().Package;
         PackageStore.Save(sample with { Files = sample.Files.Add("zeros.bin", [.. new byte[1_000_000]]) }, zip, PackageKind.Zip);
 
-        Assert.Throws<StoryFormatException>(() => PackageStore.Load(zip, limits: new PackageLimits(MaxTotalBytes: 100_000)));
+        Assert.Throws<DocumentFormatException>(() => PackageStore.Load(zip, limits: new PackageLimits(MaxTotalBytes: 100_000)));
     }
 
     [Fact]
@@ -231,7 +231,7 @@ public class FormatTests
         Assert.Single(loaded.Warnings);
 
         File.Move(code, Path.Combine(TestData.NewTemporaryFolder(), "total.cs"));
-        Assert.Throws<StoryFormatException>(() => PackageStore.Load(folder));
+        Assert.Throws<DocumentFormatException>(() => PackageStore.Load(folder));
     }
 
     [Fact]
@@ -253,7 +253,7 @@ public class FormatTests
         var before = File.ReadAllBytes(zip);
 
         var broken = package with { Files = package.Files.Remove("resources/images/pixel.png") };
-        Assert.Throws<StoryFormatException>(() => PackageStore.Save(broken, zip, PackageKind.Zip));
+        Assert.Throws<DocumentFormatException>(() => PackageStore.Save(broken, zip, PackageKind.Zip));
 
         Assert.Equal(before, File.ReadAllBytes(zip));
         Assert.Single(Directory.GetFiles(Path.GetDirectoryName(zip)!));

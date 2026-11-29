@@ -2,7 +2,10 @@
 
 ## Projects
 
-All under `src/`, prefixed `StoryPoint.`; one test project, `tests/StoryPoint.Tests`.
+All under `src/`. Those of StoryPoint are prefixed `StoryPoint.` (tests in `tests/StoryPoint.Tests`). The
+repository also holds [StoryWords](docs/storywords/ARCHITECTURE.md) and the `StoryKit.*` projects both share: package
+files and YAML (`Packages`), the assistant contract and attachments (`AI`), its Azure AI Foundry adapter
+(`AI.AgentFramework`, where `AgentAssistant` and `FoundryAssistant` live), and the look (`UI`).
 
 | Project | Role | References |
 |---|---|---|
@@ -22,8 +25,8 @@ All under `src/`, prefixed `StoryPoint.`; one test project, `tests/StoryPoint.Te
 | `Scripting` | The `story` object model, runner contract, worker protocol, limited process | Commands, Format; CodeSharp |
 | `Scripting.CSharp` | C# for the CodeSharp contract (no StoryPoint reference) | CodeSharp; Roslyn |
 | `ScriptWorker` | The process that runs one script | Scripting, Scripting.CSharp; PySharp.CodeSharp |
-| `AI` | Assistant contract, tools, draft of a turn. No framework, no provider | Application, Rules, Layout, Scripting; Microsoft.Extensions.AI.Abstractions |
-| `AI.AgentFramework` | Microsoft Agent Framework orchestration and the Foundry adapter | AI; Microsoft.Agents.AI |
+| `AI` | Tools, draft of a turn, picture contract. No framework, no provider | Application, Rules, Layout, Scripting; StoryKit.AI |
+| `AI.AgentFramework` | The picture adapter of Azure AI Foundry | AI; StoryKit.AI.AgentFramework |
 | `Speech` | Recognizer and session contracts, audio format | — |
 | `Speech.Azure` | Azure AI Speech adapter | Speech; Microsoft.CognitiveServices.Speech |
 | `UI` | `EditorController`, Blazor components, small JavaScript modules | Application, Rendering, Rules, AI, Animation, Scripting, Speech |

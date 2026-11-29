@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../StoryPoint.Model/StoryPoint.Model.csproj" />
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <ProjectReference Include="../StoryKit.Packages/StoryKit.Packages.csproj" />
+    <Using Include="StoryKit.Packages" />
   </ItemGroup>
 </Project>

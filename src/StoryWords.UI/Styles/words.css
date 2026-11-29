@@ -1,0 +1,98 @@
+/*
+ * The look of StoryWords: the shared look with its own accent, and the tree, the conversation and the theme panel.
+ * The build compiles this file into _content/StoryWords.UI/words.css.
+ */
+@import "tailwindcss" source(none);
+/* The look shared with the other applications. */
+@import "../../StoryKit.UI/Styles/kit.css";
+
+/* Where utility classes may appear. */
+@source "../Components";
+@source "../wwwroot";
+@source "../../StoryKit.UI";
+
+/* The colour of this application, so that its window is told apart. */
+@theme {
+    --color-accent: var(--color-teal-700);
+    --color-accent-strong: var(--color-teal-800);
+    --color-accent-soft: var(--color-teal-50);
+    --color-accent-muted: var(--color-teal-100);
+    --color-accent-line: var(--color-teal-300);
+    --color-accent-bright: var(--color-teal-600);
+}
+
+@layer components {
+    .sw-body { @apply flex min-h-0 flex-1; }
+    .sp-spinner { @apply border-accent inline-block size-3 flex-none animate-spin rounded-full border-2 border-t-transparent; }
+    @media (prefers-reduced-motion: reduce) { .sp-spinner { animation: none; } }
+
+    .sp-list { @apply flex flex-col gap-1; }
+    .sp-list button { @apply flex w-full justify-between gap-3 py-1.5 text-left; }
+    .sp-list span { @apply text-faint; }
+
+    /* ───── start ───── */
+    .sw-welcome { @apply mx-auto flex w-[min(640px,100%)] flex-1 flex-col gap-6 overflow-auto p-6; }
+    .sw-welcome section { @apply flex flex-col gap-2 rounded-xs border border-line bg-white p-4; }
+    .sw-welcome form { @apply flex gap-2; }
+    .sw-welcome form input { @apply flex-1 py-1.5 text-[15px]; }
+
+    /* ───── tree ───── */
+    .sw-tree { @apply flex min-h-0 w-[300px] flex-none flex-col border-r border-line bg-white max-[1100px]:w-[230px]; }
+    .sw-filter { @apply flex gap-1.5 border-b border-line p-2; }
+    .sw-filter input { @apply min-w-0 flex-1; }
+    .sw-filter select { @apply w-32; }
+    .sw-actions { @apply flex flex-wrap items-center border-b border-line bg-slate-50 px-1 py-1; }
+    .sw-actions button { @apply border-transparent bg-transparent px-1; }
+    .sw-themes { @apply flex-1 overflow-auto py-1; }
+    .sw-theme { @apply flex items-center gap-0.5 border-l-2 border-transparent pr-1.5; }
+    .sw-theme.current { @apply border-accent bg-accent-muted/60; }
+    .sw-theme.dim { @apply opacity-50; }
+    .sw-theme button { @apply border-transparent bg-transparent; }
+    .sw-theme .sw-fold { @apply w-5 flex-none px-0 text-slate-500 disabled:opacity-60; }
+    .sw-theme .sw-name { @apply flex min-w-0 flex-1 items-center gap-1.5 px-1 py-1 text-left; }
+    .sw-title { @apply flex-1 truncate; }
+    .sw-dot { @apply size-2.5 flex-none rounded-full border border-slate-400; }
+    .sw-count { @apply text-faint text-xs tabular-nums; }
+    .sw-rename { @apply min-w-0 flex-1; }
+    .sw-tip { @apply border-t border-line px-3 py-2 text-xs; }
+
+    /* ───── conversation ───── */
+    .sw-talk { @apply flex min-h-0 min-w-0 flex-1 flex-col; }
+    .sw-talk > header { @apply flex flex-wrap items-center gap-1.5 border-b border-line bg-white px-4 py-2; }
+    .sw-talk > header strong { @apply text-[15px]; }
+    .sw-crumb { @apply truncate border-0 bg-transparent px-0 text-left text-accent-strong hover:underline; }
+    .sw-log { @apply flex flex-1 flex-col gap-3 overflow-auto p-4; }
+    .sw-message { @apply flex w-full max-w-[760px] flex-none flex-col gap-2 self-center rounded-xs border border-line bg-white px-3.5 py-2.5; }
+    .sw-message.user { @apply border-accent-line bg-accent-soft; }
+    .sw-text { @apply text-[14px] leading-relaxed whitespace-pre-wrap; overflow-wrap: anywhere; }
+    .sw-message > footer { @apply flex flex-wrap items-center gap-3 text-xs text-slate-500; }
+    .sw-message > footer button { @apply border-transparent bg-transparent text-xs; }
+    .sw-moved { @apply text-amber-700; }
+    .sw-files { @apply flex flex-wrap gap-1.5; }
+    .sw-files li { @apply flex items-center gap-1.5 rounded-xs border border-line bg-white px-2 py-0.5 text-xs; }
+    .sw-files li button { @apply border-0 bg-transparent px-0.5; }
+    .sw-proposal { @apply border-accent flex items-center gap-2 border-l-2 bg-slate-50 px-3 py-2; }
+    .sw-proposal div { @apply flex flex-col; }
+    .sw-proposal span { @apply text-faint text-xs; }
+    .sw-work { @apply flex items-center gap-2; }
+    .sw-work strong { @apply flex-1; }
+    .sw-elsewhere { @apply flex items-center gap-2 border-t border-line bg-slate-50 px-4 py-1.5; }
+    .sw-composer { @apply flex flex-col gap-2 border-t border-line bg-white px-4 py-3; }
+    .sw-composer textarea { @apply resize-y text-[14px]; }
+    .sw-composer .sp-row label:not(.sp-file) { @apply flex items-center gap-1.5 text-slate-500; }
+
+    /* ───── theme panel ───── */
+    .sw-panel { @apply flex min-h-0 w-[300px] flex-none flex-col overflow-auto border-l border-line bg-white max-[1100px]:w-[240px]; }
+    .sw-panel section { @apply flex flex-col gap-1.5 border-b border-line px-3 py-2.5; }
+    .sw-panel section > label:not(.sw-again) { @apply flex items-center gap-2; }
+    .sw-panel section > label:not(.sw-again) > select, .sw-panel section > label:not(.sw-again) > input { @apply min-w-0 flex-1; }
+    .sw-panel textarea { @apply resize-y; }
+    .sw-link { @apply flex items-center gap-2; }
+    .sw-link button[aria-label] { @apply border-transparent bg-transparent px-1; }
+    .sw-again { @apply flex items-center gap-1.5; }
+    .sw-context { @apply flex flex-col gap-1; }
+    .sw-context li { @apply flex items-baseline justify-between gap-2; }
+    .sw-context li > span:first-child { @apply flex min-w-0 flex-col; }
+    .sw-context small { @apply text-faint; }
+    .sw-context li > span:last-child { @apply text-faint flex-none text-xs tabular-nums; }
+}

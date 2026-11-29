@@ -1,0 +1,146 @@
+@* The themes of the idea: choosing, adding, renaming, moving. *@
+@inject IdeaController Ideas
+
+<nav class="sw-tree" aria-label="Themes">
+    @{
+        var idea = Ideas.Idea!;
+        var current = Ideas.Current?.Id;
+    }
+    <div class="sw-filter">
+        <input type="search" aria-label="Search the themes" placeholder="Search" value="@Ideas.Search"
+               @oninput="e => Ideas.Filter((string)e.Value!, Ideas.ClassFilter)" />
+        <select aria-label="Show the themes of a class" value="@(Ideas.ClassFilter ?? "")" @onchange="e => Ideas.Filter(Ideas.Search, (string?)e.Value)">
+            <option value="">all classes</option>
+            @foreach (var item in idea.Classes)
+            {
+                <option value="@item.Id">@item.Name</option>
+            }
+        </select>
+    </div>
+    <div class="sw-actions" role="toolbar" aria-label="Themes">
+        <button type="button" title="New theme under the chosen one" disabled="@(current is null)" @onclick="() => Add(Ideas.AddTheme(current))">＋ Sub-theme</button>
+        <button type="button" title="New theme beside the chosen one" @onclick="() => Add(current is null ? Ideas.AddTheme(null) : Ideas.AddSibling(current))">＋ Beside</button>
+        <span class="sp-spacer"></span>
+        <button type="button" title="Move up" aria-label="Move up" disabled="@(current is null || !Ideas.CanMoveUp(current))" @onclick="() => Ideas.MoveUp(current!)">↑</button>
+        <button type="button" title="Move down" aria-label="Move down" disabled="@(current is null || !Ideas.CanMoveDown(current))" @onclick="() => Ideas.MoveDown(current!)">↓</button>
+        <button type="button" title="Move out, beside the theme above" aria-label="Move out" disabled="@(current is null || !Ideas.CanOutdent(current))" @onclick="() => Ideas.Outdent(current!)">←</button>
+        <button type="button" title="Move in, under the theme before" aria-label="Move in" disabled="@(current is null || !Ideas.CanIndent(current))" @onclick="() => Ideas.Indent(current!)">→</button>
+        <button type="button" title="Rename" aria-label="Rename" disabled="@(current is null)" @onclick="() => Add(current)">✎</button>
+        <button type="button" title="Delete the theme and what is below it" aria-label="Delete theme" disabled="@(current is null)" @onclick="() => deleting = current">🗑</button>
+    </div>
+    <ul class="sw-themes" role="tree" @ondragover:preventDefault @ondrop="() => Drop(null)">
+        @foreach (var (theme, depth) in Listed(idea, null, 0))
+        {
+            var chosen = theme.Id == current;
+            var children = idea.Children(theme.Id).Any();
+            var type = idea.Classes.FirstOrDefault(c => c.Id == theme.Class);
+            <li @key="theme.Id" role="treeitem" aria-selected="@(chosen ? "true" : "false")" aria-level="@(depth + 1)"
+                class="sw-theme @(chosen ? "current" : "") @(Ideas.Filtering && !Ideas.Matches(theme) ? "dim" : "")"
+                style="padding-left:@(4 + depth * 16)px" data-theme="@theme.Id" draggable="true"
+                @ondragstart="() => dragged = theme.Id" @ondragover:preventDefault @ondrop="() => Drop(theme.Id)" @ondrop:stopPropagation>
+                <button type="button" class="sw-fold" aria-label="@(theme.Collapsed ? "Expand" : "Collapse")" disabled="@(!children)"
+                        @onclick="() => Ideas.ToggleCollapsed(theme.Id)">@(!children ? "·" : theme.Collapsed && !Ideas.Filtering ? "▸" : "▾")</button>
+                @if (renaming == theme.Id)
+                {
+                    <input class="sw-rename" aria-label="Name of the theme" value="@theme.Title" @ref="renameBox"
+                           @onchange="e => Renamed(theme.Id, (string)e.Value!)" @onblur="() => renaming = null" @onkeydown="KeyDown" @onkeyup="KeyUp" />
+                }
+                else
+                {
+                    <button type="button" class="sw-name" title="@theme.Title" @onclick="() => Ideas.Select(theme.Id)" @ondblclick="() => Add(theme.Id)">
+                        <span class="sw-dot" style="@(type is null ? "" : $"background:{type.Color};border-color:{type.Color}")" title="@(type?.Name ?? "no class")"></span>
+                        <span class="sw-title">@theme.Title</span>
+                        @if (Ideas.BusyTheme == theme.Id)
+                        {
+                            <span class="sp-spinner" aria-label="The assistant is answering"></span>
+                        }
+                        else if (!theme.Messages.IsEmpty)
+                        {
+                            <span class="sw-count" title="Messages">@theme.Messages.Length</span>
+                        }
+                    </button>
+                }
+            </li>
+        }
+    </ul>
+    <p class="sp-hint sw-tip">Drag a theme onto another to put it under it, or onto the empty space to put it at the top.</p>
+</nav>
+
+@if (deleting is not null && Ideas.Idea!.Theme(deleting) is { } victim)
+{
+    var count = Ideas.Idea.Branch(deleting).Count();
+    <Modal Title="Delete theme" Close="() => deleting = null">
+        <ChildContent>
+            <p>Delete “@victim.Title”@(count > 1 ? $" and the {count - 1} theme(s) below it" : "") with the conversations?</p>
+            <p class="sp-hint">Undo brings it back while the idea stays open.</p>
+        </ChildContent>
+        <Buttons>
+            <button type="button" class="primary" @onclick="() => { Ideas.Delete(victim.Id); deleting = null; }">Delete</button>
+            <button type="button" @onclick="() => deleting = null">Cancel</button>
+        </Buttons>
+    </Modal>
+}
+
+@code {
+    /// <summary>Changes at every render of the parent, so that the tree is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private string? renaming;
+    private string? deleting;
+    private string? dragged;
+    private bool focus;
+    private ElementReference renameBox;
+
+    private IEnumerable<(Theme Theme, int Depth)> Listed(Idea idea, string? parent, int depth)
+    {
+        foreach (var theme in idea.Children(parent).Where(Ideas.IsListed))
+        {
+            yield return (theme, depth);
+            if (theme.Collapsed && !Ideas.Filtering) continue;
+            foreach (var below in Listed(idea, theme.Id, depth + 1)) yield return below;
+        }
+    }
+
+    /// <summary>Opens the name of a theme for writing.</summary>
+    private void Add(string? id)
+    {
+        renaming = id;
+        focus = id is not null;
+    }
+
+    private void Renamed(string id, string title)
+    {
+        // A name given up with Escape is not taken.
+        if (renaming != id) return;
+        Ideas.Rename(id, title);
+        renaming = null;
+    }
+
+    private void KeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") renaming = null;
+    }
+
+    // After the change of the value has arrived; also when the name was left as it was.
+    private void KeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") renaming = null;
+    }
+
+    private void Drop(string? onto)
+    {
+        if (dragged is { } id) Ideas.MoveUnder(id, onto);
+        dragged = null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focus || renaming is null) return;
+        focus = false;
+        try { await renameBox.FocusAsync(); }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // The box is gone already.
+        }
+    }
+}

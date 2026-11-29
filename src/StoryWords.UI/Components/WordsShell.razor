@@ -1,0 +1,140 @@
+@page "/"
+@implements IAsyncDisposable
+@inject IdeaController Ideas
+@inject IJSRuntime Js
+
+<PageTitle>@(Ideas.Idea is { } open ? $"{open.Title} — StoryWords" : "StoryWords")</PageTitle>
+
+<div class="sp-app" @ref="root">
+    <header class="sp-titlebar">
+        <span class="sp-brand"><img src="_content/StoryWords.UI/appicon.svg" alt="" draggable="false" /><strong>StoryWords</strong></span>
+        @if (Ideas.Idea is { } idea)
+        {
+            <button type="button" title="Back to the list of ideas" @onclick="Ideas.Close">Ideas</button>
+            <button type="button" disabled="@(Ideas.Session!.UndoLabel is null)" title="@($"Undo {Ideas.Session.UndoLabel} (Ctrl+Z)")" @onclick="Ideas.Undo">↶ Undo</button>
+            <button type="button" disabled="@(Ideas.Session.RedoLabel is null)" title="@($"Redo {Ideas.Session.RedoLabel} (Ctrl+Y)")" @onclick="Ideas.Redo">↷ Redo</button>
+            <span class="sp-spacer"></span>
+            <input class="sp-title" aria-label="Title of the idea" value="@idea.Title" @onchange="e => Ideas.SetTitle((string)e.Value!)" />
+            <span class="sp-spacer"></span>
+            <button type="button" @onclick="() => classes = true">Classes…</button>
+        }
+    </header>
+
+    @if (Ideas.Idea is null)
+    {
+        <main class="sw-welcome">
+            <section>
+                <h2>A new idea</h2>
+                <form @onsubmit="Create">
+                    <input aria-label="What is the idea about?" placeholder="What is the idea about?" @bind="title" @bind:event="oninput" />
+                    <button type="submit" class="primary">Start</button>
+                </form>
+            </section>
+            <section>
+                <h2>Your ideas</h2>
+                <p class="sp-hint">In @Ideas.Folder.Root</p>
+                @{ var entries = Ideas.Folder.List(); }
+                @if (entries.Count == 0)
+                {
+                    <p>No idea yet.</p>
+                }
+                <ul class="sp-list">
+                    @foreach (var entry in entries)
+                    {
+                        <li @key="entry.Name">
+                            <button type="button" @onclick="() => Ideas.Open(entry.Name, entry.Kind)">
+                                <strong>@entry.Name</strong> <span>@entry.Modified.ToString("g")</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        </main>
+    }
+    else
+    {
+        <div class="sw-body">
+            <ThemeTree Revision="++revision" />
+            <Conversation Revision="++revision" />
+            <ThemePanel Revision="++revision" />
+        </div>
+    }
+
+    <footer class="sp-status">
+        @if (Ideas.Session is { } session)
+        {
+            <span title="@session.Location">@session.Name</span>
+            <span>@(Ideas.ChangedOnDisk || !session.IsSaved ? "not saved" : "saved")</span>
+            <span>@session.Idea.Themes.Length theme(s)</span>
+        }
+        @if (Ideas.ChangedOnDisk)
+        {
+            <button type="button" class="on" @onclick="() => Ideas.Reload()">Read it again</button>
+            <button type="button" class="on" @onclick="Ideas.Overwrite">Write over it</button>
+        }
+        <span class="sp-message @(Ideas.MessageIsError ? "error" : "")" role="status" title="@Ideas.Message">@Ideas.Message</span>
+        <span class="sp-spacer"></span>
+        <span>@(Ideas.AssistantUnavailable is null ? Ideas.AssistantName : "no assistant")</span>
+    </footer>
+
+    @if (classes && Ideas.Idea is not null)
+    {
+        <ClassesDialog Close="() => classes = false" />
+    }
+</div>
+
+@code {
+    private ElementReference root;
+    private IJSObjectReference? module;
+    private IJSObjectReference? binding;
+    private DotNetObjectReference<WordsShell>? self;
+    private string title = "";
+    private bool classes;
+    private int revision;
+
+    protected override void OnInitialized() => Ideas.Changed += Refresh;
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    private void Create()
+    {
+        if (Ideas.New(title)) title = "";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            module = await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryWords.UI/words.js");
+            self = DotNetObjectReference.Create(this);
+            binding = await module.InvokeAsync<IJSObjectReference>("attach", root, self);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser went away while rendering.
+        }
+    }
+
+    [JSInvokable]
+    public void OnUndo(bool redo)
+    {
+        if (classes) return;
+        if (redo) Ideas.Redo();
+        else Ideas.Undo();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Ideas.Changed -= Refresh;
+        try
+        {
+            if (binding is not null) await binding.InvokeVoidAsync("dispose");
+            if (module is not null) await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        self?.Dispose();
+    }
+}

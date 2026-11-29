@@ -1,0 +1,220 @@
+@* The conversation of the chosen theme, and the box for the next message. *@
+@implements IAsyncDisposable
+@inject IdeaController Ideas
+@inject IJSRuntime Js
+
+<main class="sw-talk">
+    @if (Ideas.Current is { } theme)
+    {
+        var idea = Ideas.Idea!;
+        var path = idea.PathTo(theme.Id);
+        var context = idea.ContextOf(theme.Id);
+        <header>
+            @foreach (var parent in path.SkipLast(1))
+            {
+                <button type="button" class="sw-crumb" @onclick="() => Ideas.Select(parent.Id)">@parent.Title</button>
+                <span class="sp-hint">›</span>
+            }
+            <strong>@theme.Title</strong>
+        </header>
+
+        <div class="sw-log" @ref="log" aria-live="polite">
+            @if (theme.Messages.IsEmpty && Ideas.BusyTheme != theme.Id)
+            {
+                <p class="sp-hint">Develop this theme: ask, think aloud, attach pictures and documents. What the assistant receives is listed on the right.</p>
+                <p class="sp-hint">Write <code>#decision</code> (or another class) to classify the theme, and <code>#word</code> to tag it.</p>
+            }
+            @foreach (var message in theme.Messages)
+            {
+                var other = !message.FromUser && message.Context is { } given && given != context;
+                <article @key="message.Id" class="sw-message @(message.FromUser ? "user" : "")" data-message="@message.Id">
+                    <div class="sw-text">@message.Text</div>
+                    @if (!message.Files.IsEmpty)
+                    {
+                        <ul class="sw-files">
+                            @foreach (var file in message.Files.Select(id => idea.Files.FirstOrDefault(f => f.Id == id)).OfType<AttachedFile>())
+                            {
+                                <li title="@Size(file.Size)">📎 @file.Name</li>
+                            }
+                        </ul>
+                    }
+                    @foreach (var proposal in Ideas.ProposalsOf(message.Id))
+                    {
+                        <div class="sw-proposal" @key="proposal.Id">
+                            <div class="sp-grow">
+                                <strong>@Describe(idea, proposal)</strong>
+                                @if (proposal.Why.Length > 0)
+                                {
+                                    <span>@proposal.Why</span>
+                                }
+                            </div>
+                            <button type="button" class="primary" @onclick="() => Ideas.Accept(message.Id, proposal)">Accept</button>
+                            <button type="button" @onclick="() => Ideas.Dismiss(message.Id, proposal)">No</button>
+                        </div>
+                    }
+                    <footer>
+                        <span>@(message.FromUser ? "You" : message.Model ?? "Assistant") · @message.At.ToLocalTime().ToString("g")</span>
+                        @if (message.Tokens > 0)
+                        {
+                            <span>@message.Tokens.ToString("N0") tokens</span>
+                        }
+                        @if (other)
+                        {
+                            <span class="sw-moved" title="The theme was moved or its links changed after this answer: the assistant knew other surroundings.">⚠ given in another context</span>
+                        }
+                        <span class="sp-spacer"></span>
+                        <button type="button" title="Start a sub-theme from this message, or from the words selected in it"
+                                @onclick="() => Branch(message.Id)">Start sub-theme</button>
+                    </footer>
+                </article>
+            }
+            @if (Ideas.BusyTheme == theme.Id)
+            {
+                <article class="sw-message sw-writing">
+                    <div class="sw-work">
+                        <span class="sp-spinner" aria-hidden="true"></span>
+                        <strong role="status">@Ideas.Activity…</strong>
+                        <button type="button" @onclick="Ideas.Stop">Stop</button>
+                    </div>
+                    <div class="sw-text" aria-live="off">@Ideas.Streamed</div>
+                </article>
+            }
+        </div>
+
+        @if (Ideas.Busy && Ideas.BusyTheme != theme.Id && idea.Theme(Ideas.BusyTheme) is { } elsewhere)
+        {
+            <p class="sw-elsewhere">
+                <span class="sp-spinner" aria-hidden="true"></span> The assistant is answering in
+                <button type="button" class="sw-crumb" @onclick="() => Ideas.Select(elsewhere.Id)">@elsewhere.Title</button>
+            </p>
+        }
+        @if (Ideas.CanAskAgain)
+        {
+            <p class="sw-elsewhere">The last message has no answer. <button type="button" @onclick="Ideas.AskAgainAsync">Ask the assistant</button></p>
+        }
+        <div class="sw-composer">
+            @if (Ideas.Pending.Count > 0)
+            {
+                <ul class="sw-files">
+                    @foreach (var file in Ideas.Pending)
+                    {
+                        <li>📎 @file.Name <span class="sp-hint">@Size(file.Bytes.Length)</span>
+                            <button type="button" aria-label="@($"Remove {file.Name}")" @onclick="() => Ideas.RemovePending(file)">✕</button></li>
+                    }
+                </ul>
+            }
+            <textarea rows="3" aria-label="Message" data-composer @bind="Ideas.Draft" @bind:event="oninput" @key="theme.Id"
+                      placeholder="Write about this theme… (Enter sends, Shift+Enter new line)"></textarea>
+            <div class="sp-row">
+                <label>Class
+                    <select value="@(theme.Class ?? "")" @onchange="e => Ideas.SetClass(theme.Id, (string?)e.Value)" aria-label="Class of the theme">
+                        <option value="">none</option>
+                        @foreach (var item in idea.Classes)
+                        {
+                            <option value="@item.Id">@item.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="sp-file">📎 Attach…<InputFile OnChange="Attach" multiple @key="inputs" /></label>
+                <span class="sp-spacer"></span>
+                <button type="button" class="primary" data-send disabled="@(!Ideas.CanSend)" @onclick="Ideas.SendAsync">
+                    @(Ideas.AssistantUnavailable is null ? "Send" : "Keep note")
+                </button>
+            </div>
+            @if (Ideas.AssistantUnavailable is { } reason)
+            {
+                <p class="sp-hint">@reason Messages are kept as notes.</p>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="sp-empty">Add a theme to begin.</p>
+    }
+</main>
+
+@code {
+    /// <summary>Changes at every render of the parent, so that the conversation is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private ElementReference log;
+    private IJSObjectReference? module;
+    private (string? Theme, int Messages, int Written) shown;
+    private int inputs;
+
+    protected override void OnInitialized() => Ideas.Progressed += Refresh;
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private static string Size(long bytes) => bytes < 1024 * 1024 ? $"{Math.Max(bytes / 1024, 1):N0} KB" : $"{bytes / 1024d / 1024:N1} MB";
+
+    private static string Describe(Idea idea, Proposal proposal) => proposal.Kind switch
+    {
+        ProposalKind.Theme => $"New sub-theme: {proposal.Value}",
+        ProposalKind.Class => $"Class: {idea.Classes.FirstOrDefault(c => c.Id == proposal.Value)?.Name ?? proposal.Value}",
+        _ => $"Tags: {proposal.Value}",
+    };
+
+    private async Task Attach(InputFileChangeEventArgs e)
+    {
+        foreach (var file in e.GetMultipleFiles(IdeaController.MaxPendingFiles))
+        {
+            try
+            {
+                using var stream = file.OpenReadStream(Attachments.MaxBytes);
+                using var memory = new MemoryStream();
+                await stream.CopyToAsync(memory);
+                Ideas.Attach(file.Name, memory.ToArray());
+            }
+            catch (IOException)
+            {
+                Ideas.Report($"'{file.Name}' is too large or could not be read.", error: true);
+            }
+        }
+        inputs++;
+    }
+
+    private async Task Branch(string messageId)
+    {
+        string? selected = null;
+        try
+        {
+            if (module is not null) selected = await module.InvokeAsync<string?>("selectionIn", messageId);
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+        Ideas.Branch(messageId, selected);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryWords.UI/words.js");
+            // The newest words are kept in sight.
+            var now = (Ideas.Current?.Id, Ideas.Current?.Messages.Length ?? 0, Ideas.Streamed.Length);
+            if (now != shown && Ideas.Current is not null)
+            {
+                shown = now;
+                await module.InvokeVoidAsync("scrollToEnd", log);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Ideas.Progressed -= Refresh;
+        try
+        {
+            if (module is not null) await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

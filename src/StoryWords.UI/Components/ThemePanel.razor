@@ -1,0 +1,99 @@
+@* The chosen theme: class, tags, summary, links, files, and what the assistant will receive. *@
+@inject IdeaController Ideas
+
+<aside class="sw-panel" aria-label="Theme">
+    @if (Ideas.Current is { } theme)
+    {
+        var idea = Ideas.Idea!;
+        <section>
+            <label>Class
+                <select value="@(theme.Class ?? "")" @onchange="e => Ideas.SetClass(theme.Id, (string?)e.Value)" aria-label="Class">
+                    <option value="">none</option>
+                    @foreach (var item in idea.Classes)
+                    {
+                        <option value="@item.Id">@item.Name</option>
+                    }
+                </select>
+            </label>
+            <label>Tags
+                <input aria-label="Tags" placeholder="separated by commas" value="@string.Join(", ", theme.Tags)"
+                       @onchange="e => Ideas.SetTags(theme.Id, (string)e.Value!)" @key="@($"tags-{theme.Id}")" />
+            </label>
+        </section>
+
+        <section>
+            <h3>Summary</h3>
+            <textarea rows="5" aria-label="Summary" value="@theme.Summary" placeholder="What themes below this one are told about it"
+                      @onchange="e => Ideas.SetSummary(theme.Id, (string)e.Value!)" @key="@($"summary-{theme.Id}")"></textarea>
+            @if (theme.SummaryIsOld)
+            {
+                <p class="sw-moved">⚠ The conversation went on after this summary.</p>
+            }
+            <button type="button" disabled="@(Ideas.Busy || Ideas.AssistantUnavailable is not null || theme.Messages.IsEmpty)" @onclick="Ideas.SummarizeAsync">
+                @(theme.Summary.Length == 0 ? "Summarize" : "Summarize again")
+            </button>
+        </section>
+
+        <section>
+            <h3>Linked themes</h3>
+            @foreach (var link in theme.Links)
+            {
+                <div class="sw-link" @key="link.Theme">
+                    <button type="button" class="sw-crumb sp-grow" @onclick="() => Ideas.Select(link.Theme)">@idea.Theme(link.Theme)?.Title</button>
+                    <label title="Give the whole conversation, not only the summary"><input type="checkbox" checked="@link.Full" @onchange="e => Ideas.Link(theme.Id, link.Theme, (bool)e.Value!)" /> all</label>
+                    <button type="button" aria-label="Remove the link" @onclick="() => Ideas.Unlink(theme.Id, link.Theme)">✕</button>
+                </div>
+            }
+            @{
+                var others = idea.Themes.Where(t => t.Id != theme.Id && theme.Links.All(l => l.Theme != t.Id)
+                    && idea.PathTo(theme.Id).All(p => p.Id != t.Id)).ToList();
+            }
+            @if (others.Count > 0)
+            {
+                <select aria-label="Link a theme" value="" @onchange="e => Ideas.Link(theme.Id, (string)e.Value!)" @key="@($"link-{theme.Id}-{theme.Links.Length}")">
+                    <option value="" disabled selected>Link a theme…</option>
+                    @foreach (var other in others)
+                    {
+                        <option value="@other.Id">@string.Join(" › ", idea.PathTo(other.Id).Select(t => t.Title))</option>
+                    }
+                </select>
+            }
+        </section>
+
+        @if (Ideas.ThemeFiles.Count > 0)
+        {
+            <section>
+                <h3>Files of the conversation</h3>
+                <p class="sp-hint">Tick a file to send it again with the next message.</p>
+                @foreach (var file in Ideas.ThemeFiles)
+                {
+                    <label @key="file.Id" class="sw-again">
+                        <input type="checkbox" checked="@Ideas.SendsAgain(file.Id)" @onchange="e => Ideas.SendAgain(file.Id, (bool)e.Value!)" /> @file.Name
+                    </label>
+                }
+            </section>
+        }
+
+        <section>
+            <h3>What the assistant receives</h3>
+            @if (Ideas.Preview() is { } context)
+            {
+                <ul class="sw-context">
+                    @foreach (var part in context.Parts)
+                    {
+                        <li>
+                            <span><strong>@part.Title</strong><small>@part.Detail</small></span>
+                            <span>@(part.Tokens is { } tokens ? tokens.ToString("N0") : "?")</span>
+                        </li>
+                    }
+                </ul>
+                <p class="sp-hint">About @context.EstimatedTokens.ToString("N0") tokens, plus pictures and files marked “?”. An estimate: the service counts them itself. Nothing else of the idea is sent.</p>
+            }
+        </section>
+    }
+</aside>
+
+@code {
+    /// <summary>Changes at every render of the parent, so that the panel is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+}

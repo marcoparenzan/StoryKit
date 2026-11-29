@@ -169,20 +169,3 @@ internal static class StoryWriter
         };
     }
 }
-
-internal static class MapExtensions
-{
-    /// <summary>Writes the mapping even when it is empty.</summary>
-    public static Map AddPresent(this Map map, string key, Map? value)
-    {
-        if (value is not null) map.Entries.Add((key, value));
-        return map;
-    }
-
-    /// <summary>Writes the list even when it is empty.</summary>
-    public static Map AddPresentList(this Map map, string key, List<object> value)
-    {
-        map.Entries.Add((key, value));
-        return map;
-    }
-}

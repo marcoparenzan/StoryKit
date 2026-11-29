@@ -26,7 +26,7 @@ internal static class TestData
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
             File.Copy(file, copy);
         }
-        if (!editor.Open("sample", StoryPoint.Format.PackageKind.Folder)) throw new InvalidOperationException(editor.Message);
+        if (!editor.Open("sample", PackageKind.Folder)) throw new InvalidOperationException(editor.Message);
     }
 
     // Build output is outside the repository, so the root is found from the source path of this file.

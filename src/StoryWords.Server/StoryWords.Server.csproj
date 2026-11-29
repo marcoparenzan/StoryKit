@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <!-- The same local secrets as StoryPoint, so that the assistant is configured once. -->
+    <UserSecretsId>storypoint-server</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../StoryWords.UI/StoryWords.UI.csproj" />
+    <ProjectReference Include="../StoryKit.AI.AgentFramework/StoryKit.AI.AgentFramework.csproj" />
+    <Using Include="StoryKit.AI" />
+    <Using Include="StoryKit.AI.AgentFramework" />
+    <Using Include="StoryKit.Packages" />
+  </ItemGroup>
+</Project>

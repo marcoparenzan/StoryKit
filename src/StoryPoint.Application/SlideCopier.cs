@@ -104,7 +104,7 @@ public sealed class SlideCopier(DocumentSession destination)
     private string Bring(DocumentSession source, string id)
     {
         var resource = source.Story.Resources.FirstOrDefault(r => r.Id == id);
-        if (resource is null || source.Content(id) is not { } bytes) throw new StoryFormatException($"A file of the other document is missing ('{id}').");
+        if (resource is null || source.Content(id) is not { } bytes) throw new DocumentFormatException($"A file of the other document is missing ('{id}').");
         var key = (resource.Sha256, resource.Kind);
         if (!imported.TryGetValue(key, out var brought))
         {

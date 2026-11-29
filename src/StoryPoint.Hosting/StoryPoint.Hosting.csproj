@@ -8,6 +8,8 @@
     <ProjectReference Include="../StoryPoint.AI.AgentFramework/StoryPoint.AI.AgentFramework.csproj" />
     <ProjectReference Include="../StoryPoint.Speech.Azure/StoryPoint.Speech.Azure.csproj" />
     <ProjectReference Include="../StoryPoint.Scripting/StoryPoint.Scripting.csproj" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0" />
+    <Using Include="StoryKit.Packages" />
+    <Using Include="StoryKit.AI" />
+    <Using Include="StoryKit.AI.AgentFramework" />
   </ItemGroup>
 </Project>

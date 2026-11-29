@@ -185,8 +185,8 @@ public class PptxTests
 
         Assert.Empty(StoryValidator.Validate(story));
         var folder = TestData.NewTemporaryFolder();
-        var session = DocumentSession.Recover(imported.Package, null, Format.PackageKind.Zip, null);
-        session.Save(Path.Combine(folder, "round.storypoint"), Format.PackageKind.Zip);
+        var session = DocumentSession.Recover(imported.Package, null, PackageKind.Zip, null);
+        session.Save(Path.Combine(folder, "round.storypoint"), PackageKind.Zip);
         Assert.Equal(story.Slides.Count(), DocumentSession.Open(Path.Combine(folder, "round.storypoint")).Story.Slides.Count());
     }
 

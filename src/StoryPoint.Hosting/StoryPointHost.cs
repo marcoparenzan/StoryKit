@@ -24,18 +24,9 @@ namespace StoryPoint.Hosting;
 /// </summary>
 public static class StoryPointHost
 {
-    /// <summary>
-    /// Settings of the model and speech services kept in a file elsewhere on this computer can be pointed to by its path
-    /// (<c>StoryPoint:AiConfigFile</c>). Only the sections of those services are read; the file and its keys never enter
-    /// the repository or a document.
-    /// </summary>
-    public static void AddServiceSettings(IConfigurationManager configuration)
-    {
-        if (configuration["StoryPoint:AiConfigFile"] is not { Length: > 0 } file || !File.Exists(file)) return;
-        var external = new ConfigurationBuilder().AddJsonFile(Path.GetFullPath(file), optional: false).Build();
-        foreach (var section in new[] { FoundryAssistant.Section, AzureSpeechRecognizer.Section })
-            configuration.AddInMemoryCollection(external.GetSection(section).AsEnumerable().Where(p => p.Value is not null));
-    }
+    /// <summary>Reads the sections of the model and speech services from the file the settings point to, if any.</summary>
+    public static void AddServiceSettings(IConfigurationManager configuration) =>
+        ServiceSettings.Add(configuration, FoundryAssistant.Section, AzureSpeechRecognizer.Section);
 
     /// <summary>
     /// Where documents are kept unless the settings say otherwise: a folder of the user profile. Not "Documents", which
@@ -70,7 +61,7 @@ public static class StoryPointHost
         services.TryAddSingleton<AssetStore>();
         services.AddSingleton<SlideMarkup>();
         services.AddSingleton<ISpeechRecognizer>(_ => AzureSpeechRecognizer.Create(configuration));
-        services.AddSingleton<IAssistant>(_ => FoundryAssistant.Create(configuration));
+        services.AddSingleton<IAssistant>(_ => FoundryAssistant.Create(configuration, "StoryPoint"));
         services.AddSingleton<IPictureGenerator>(_ => FoundryImages.Create(configuration));
         services.AddSingleton(provider => new AssistantTurn(
             provider.GetRequiredService<IAssistant>(),

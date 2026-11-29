@@ -1,6 +1,7 @@
 # StoryWords — Proposal
 
-**Status: waiting for the owner's approval. No code has been written.**
+**Status: approved on 2026-11-29 ("procedi con StoryWords"), without picture generation.** What is built differs in
+one point: there are no recovery copies, because every change is saved at once. See [ROADMAP.md](ROADMAP.md).
 
 ## What it is
 

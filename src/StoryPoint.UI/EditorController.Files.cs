@@ -21,7 +21,7 @@ public sealed partial class EditorController
         if (string.Equals(Path.GetFileName(path), StoryYaml.FileName, StringComparison.OrdinalIgnoreCase))
             return Path.GetDirectoryName(path)!;
         if (Path.GetExtension(path).ToLowerInvariant() is ".yaml" or ".yml")
-            throw new StoryFormatException($"Open a {PackageStore.ZipExtension} file, or the {StoryYaml.FileName} of a folder document.");
+            throw new DocumentFormatException($"Open a {PackageStore.ZipExtension} file, or the {StoryYaml.FileName} of a folder document.");
         return path;
     }
 

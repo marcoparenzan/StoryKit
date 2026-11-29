@@ -7,6 +7,7 @@
 // It does nothing while PowerPoint is open. Look at the pictures: only opening is checked automatically.
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using StoryKit.Packages;
 using StoryPoint.Application;
 using StoryPoint.Commands;
 using StoryPoint.Highlighting;
@@ -115,13 +116,13 @@ try
 
     // The imported document goes out again, and PowerPoint opens that too.
     var again = Path.Combine(work, "again.pptx");
-    var copy = DocumentSession.Recover(imported.Package, null, StoryPoint.Format.PackageKind.Folder, null);
+    var copy = DocumentSession.Recover(imported.Package, null, PackageKind.Folder, null);
     File.WriteAllBytes(again, converter.Export(copy.Story, copy.Content, new PresentationExportOptions(story.Metadata.DefaultSlideSize, "#000000")).Bytes);
     dynamic reopened = app.Presentations.Open(again, -1, 0, 0);
     Console.WriteLine($"PowerPoint opened the re-exported file: {reopened.Slides.Count} slides");
     for (var i = 1; i <= reopened.Slides.Count; i++) reopened.Slides[i].Export(Path.Combine(work, $"again{i}.png"), "PNG", 960, 540);
     reopened.Close();
-    copy.Save(Path.Combine(work, "imported.storypoint"), StoryPoint.Format.PackageKind.Zip);
+    copy.Save(Path.Combine(work, "imported.storypoint"), PackageKind.Zip);
 }
 finally
 {

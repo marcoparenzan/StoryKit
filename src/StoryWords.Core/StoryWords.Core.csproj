@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- An idea as a tree of themes with their conversations: model, commands, document and what the model is told. -->
+  <ItemGroup>
+    <ProjectReference Include="../StoryKit.Packages/StoryKit.Packages.csproj" />
+    <ProjectReference Include="../StoryKit.AI/StoryKit.AI.csproj" />
+    <Using Include="System.Collections.Immutable" />
+    <Using Include="StoryKit.Packages" />
+    <Using Include="StoryKit.AI" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="StoryWords.Tests" />
+  </ItemGroup>
+</Project>

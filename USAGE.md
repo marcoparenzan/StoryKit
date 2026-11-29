@@ -96,6 +96,7 @@ or point to a JSON file that already has an `AzureAIFoundry` section (only that 
 dotnet user-secrets set "StoryPoint:AiConfigFile" "<path of the file>" --project src/StoryPoint.Server
 ```
 
+The file may also be named by `StoryKit:AiConfigFile`, which [StoryWords](docs/storywords/USAGE.md) shares.
 Environment variables work too (`AzureAIFoundry__ApiKey`, `StoryPoint__AiConfigFile`). User secrets are read only
 in the Development environment. The server log says which model is used, or what is missing.
 

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Configuration;
 using OpenAI;
 using OpenAI.Responses;
 
-namespace StoryPoint.AI.AgentFramework;
+namespace StoryKit.AI.AgentFramework;
 
 /// <summary>The conversation is run by Microsoft Agent Framework over any chat client.</summary>
 public sealed class AgentAssistant : IAssistant
@@ -15,9 +15,13 @@ public sealed class AgentAssistant : IAssistant
     public const int MaxRounds = 30;
 
     private readonly IChatClient client;
+    private readonly string agentName;
 
-    public AgentAssistant(IChatClient client, string name)
+    /// <param name="name">The model, for display.</param>
+    /// <param name="agentName">What the assistant of the application is called.</param>
+    public AgentAssistant(IChatClient client, string name, string agentName = "Assistant")
     {
+        this.agentName = agentName;
         // Tools run one at a time: they share the draft of the turn.
         this.client = client.AsBuilder()
             .UseFunctionInvocation(configure: f =>
@@ -35,8 +39,8 @@ public sealed class AgentAssistant : IAssistant
     public async Task<AssistantReply> ReplyAsync(string instructions, IReadOnlyList<ChatTurn> conversation, IReadOnlyList<AITool> tools,
         Action<ReplyEvent>? events, CancellationToken cancellationToken)
     {
-        var agent = new ChatClientAgent(client, instructions: instructions, name: "StoryPoint", tools: [.. tools]);
-        var messages = conversation.Select(t => new ChatMessage(t.FromUser ? ChatRole.User : ChatRole.Assistant, t.Text)).ToList();
+        var agent = new ChatClientAgent(client, instructions: instructions, name: agentName, tools: [.. tools]);
+        var messages = conversation.Select(Message).ToList();
         // Streamed, so that the person sees something while the model writes.
         var updates = new List<AgentResponseUpdate>();
         var requests = new ToolRequests();
@@ -49,6 +53,12 @@ public sealed class AgentAssistant : IAssistant
         }
         var response = updates.ToAgentResponse();
         return new AssistantReply(response.Text, response.Usage?.InputTokenCount ?? 0, response.Usage?.OutputTokenCount ?? 0);
+    }
+
+    private static ChatMessage Message(ChatTurn turn)
+    {
+        var role = turn.FromUser ? ChatRole.User : ChatRole.Assistant;
+        return turn.Files.IsEmpty ? new ChatMessage(role, turn.Text) : new ChatMessage(role, [new TextContent(turn.Text), .. turn.Files]);
     }
 
     /// <summary>
@@ -89,7 +99,7 @@ public static class FoundryAssistant
 {
     public const string Section = "AzureAIFoundry";
 
-    public static IAssistant Create(IConfiguration configuration)
+    public static IAssistant Create(IConfiguration configuration, string agentName = "Assistant")
     {
         var settings = configuration.GetSection(Section);
         var (endpoint, key, model) = (settings["Endpoint"], settings["ApiKey"], settings["ModelId"]);
@@ -108,7 +118,7 @@ public static class FoundryAssistant
             ? openAi.GetChatClient(model).AsIChatClient()
             : openAi.GetResponsesClient().AsIChatClient(model);
 #pragma warning restore OPENAI001
-        return new AgentAssistant(chat, model!);
+        return new AgentAssistant(chat, model!, agentName);
     }
 
     /// <summary>

@@ -4,122 +4,16 @@
  * Tailwind utilities in their markup.
  */
 @import "tailwindcss" source(none);
+/* The look shared with the other applications. */
+@import "../../StoryKit.UI/Styles/kit.css";
 
 /* Where utility classes may appear. */
 @source "../Components";
 @source "../*.cs";
 @source "../wwwroot";
-
-@theme {
-    --font-sans: system-ui, "Segoe UI", sans-serif;
-    --font-code: "SP DejaVu Sans Mono", Consolas, monospace;
-    /* The colour of the application. To change it, change these lines only. */
-    --color-accent: var(--color-indigo-700);
-    --color-accent-strong: var(--color-indigo-800);
-    --color-accent-soft: var(--color-indigo-50);
-    --color-accent-muted: var(--color-indigo-100);
-    --color-accent-line: var(--color-indigo-300);
-    --color-accent-bright: var(--color-indigo-600);
-    --color-line: var(--color-slate-200);
-    --color-faint: var(--color-slate-500);
-}
-
-@layer base {
-    html, body { @apply h-full bg-slate-100 font-sans text-slate-800 antialiased; font-size: 13px; line-height: 1.35; }
-    h2 { @apply text-[15px] font-semibold text-slate-900; }
-    h3 { @apply text-xs font-semibold tracking-wide text-slate-500 uppercase; }
-
-    /* The editor of source code brings its own controls, which keep their own look. */
-    button:not(.monaco-editor *), select:not(.monaco-editor *), .sp-file {
-        @apply cursor-pointer rounded-xs border border-slate-300 bg-white px-2.5 py-1 text-slate-700 transition-colors;
-    }
-    button:hover:not(:disabled, .monaco-editor *), select:hover:not(:disabled, .monaco-editor *), .sp-file:hover {
-        @apply border-accent-line bg-accent-soft text-accent-strong;
-    }
-    button:disabled:not(.monaco-editor *), select:disabled:not(.monaco-editor *) { @apply cursor-default opacity-40; }
-
-    input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], .monaco-editor *),
-    textarea:not(.monaco-editor *) {
-        @apply rounded-xs border border-slate-300 bg-white px-2 py-1 placeholder:text-slate-400;
-    }
-    input:focus-visible:not(.monaco-editor *), textarea:focus-visible:not(.monaco-editor *),
-    button:focus-visible:not(.monaco-editor *), select:focus-visible:not(.monaco-editor *) {
-        @apply outline-2 outline-offset-1 outline-accent-bright;
-    }
-    input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--color-accent); }
-    input[type="color"] { @apply h-7 w-8 cursor-pointer rounded-xs border border-slate-300 bg-white p-0.5; }
-
-    fieldset { @apply rounded-xs border border-line px-3 pt-1 pb-3; }
-    legend { @apply px-1.5 text-xs font-semibold text-slate-500; }
-    summary { @apply cursor-pointer; }
-}
+@source "../../StoryKit.UI";
 
 @layer components {
-    /* ───── frame of the application ───── */
-    .sp-app { @apply flex h-screen flex-col; }
-    .sp-toolbar { @apply flex-none; }
-    .sp-icon { @apply size-4 flex-none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-
-    /* The title bar, in the colour of the application. */
-    .sp-titlebar { @apply flex h-10 items-center gap-1 bg-accent px-3 text-white; }
-    .sp-titlebar button { @apply inline-flex items-center gap-1.5 border-transparent bg-transparent text-white; }
-    .sp-titlebar button:hover:not(:disabled) { @apply border-transparent bg-white/15 text-white; }
-    .sp-titlebar button.on, .sp-titlebar button.on:hover:not(:disabled) { @apply border-transparent bg-white text-accent-strong; }
-    .sp-titlebar button:focus-visible { @apply outline-white; }
-    .sp-brand { @apply mr-3 inline-flex items-center gap-2 text-[15px] tracking-tight select-none; }
-    .sp-brand strong { @apply font-semibold; }
-    /* The icon has the colour of the bar: a light edge keeps it visible. */
-    .sp-brand img { @apply size-6 rounded-md ring-1 ring-white/40; }
-    /* As the title bar of a window: tall as its buttons, and leaving them room. */
-    .sp-framed .sp-titlebar { @apply select-none; height: 48px; padding-right: var(--sp-window-buttons, 140px); }
-    .sp-titlebar input.sp-title { @apply w-80 max-w-[40vw] border-transparent bg-transparent text-center text-white; }
-    .sp-titlebar input.sp-title:hover { @apply bg-white/10; }
-    .sp-titlebar input.sp-title:focus { @apply bg-white text-slate-900; }
-
-    /* Tabs, and the single row of tools of the chosen one. */
-    .sp-tabs { @apply flex gap-1 border-b border-line bg-white px-3; }
-    .sp-tabs button { @apply rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 py-1.5 text-slate-600; }
-    .sp-tabs button:hover:not(:disabled) { @apply border-accent-line bg-transparent text-accent-strong; }
-    .sp-tabs button[aria-selected="true"], .sp-tabs button[aria-selected="true"]:hover:not(:disabled) { @apply border-accent font-semibold text-accent-strong; }
-    .sp-panel { @apply flex h-10 items-center gap-0.5 overflow-x-auto overflow-y-hidden border-b border-line bg-slate-50 px-3 whitespace-nowrap; scrollbar-width: thin; }
-    .sp-panel > * { @apply flex-none; }
-    .sp-panel button, .sp-panel select, .sp-panel .sp-file { @apply inline-flex items-center gap-1.5 border-transparent bg-transparent px-2 py-1; }
-    .sp-panel button:hover:not(:disabled), .sp-panel select:hover:not(:disabled), .sp-panel .sp-file:hover { @apply border-transparent bg-accent-muted text-accent-strong; }
-    .sp-panel button.on, .sp-panel button.on:hover:not(:disabled) { @apply border-transparent bg-accent-muted font-semibold text-accent-strong; }
-    .sp-panel .sp-icon { @apply text-accent; }
-    .sp-panel select { @apply w-28; }
-
-    /* The status bar, flat, in the colour of the application. */
-    .sp-status { @apply flex h-7 flex-none items-center gap-3 overflow-hidden bg-accent px-3 text-xs whitespace-nowrap text-white; }
-    .sp-status button { @apply inline-flex items-center border-transparent bg-transparent px-1.5 py-0.5 text-white; }
-    .sp-status button:hover:not(:disabled) { @apply border-transparent bg-white/15 text-white; }
-    .sp-status button.on, .sp-status button.on:hover:not(:disabled) { @apply border-transparent bg-white/25 text-white; }
-    .sp-status .sp-message { @apply text-white/85; }
-    .sp-status .sp-message.error { @apply rounded-xs bg-amber-300 px-1.5 text-slate-900; }
-
-    /* Rows of controls, such as the properties of the selection. */
-    .sp-bar { @apply flex flex-wrap items-center gap-1.5 border-b border-line bg-white px-3 py-1; }
-    /* A fixed height: the canvas must not move when the selection changes. */
-    .sp-properties { @apply h-10 flex-nowrap overflow-x-auto overflow-y-hidden whitespace-nowrap; scrollbar-width: thin; }
-    .sp-properties > * { @apply flex-none; }
-    .sp-separator { @apply mx-1 h-5 w-px flex-none self-center bg-slate-300; }
-    .sp-spacer { @apply flex-1; }
-    .sp-hint { @apply text-faint; }
-    .sp-message { @apply truncate text-faint; }
-    .sp-message.error { @apply font-semibold text-red-700; }
-
-    /* Buttons that are chosen, or that are the main action. */
-    button.on, button.primary { @apply border-accent bg-accent text-white; }
-    button.on:hover:not(:disabled), button.primary:hover:not(:disabled) { @apply border-accent-strong bg-accent-strong text-white; }
-    .sp-file { @apply relative; }
-    .sp-file input { @apply absolute h-px w-px opacity-0; }
-    .sp-file:focus-within { @apply outline-2 outline-offset-1 outline-accent-bright; }
-    .sp-bar label.sp-file { @apply text-slate-700; }
-    .sp-number, .sp-color, .sp-bar label { @apply inline-flex items-center gap-1; }
-    .sp-number span, .sp-color > span, .sp-bar label { @apply text-faint; }
-    .sp-number input { @apply w-16; }
-    .sp-group { @apply inline-flex gap-0.5; }
-
     /* ───── single slide ───── */
     .sp-main { @apply flex min-h-0 flex-1; }
     .sp-thumbnails { @apply w-[190px] flex-none overflow-y-auto border-r border-line bg-white p-2; }
@@ -155,28 +49,6 @@
     .sp-text-editor p[data-marker]::before { content: attr(data-marker); position: absolute; margin-left: calc(-1 * var(--indent)); }
     .sp-empty { @apply m-auto text-faint; }
 
-    /* ───── dialogs ───── */
-    .sp-backdrop { @apply fixed inset-0 z-10 flex items-center justify-center bg-slate-900/45 p-4; }
-    .sp-dialog { @apply flex max-h-full w-[min(520px,100%)] flex-col rounded-xs border-t-4 border-accent bg-white shadow-lg; }
-    .sp-dialog.wide { @apply w-[min(860px,100%)]; }
-    .sp-dialog > header, .sp-dialog > footer { @apply flex items-center gap-2 px-4 py-3; }
-    .sp-dialog > header { @apply justify-between border-b border-line; }
-    .sp-dialog > header button { @apply border-transparent bg-transparent px-2; }
-    .sp-dialog > footer { @apply justify-end border-t border-line bg-slate-50; }
-    .sp-dialog-body { @apply flex flex-col gap-2.5 overflow-auto px-4 py-3.5; }
-    .sp-dialog fieldset { @apply flex flex-col gap-2; }
-    .sp-dialog .sp-message { @apply whitespace-normal; }
-    .sp-row { @apply flex flex-wrap items-center gap-2; }
-    .sp-choices { @apply flex flex-col gap-1; }
-    .sp-disabled { @apply text-faint; }
-    .sp-block { @apply flex flex-col gap-1; }
-    .sp-grow { @apply min-w-0 flex-1; }
-    .sp-percent { @apply w-16; }
-    .sp-results { @apply max-h-[45vh] overflow-auto; }
-    .sp-table { @apply border-collapse; }
-    .sp-table th { @apply py-0.5 pr-2 text-left font-semibold text-faint; }
-    .sp-table td { @apply py-0.5 pr-2; }
-    .sp-table td:first-child input { @apply w-[150px]; }
     .sp-source-panel { @apply flex min-h-0 w-[240px] flex-none flex-col border-l border-line bg-white; }
     .sp-source-panel > header { @apply flex items-center justify-between gap-2 border-b border-line px-3 py-2; }
     .sp-source-panel > header button { @apply border-transparent bg-transparent px-2; }
@@ -222,7 +94,6 @@
     .sp-report td, .sp-report th { @apply border-b border-line px-1.5 py-1 text-left align-top; }
     .sp-report td:first-child { @apply font-medium whitespace-nowrap; }
 
-    #blazor-error-ui { @apply fixed right-0 bottom-0 left-0 z-20 hidden border-t border-amber-300 bg-amber-50 px-4 py-2.5; }
 
     /* ───── sections view ───── */
     .sp-grid { @apply flex flex-1 flex-col gap-3.5 overflow-auto p-4 select-none; }

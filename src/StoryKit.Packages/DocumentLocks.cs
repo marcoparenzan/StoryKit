@@ -1,4 +1,4 @@
-namespace StoryPoint.Application;
+namespace StoryKit.Packages;
 
 /// <summary>
 /// Which open editor may write each document of this process, so that two windows cannot overwrite each other.

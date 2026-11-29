@@ -116,7 +116,7 @@ public sealed partial class EditorController
     private static DocumentSession? Quietly(string path)
     {
         try { return DocumentSession.Open(path); }
-        catch (Exception e) when (e is StoryFormatException or IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+        catch (Exception e) when (e is DocumentFormatException or IOException or UnauthorizedAccessException or ArgumentException) { return null; }
     }
 
     private string? TryFind(SlideSource source, bool anyPlace)
@@ -332,7 +332,7 @@ public sealed partial class EditorController
                 if (SlideCopier.Same(copy, target.Content)) current++;
                 else changes.Add(new ReplaceCopiedSlide(target.Id, copy, from));
             }
-            catch (Exception e) when (e is StoryFormatException or IOException or UnauthorizedAccessException or ArgumentException)
+            catch (Exception e) when (e is DocumentFormatException or IOException or UnauthorizedAccessException or ArgumentException)
             {
                 problems.Add($"{title}: {e.Message}");
             }

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A theme with two themes under it, as speech. -->
+  <rect width="64" height="64" rx="14" fill="#0f766e"/>
+  <path d="M19 24v22h9M19 34h9" fill="none" stroke="#99f6e4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="10" y="10" width="34" height="14" rx="5" fill="#ffffff"/>
+  <path d="M17 17h20" stroke="#0f766e" stroke-width="3" stroke-linecap="round"/>
+  <rect x="28" y="28.5" width="26" height="11" rx="4" fill="#ccfbf1"/>
+  <rect x="28" y="43" width="22" height="11" rx="4" fill="#fcd34d"/>
+</svg>

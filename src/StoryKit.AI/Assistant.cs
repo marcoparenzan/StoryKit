@@ -1,9 +1,14 @@
+using System.Collections.Immutable;
 using Microsoft.Extensions.AI;
 
-namespace StoryPoint.AI;
+namespace StoryKit.AI;
 
 /// <summary>One message of the conversation. Tool calls are not kept between turns.</summary>
-public sealed record ChatTurn(bool FromUser, string Text);
+public sealed record ChatTurn(bool FromUser, string Text)
+{
+    /// <summary>Files sent with the message; see <see cref="Attachments"/>.</summary>
+    public ImmutableArray<AIContent> Files { get; init; } = [];
+}
 
 public sealed record AssistantReply(string Text, long InputTokens = 0, long OutputTokens = 0);
 

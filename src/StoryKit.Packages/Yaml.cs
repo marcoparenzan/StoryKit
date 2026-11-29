@@ -4,18 +4,10 @@ using YamlDotNet.Core;
 using YamlDotNet.Core.Events;
 using YamlDotNet.RepresentationModel;
 
-namespace StoryPoint.Format;
-
-/// <summary>A document that cannot be read or written. Line and column are 1-based; 0 means unknown.</summary>
-public sealed class StoryFormatException(string message, long line = 0, long column = 0)
-    : Exception(line > 0 ? $"story.yaml({line},{column}): {message}" : message)
-{
-    public long Line { get; } = line;
-    public long Column { get; } = column;
-}
+namespace StoryKit.Packages;
 
 /// <summary>A mapping to write. Keys keep their order; null values and empty lists are left out.</summary>
-internal sealed class Map(bool flow = false)
+public sealed class Map(bool flow = false)
 {
     public bool Flow { get; } = flow;
     public List<(string Key, object Value)> Entries { get; } = [];
@@ -25,12 +17,26 @@ internal sealed class Map(bool flow = false)
         if (value is not null && value is not List<object> { Count: 0 } && value is not Map { Entries.Count: 0 }) Entries.Add((key, value));
         return this;
     }
+
+    /// <summary>Writes the mapping even when it is empty.</summary>
+    public Map AddPresent(string key, Map? value)
+    {
+        if (value is not null) Entries.Add((key, value));
+        return this;
+    }
+
+    /// <summary>Writes the list even when it is empty.</summary>
+    public Map AddPresentList(string key, List<object> value)
+    {
+        Entries.Add((key, value));
+        return this;
+    }
 }
 
 /// <summary>A short list written on one line, such as a frame.</summary>
-internal sealed record Inline(IReadOnlyList<object> Items);
+public sealed record Inline(IReadOnlyList<object> Items);
 
-internal static partial class YamlText
+public static partial class YamlText
 {
     public const int MaxCharacters = 20_000_000;
     private const int MaxDepth = 64;
@@ -104,7 +110,7 @@ internal static partial class YamlText
     /// </summary>
     public static YamlMappingNode Parse(string text)
     {
-        if (text.Length > MaxCharacters) throw new StoryFormatException("The document is too large.");
+        if (text.Length > MaxCharacters) throw new DocumentFormatException("The document is too large.");
         var position = new Mark(0, 1, 1);
         try
         {
@@ -125,7 +131,7 @@ internal static partial class YamlText
             var stream = new YamlStream();
             stream.Load(new StringReader(text));
             if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root)
-                throw new StoryFormatException("The document must be a mapping.", 1, 1);
+                throw new DocumentFormatException("The document must be a mapping.", 1, 1);
             return root;
         }
         catch (YamlException e)
@@ -139,11 +145,11 @@ internal static partial class YamlText
         }
     }
 
-    private static StoryFormatException At(Mark mark, string message) => new(message, mark.Line, mark.Column);
+    private static DocumentFormatException At(Mark mark, string message) => new(message, mark.Line, mark.Column);
 }
 
 /// <summary>Strict reading of a mapping: every key must be asked for, and <see cref="Done"/> rejects the others.</summary>
-internal sealed class MapReader
+public sealed class MapReader
 {
     private readonly YamlMappingNode node;
     private readonly string what;
@@ -157,8 +163,8 @@ internal sealed class MapReader
 
     public YamlNode Node => node;
 
-    public static StoryFormatException Error(YamlNode at, string message) => new(message, at.Start.Line, at.Start.Column);
-    public StoryFormatException Fail(string message) => Error(node, message);
+    public static DocumentFormatException Error(YamlNode at, string message) => new(message, at.Start.Line, at.Start.Column);
+    public DocumentFormatException Fail(string message) => Error(node, message);
 
     public YamlNode? Optional(string key)
     {

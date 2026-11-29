@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../StoryPoint.Commands/StoryPoint.Commands.csproj" />
     <ProjectReference Include="../StoryPoint.Format/StoryPoint.Format.csproj" />
-    <ProjectReference Include="../StoryPoint.Animation/StoryPoint.Animation.csproj" />    
+    <ProjectReference Include="../StoryPoint.Animation/StoryPoint.Animation.csproj" />
+    <Using Include="StoryKit.Packages" />    
   </ItemGroup>
 </Project>

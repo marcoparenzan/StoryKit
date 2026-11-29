@@ -214,7 +214,7 @@ public class EditorTests
         var editor = Editor();
         editor.InsertText();
 
-        Assert.False(editor.Save("../outside", Format.PackageKind.Folder));
+        Assert.False(editor.Save("../outside", PackageKind.Folder));
 
         Assert.True(editor.MessageIsError);
         Assert.True(editor.Session.IsDirty);

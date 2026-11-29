@@ -145,7 +145,7 @@ public sealed partial class EditorController
             action();
             return true;
         }
-        catch (Exception e) when (e is StoryFormatException or IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception e) when (e is DocumentFormatException or IOException or UnauthorizedAccessException or ArgumentException)
         {
             ChangedOnDisk = e is DocumentChangedException;
             Report(e.Message, error: true);

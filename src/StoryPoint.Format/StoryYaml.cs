@@ -24,8 +24,14 @@ public static class StoryYaml
 
     public static string Write(Story story) => YamlText.Write(StoryWriter.Write(story));
 
-    /// <summary>Parses, migrates, reads and validates. Throws <see cref="StoryFormatException"/>.</summary>
+    /// <summary>Parses, migrates, reads and validates. Throws <see cref="DocumentFormatException"/>.</summary>
     public static StoryReadResult Read(string text, IEnumerable<IStoryMigration>? migrations = null)
+    {
+        try { return Parse(text, migrations); }
+        catch (DocumentFormatException e) { throw e.In(FileName); }
+    }
+
+    private static StoryReadResult Parse(string text, IEnumerable<IStoryMigration>? migrations)
     {
         var root = YamlText.Parse(text);
         var header = new MapReader(root, "The document");
@@ -55,7 +61,7 @@ public static class StoryYaml
             var message = first + (problems.Count > 1 ? $" (and {problems.Count - 1} more)" : "");
             throw first.Id is not null && reader.Locations.TryGetValue(first.Id, out var node)
                 ? MapReader.Error(node, message)
-                : new StoryFormatException(message);
+                : new DocumentFormatException(message);
         }
         return new StoryReadResult(story, original);
     }

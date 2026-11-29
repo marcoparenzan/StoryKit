@@ -179,7 +179,7 @@ public sealed class RecoveryTracker : IDisposable
             Error = null;
             return true;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or StoryFormatException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or DocumentFormatException)
         {
             Error = e.Message;
             return false;

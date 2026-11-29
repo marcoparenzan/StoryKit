@@ -1,12 +1,14 @@
 <Project>
   <!--
-    Compiles Styles/editor.css with the official standalone Tailwind CSS program: no Node and nothing installed on the
+    Compiles a style sheet of Styles/ with the official standalone Tailwind CSS program: no Node and nothing installed on the
     machine. The pinned program is downloaded once into the build artifacts, from the release page of the project, and
     its checksum is verified at every use. The generated style sheet stays out of the repository.
     To update: change the version and take the checksums from sha256sums.txt of that release.
   -->
   <PropertyGroup>
     <TailwindVersion>4.3.5</TailwindVersion>
+    <!-- The style sheet of the library, in Styles/. -->
+    <StyleSheet Condition="'$(StyleSheet)' == ''">editor.css</StyleSheet>
     <TailwindFolder>$([MSBuild]::NormalizeDirectory('$(ArtifactsPath)', '..', 'tools', 'tailwindcss', 'v$(TailwindVersion)'))</TailwindFolder>
   </PropertyGroup>
   <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('windows'))">
@@ -36,16 +38,16 @@
   <!-- Runs before the files of the library are listed, so that the result is one of them. -->
   <Target Name="CompileStyles" DependsOnTargets="DownloadTailwind" BeforeTargets="AssignTargetPaths;ResolveProjectStaticWebAssets">
     <PropertyGroup>
-      <StylesOutput>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'styles', 'editor.css'))</StylesOutput>
+      <StylesOutput>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'styles', '$(StyleSheet)'))</StylesOutput>
     </PropertyGroup>
     <VerifyFileHash File="$(TailwindPath)" Hash="$(TailwindSha256)" />
     <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(StylesOutput)'))" />
     <!-- Always run: utility classes can appear in any component. It takes a fraction of a second. -->
-    <Exec Command="&quot;$(TailwindPath)&quot; -i Styles/editor.css -o &quot;$(StylesOutput)&quot; --minify"
+    <Exec Command="&quot;$(TailwindPath)&quot; -i Styles/$(StyleSheet) -o &quot;$(StylesOutput)&quot; --minify"
           WorkingDirectory="$(MSBuildProjectDirectory)" StandardOutputImportance="low" StandardErrorImportance="low" />
     <ItemGroup>
       <!-- The content root says where the file really is: without it the server looks for it in wwwroot. -->
-      <Content Include="$(StylesOutput)" Link="wwwroot/editor.css" ContentRoot="$([System.IO.Path]::GetDirectoryName('$(StylesOutput)'))/" />
+      <Content Include="$(StylesOutput)" Link="wwwroot/$(StyleSheet)" ContentRoot="$([System.IO.Path]::GetDirectoryName('$(StylesOutput)'))/" />
       <FileWrites Include="$(StylesOutput)" />
     </ItemGroup>
   </Target>
