@@ -36,6 +36,8 @@
     .sw-welcome form { @apply flex gap-2; }
     .sw-welcome form input { @apply flex-1 py-1.5 text-[15px]; }
 
+    .sw-welcome section.sw-held { @apply border-amber-400 bg-amber-50; }
+
     /* ───── tree ───── */
     .sw-tree { @apply flex min-h-0 w-[300px] flex-none flex-col border-r border-line bg-white max-[1100px]:w-[230px]; }
     .sw-filter { @apply flex gap-1.5 border-b border-line p-2; }

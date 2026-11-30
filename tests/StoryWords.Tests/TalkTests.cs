@@ -41,11 +41,56 @@ public class TalkTests
         var (second, _) = Support.Window(folder, locks);
         Assert.True(first.New("x"));
 
-        Assert.False(second.Open("x", PackageKind.Folder));
+        second.Open("x", PackageKind.Folder);
 
-        Assert.Contains("another window", second.Message);
+        Assert.Null(second.Session);
+        Assert.Equal(first.Session!.Location, second.HeldElsewhere);
         first.Close();
         Assert.True(second.Open("x", PackageKind.Folder), second.Message);
+        Assert.NotNull(second.Session);
+        Assert.Null(second.HeldElsewhere);
+    }
+
+    [Fact]
+    public void An_idea_can_be_taken_over_and_the_other_window_writes_no_more()
+    {
+        var folder = Support.NewFolder();
+        var locks = new DocumentLocks();
+        var (first, _) = Support.Window(folder, locks);
+        var (second, _) = Support.Window(folder, locks);
+        Assert.True(first.New("x"));
+        first.AddTheme(first.Current!.Id, "Written in the first");
+        second.Open("x", PackageKind.Folder);
+
+        Assert.True(second.OpenHere(), second.Message);
+
+        Assert.Equal(2, second.Idea!.Themes.Length);
+        // Before the first window notices, nothing of it reaches the files.
+        first.AddTheme(null, "Too late");
+        Assert.Contains("another window", first.Message);
+        Assert.Equal(2, IdeaSession.Open(second.Session!.Location).Idea.Themes.Length);
+        first.LeaveIfTaken();
+        Assert.Null(first.Session);
+        Assert.Contains("go on there", first.Message);
+        second.AddTheme(null, "Goes on");
+        Assert.Equal(3, IdeaSession.Open(second.Session.Location).Idea.Themes.Length);
+        second.LeaveIfTaken();
+        Assert.NotNull(second.Session);
+    }
+
+    [Fact]
+    public void A_document_that_cannot_be_read_leaves_the_open_one_held()
+    {
+        var folder = Support.NewFolder();
+        var locks = new DocumentLocks();
+        var (first, _) = Support.Window(folder, locks);
+        var (second, _) = Support.Window(folder, locks);
+        Assert.True(first.New("good"));
+
+        Assert.False(first.Open("missing", PackageKind.Folder));
+        second.Open("good", PackageKind.Folder);
+
+        Assert.Equal(first.Session!.Location, second.HeldElsewhere);
     }
 
     [Fact]

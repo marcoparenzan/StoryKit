@@ -1,5 +1,12 @@
 namespace StoryKit.Packages;
 
+/// <summary>An owner of a document that wants to know when another one takes it over.</summary>
+public interface IDocumentOwner
+{
+    /// <summary>Called from the thread of the one who takes the document.</summary>
+    void DocumentTaken(string path);
+}
+
 /// <summary>
 /// Which open editor may write each document of this process, so that two windows cannot overwrite each other.
 /// An owner holds at most one document. Changes made by other processes are detected at save time instead.
@@ -23,6 +30,20 @@ public sealed class DocumentLocks
             owners[key] = owner;
             return true;
         }
+    }
+
+    /// <summary>Makes <paramref name="owner"/> the writer even if another owner holds the document, and tells that one.</summary>
+    public void Take(object owner, string path)
+    {
+        var key = Key(path);
+        object? other;
+        lock (gate)
+        {
+            other = owners.GetValueOrDefault(key);
+            Remove(owner);
+            owners[key] = owner;
+        }
+        if (other is IDocumentOwner losing && !ReferenceEquals(other, owner)) losing.DocumentTaken(key);
     }
 
     public bool IsHeldByOther(object owner, string path)

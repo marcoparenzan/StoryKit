@@ -10,7 +10,7 @@ public sealed record PendingFile(string Name, ImmutableArray<byte> Bytes);
 /// command and is saved at once: there is nothing to save by hand.
 /// </summary>
 public sealed partial class IdeaController(IdeaFolder folder, IdeaAssistant assistant, DocumentLocks? locks = null, TimeProvider? time = null)
-    : IDisposable
+    : IDisposable, IDocumentOwner
 {
     /// <summary>What is being written for a theme and not yet sent.</summary>
     private sealed class Composing
@@ -80,12 +80,39 @@ public sealed partial class IdeaController(IdeaFolder folder, IdeaAssistant assi
         });
     }
 
-    public bool Open(string name, PackageKind kind) => Try(() => OpenPath(folder.PathOf(name, kind)));
+    /// <summary>The idea that could not be opened because another window holds it; null when there is none.</summary>
+    public string? HeldElsewhere { get; private set; }
+    private string? taken;
 
-    private void OpenPath(string path)
+    /// <summary>Opens an idea, unless another window holds it: then <see cref="HeldElsewhere"/> says so.</summary>
+    public bool Open(string name, PackageKind kind) => Try(() => OpenPath(folder.PathOf(name, kind), takeOver: false));
+
+    /// <summary>Opens the idea held by another window, which goes back to its list.</summary>
+    public bool OpenHere() => HeldElsewhere is { } path && Try(() => OpenPath(path, takeOver: true));
+
+    public void LeaveElsewhere()
     {
-        if (locks?.TryHold(this, path) == false) throw new IOException($"'{Path.GetFileName(path)}' is open in another window.");
+        HeldElsewhere = null;
+        Notify();
+    }
+
+    private void OpenPath(string path, bool takeOver)
+    {
+        // Read first: a document that cannot be read changes nothing.
         var session = IdeaSession.Open(path);
+        if (takeOver)
+        {
+            locks?.Take(this, session.Location);
+            // Read again now that nobody else writes it.
+            session = IdeaSession.Open(path);
+        }
+        else if (locks?.TryHold(this, session.Location) == false)
+        {
+            HeldElsewhere = session.Location;
+            (Message, MessageIsError) = (null, false);
+            Notify();
+            return;
+        }
         Load(session);
         Report(session.Warnings.Count == 0 ? $"Opened {session.Name}." : string.Join(" ", session.Warnings), session.Warnings.Count > 0);
     }
@@ -98,6 +125,24 @@ public sealed partial class IdeaController(IdeaFolder folder, IdeaAssistant assi
         currentId = session.Idea.Themes.FirstOrDefault(t => t.Parent is null)?.Id;
     }
 
+    void IDocumentOwner.DocumentTaken(string path)
+    {
+        // From the other window's thread: only noted here, and acted on by this window.
+        taken = path;
+        Notify();
+    }
+
+    /// <summary>Leaves the idea if another window has taken it. Called by this window before it draws again.</summary>
+    public void LeaveIfTaken()
+    {
+        if (Interlocked.Exchange(ref taken, null) is null || Session is not { } session
+            || locks?.IsHeldByOther(this, session.Location) != true) return;
+        var name = session.Name;
+        Forget();
+        Session = null;
+        Report($"'{name}' was opened in another window: go on there. Everything written here is saved.");
+    }
+
     /// <summary>Drops what belonged to the open document.</summary>
     private void Forget()
     {
@@ -105,7 +150,7 @@ public sealed partial class IdeaController(IdeaFolder folder, IdeaAssistant assi
         asking = null;
         composing.Clear();
         proposals.Clear();
-        (ChangedOnDisk, Streamed, BusyTheme, currentId) = (false, "", null, null);
+        (ChangedOnDisk, Streamed, BusyTheme, currentId, HeldElsewhere) = (false, "", null, null, null);
         (Search, ClassFilter) = ("", null);
     }
 
@@ -137,6 +182,11 @@ public sealed partial class IdeaController(IdeaFolder folder, IdeaAssistant assi
     private bool Save(bool overwrite = false)
     {
         if (Session is null || (ChangedOnDisk && !overwrite)) return false;
+        if (locks?.IsHeldByOther(this, Session.Location) == true)
+        {
+            Report("This idea is now open in another window: nothing is written from here.", error: true);
+            return false;
+        }
         try
         {
             Session.Save(overwrite);

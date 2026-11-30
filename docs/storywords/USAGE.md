@@ -73,7 +73,8 @@ Moving a theme, or changing its links, changes what is sent. Answers already giv
 
 **There is no Save button**: every change is written at once. Undo and redo work while the idea is open. If the
 files were changed by something else, nothing is written until you choose **Read it again** or **Write over it**.
-One idea can be open in one window. Conversations of deleted themes stay in the folder (`themes/`).
+One idea can be open in one window: another window is told, and can **Open it here**; the first one then goes back
+to its list. Conversations of deleted themes stay in the folder (`themes/`).
 
 ## Tests
 

@@ -200,6 +200,25 @@ await Check("a change made outside is noticed before writing over it", async () 
     return asked && (await Messages().First.InnerTextAsync()).Contains("How many halls");
 });
 
+await Check("a second window is told, can take the idea over, and the first goes back to its list", async () =>
+{
+    var other = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 1400, Height = 880 } });
+    other.PageError += (_, e) => errors.Add("page: " + e);
+    await other.GotoAsync(url);
+    await other.WaitForSelectorAsync(".sw-welcome");
+    await other.WaitForTimeoutAsync(1000);
+    await other.Locator(".sp-list button:has(strong:text-is('A school museum'))").ClickAsync();
+    await other.Locator(".sw-held").WaitForAsync();
+    await other.ScreenshotAsync(new() { Path = Path.Combine(output, "10-held.png") });
+    await other.Locator(".sw-held button:text-is('Open it here')").ClickAsync();
+    await other.Locator(".sw-tree").WaitForAsync();
+    await page.Locator(".sw-welcome").WaitForAsync();
+    await Shot("11-taken");
+    var told = (await Status()).Contains("go on there");
+    await other.CloseAsync();
+    return told;
+});
+
 await Check("every file comes from the server itself", () =>
 {
     foreach (var address in outside.Distinct().Take(5)) Console.WriteLine("      " + address);

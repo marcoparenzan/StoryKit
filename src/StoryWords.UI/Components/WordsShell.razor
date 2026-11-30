@@ -23,6 +23,17 @@
     @if (Ideas.Idea is null)
     {
         <main class="sw-welcome">
+            @if (Ideas.HeldElsewhere is { } held)
+            {
+                <section class="sw-held" role="alert">
+                    <h2>“@Path.GetFileName(held)” is open in another window</h2>
+                    <p>Go on there, or open it here: the other window goes back to its list. What was written is saved.</p>
+                    <div class="sp-row">
+                        <button type="button" class="primary" @onclick="() => Ideas.OpenHere()">Open it here</button>
+                        <button type="button" @onclick="Ideas.LeaveElsewhere">Cancel</button>
+                    </div>
+                </section>
+            }
             <section>
                 <h2>A new idea</h2>
                 <form @onsubmit="Create">
@@ -94,7 +105,11 @@
 
     protected override void OnInitialized() => Ideas.Changed += Refresh;
 
-    private void Refresh() => InvokeAsync(StateHasChanged);
+    private void Refresh() => InvokeAsync(() =>
+    {
+        Ideas.LeaveIfTaken();
+        StateHasChanged();
+    });
 
     private void Create()
     {
