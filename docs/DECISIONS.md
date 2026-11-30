@@ -19,6 +19,7 @@ Later decisions override earlier documents, including `Prompt-completo.md`.
 | 2026-11-29 | The tool for developing ideas in a tree of conversations is **a separate application, StoryWords**, with the same style, technology and assistant. | [Proposal](storywords/PROPOSAL.md). |
 | 2026-11-29 | StoryWords **approved** ("lasciamo le immagini. Procedi con StoryWords"): no picture generation in it. | The recommended choices of the proposal apply: a node is a theme with its conversation, same repository, the starting classes. |
 | 2026-11-30 | A third application, **StoryImages**, to develop character sets and image references over a folder of pictures, "a tool like StoryPoint". | [Proposal](storyimages/PROPOSAL.md), waiting for approval. |
+| 2026-11-30 | The existing pictures are a result: **StoryImages generates new ones in another folder**. | The source folder is only read; a set has its own folder with copies of the references. |
 
 The same file has Azure Speech settings: only its `AzureSpeech` section is read, for speech input.
 
