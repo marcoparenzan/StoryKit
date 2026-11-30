@@ -99,13 +99,13 @@ public sealed partial class EditorController
                     continue;
                 }
                 var aspect = slide.Size.Width / slide.Size.Height;
-                var shape = aspect > 1.2 ? PictureShape.Landscape : aspect < 1 / 1.2 ? PictureShape.Portrait : PictureShape.Square;
+                var shape = aspect > 1.2 ? ImageShape.Landscape : aspect < 1 / 1.2 ? ImageShape.Portrait : ImageShape.Square;
                 try
                 {
-                    var picture = await pictures!.GenerateAsync(request.Prompt, shape, cancellation.Token);
+                    var picture = await pictures!.MakeAsync(request.Prompt, shape, [], cancellation.Token);
                     cancellation.Token.ThrowIfCancellationRequested();
                     if (!ReferenceEquals(session, Session)) return;
-                    if (Place(request, picture.Bytes) is { } problem) Fail(i, problem);
+                    if (Place(request, picture) is { } problem) Fail(i, problem);
                     else
                     {
                         made++;
@@ -113,7 +113,7 @@ public sealed partial class EditorController
                         Mark(i, PictureStatus.Done);
                     }
                 }
-                catch (PictureException e)
+                catch (ImageException e)
                 {
                     PictureFailed?.Invoke(e);
                     Fail(i, e.Message);

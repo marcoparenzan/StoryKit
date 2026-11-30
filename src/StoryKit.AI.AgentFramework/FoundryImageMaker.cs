@@ -67,10 +67,27 @@ public sealed class FoundryImageMaker : IImageMaker
             ClientResult result;
             if (references.Count == 0)
             {
-                var fields = new Dictionary<string, object> { ["model"] = Name, ["prompt"] = prompt, ["size"] = size };
-                if (quality is not null) fields["quality"] = quality;
-                using var content = BinaryContent.Create(BinaryData.FromObjectAsJson(fields));
-                result = await client.GenerateImagesAsync(content, request);
+#pragma warning disable OPENAI001 // the sizes and qualities of the current image models
+                var options = new ImageGenerationOptions
+                {
+                    Size = shape switch
+                    {
+                        ImageShape.Landscape => GeneratedImageSize.W1536xH1024,
+                        ImageShape.Portrait => GeneratedImageSize.W1024xH1536,
+                        _ => GeneratedImageSize.W1024xH1024,
+                    },
+                    Quality = quality switch
+                    {
+                        "low" => GeneratedImageQuality.LowQuality,
+                        "medium" => GeneratedImageQuality.MediumQuality,
+                        "high" => GeneratedImageQuality.HighQuality,
+                        "auto" => GeneratedImageQuality.Auto,
+                        _ => (GeneratedImageQuality?)null,
+                    },
+                };
+#pragma warning restore OPENAI001
+                GeneratedImage image = await client.GenerateImageAsync(prompt, options, cancellationToken);
+                return image.ImageBytes?.ToArray() ?? throw new ImageException("The service answered without a picture.");
             }
             else
             {

@@ -9,10 +9,11 @@
     <ProjectReference Include="../StoryPoint.AI/StoryPoint.AI.csproj" />
     <ProjectReference Include="../StoryPoint.Scripting/StoryPoint.Scripting.csproj" />
     <ProjectReference Include="../StoryPoint.Animation/StoryPoint.Animation.csproj" />
-    <ProjectReference Include="../StoryPoint.Speech/StoryPoint.Speech.csproj" />
+    <ProjectReference Include="../StoryKit.Speech/StoryKit.Speech.csproj" />
     <ProjectReference Include="../StoryKit.UI/StoryKit.UI.csproj" />
     <Using Include="StoryKit.Packages" />
     <Using Include="StoryKit.AI" />
+    <Using Include="StoryKit.Speech" />
     <Using Include="StoryKit.UI" />
   </ItemGroup>
   <!-- The style sheet is written with Tailwind CSS and compiled by the build. -->

@@ -47,4 +47,4 @@ answer ─> AddMessage, with the context it was given in
 - **No save button and no recovery copies**: a conversation must not be lost, and writing at once makes recovery
   unnecessary. StoryPoint keeps explicit saving.
 - **Text on disk is Markdown**, one file per theme, so that an idea outlives the application.
-- Speech stays in `StoryPoint.Speech` until StoryWords uses it.
+- Speech is shared (`StoryKit.Speech`); StoryWords does not use it yet.

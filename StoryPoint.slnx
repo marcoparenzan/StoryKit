@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/StoryKit.Highlighting/StoryKit.Highlighting.csproj" />
     <Project Path="src/StoryImages.Core/StoryImages.Core.csproj" />
     <Project Path="src/StoryImages.UI/StoryImages.UI.csproj" />
     <Project Path="src/StoryImages.Server/StoryImages.Server.csproj" />
@@ -16,20 +17,19 @@
     <Project Path="src/StoryPoint.Commands/StoryPoint.Commands.csproj" />
     <Project Path="src/StoryPoint.Rules/StoryPoint.Rules.csproj" />
     <Project Path="src/StoryPoint.AI/StoryPoint.AI.csproj" />
-    <Project Path="src/StoryPoint.AI.AgentFramework/StoryPoint.AI.AgentFramework.csproj" />
     <Project Path="src/StoryPoint.Layout/StoryPoint.Layout.csproj" />
     <Project Path="src/StoryPoint.Animation/StoryPoint.Animation.csproj" />
     <Project Path="src/StoryPoint.Scripting/StoryPoint.Scripting.csproj" />
-    <Project Path="src/StoryPoint.Scripting.CSharp/StoryPoint.Scripting.CSharp.csproj" />
+    <Project Path="src/StoryKit.Scripting.CSharp/StoryKit.Scripting.CSharp.csproj" />
     <Project Path="src/StoryPoint.ScriptWorker/StoryPoint.ScriptWorker.csproj" />
     <Project Path="src/StoryPoint.Export.Pdf/StoryPoint.Export.Pdf.csproj" />
     <Project Path="src/StoryPoint.Interop.Pptx/StoryPoint.Interop.Pptx.csproj" />
-    <Project Path="src/StoryPoint.Speech/StoryPoint.Speech.csproj" />
-    <Project Path="src/StoryPoint.Speech.Azure/StoryPoint.Speech.Azure.csproj" />
+    <Project Path="src/StoryKit.Speech/StoryKit.Speech.csproj" />
+    <Project Path="src/StoryKit.Speech.Azure/StoryKit.Speech.Azure.csproj" />
     <Project Path="src/StoryPoint.Application/StoryPoint.Application.csproj" />
     <Project Path="src/StoryPoint.Text/StoryPoint.Text.csproj" />
     <Project Path="src/StoryPoint.Rendering/StoryPoint.Rendering.csproj" />
-    <Project Path="src/StoryPoint.Highlighting/StoryPoint.Highlighting.csproj" />
+    <Project Path="src/StoryKit.Highlighting.TextMate/StoryKit.Highlighting.TextMate.csproj" />
     <Project Path="src/StoryPoint.UI/StoryPoint.UI.csproj" />
     <Project Path="src/StoryPoint.Hosting/StoryPoint.Hosting.csproj" />
     <Project Path="src/StoryPoint.Server/StoryPoint.Server.csproj" />

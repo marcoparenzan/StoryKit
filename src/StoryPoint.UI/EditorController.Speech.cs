@@ -1,4 +1,4 @@
-using StoryPoint.Speech;
+using StoryKit.Speech;
 
 namespace StoryPoint.UI;
 

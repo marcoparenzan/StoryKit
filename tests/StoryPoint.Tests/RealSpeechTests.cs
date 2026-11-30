@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Configuration;
-using StoryPoint.Speech;
-using StoryPoint.Speech.Azure;
+using StoryKit.Speech;
+using StoryKit.Speech.Azure;
 
 namespace StoryPoint.Tests;
 

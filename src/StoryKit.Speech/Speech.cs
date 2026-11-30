@@ -1,4 +1,4 @@
-namespace StoryPoint.Speech;
+namespace StoryKit.Speech;
 
 /// <summary>The audio a recognizer takes: PCM, 16 kHz, 16 bit little-endian, one channel.</summary>
 public static class SpeechAudio

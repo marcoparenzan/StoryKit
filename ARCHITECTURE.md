@@ -3,9 +3,22 @@
 ## Projects
 
 All under `src/`. Those of StoryPoint are prefixed `StoryPoint.` (tests in `tests/StoryPoint.Tests`). The
-repository also holds [StoryWords](docs/storywords/ARCHITECTURE.md) and the `StoryKit.*` projects both share: package
-files and YAML (`Packages`), the assistant contract and attachments (`AI`), its Azure AI Foundry adapter
-(`AI.AgentFramework`, where `AgentAssistant` and `FoundryAssistant` live), and the look (`UI`).
+repository also holds [StoryWords](docs/storywords/ARCHITECTURE.md), [StoryImages](docs/storyimages/ARCHITECTURE.md)
+and the `StoryKit.*` projects: libraries that depend on no application.
+
+| Shared project | Contents | References |
+|---|---|---|
+| `StoryKit.Packages` | Files of a document in a folder or ZIP, strict YAML, documents folder, locks, recent documents | — ; YamlDotNet |
+| `StoryKit.AI` | Contracts of the assistant and of the image maker, attachments | Microsoft.Extensions.AI.Abstractions |
+| `StoryKit.AI.AgentFramework` | Azure AI Foundry: assistant (Microsoft Agent Framework), image maker with reference pictures, external settings file | StoryKit.AI; Microsoft.Agents.AI |
+| `StoryKit.UI` | The shared look, the Tailwind build step, `Modal` | — |
+| `StoryKit.Speech` | Recognizer and session contracts, audio format | — |
+| `StoryKit.Speech.Azure` | Azure AI Speech adapter | StoryKit.Speech; Microsoft.CognitiveServices.Speech |
+| `StoryKit.Highlighting` | `ICodeHighlighter` and the plain one | — |
+| `StoryKit.Highlighting.TextMate` | Colours with TextMate grammars | StoryKit.Highlighting; TextMateSharp |
+| `StoryKit.Scripting.CSharp` | C# for the CodeSharp contract | CodeSharp; Roslyn |
+
+Projects of StoryPoint:
 
 | Project | Role | References |
 |---|---|---|
@@ -20,17 +33,12 @@ files and YAML (`Packages`), the assistant contract and attachments (`AI`), its 
 | `Animation` | Evaluation of timelines and of the transition between slides | Model |
 | `Rendering` | Display lists of slides and pages, style resolution, SVG writer, export contract | Model, Geometry, Text, Layout, Animation |
 | `Export.Pdf` | PDF writer | Rendering; SkiaSharp |
-| `Highlighting` | `ICodeHighlighter` with TextMate grammars | Rendering; TextMateSharp |
 | `Interop.Pptx` | PowerPoint import and export with a report | Application, Rendering, Animation; DocumentFormat.OpenXml |
 | `Scripting` | The `story` object model, runner contract, worker protocol, limited process | Commands, Format; CodeSharp |
-| `Scripting.CSharp` | C# for the CodeSharp contract (no StoryPoint reference) | CodeSharp; Roslyn |
-| `ScriptWorker` | The process that runs one script | Scripting, Scripting.CSharp; PySharp.CodeSharp |
-| `AI` | Tools, draft of a turn, picture contract. No framework, no provider | Application, Rules, Layout, Scripting; StoryKit.AI |
-| `AI.AgentFramework` | The picture adapter of Azure AI Foundry | AI; StoryKit.AI.AgentFramework |
-| `Speech` | Recognizer and session contracts, audio format | — |
-| `Speech.Azure` | Azure AI Speech adapter | Speech; Microsoft.CognitiveServices.Speech |
-| `UI` | `EditorController`, Blazor components, small JavaScript modules | Application, Rendering, Rules, AI, Animation, Scripting, Speech |
-| `Hosting` | What every host registers; settings; the generated files of the page | UI and the adapters (Highlighting, Export.Pdf, Interop.Pptx, AI.AgentFramework, Speech.Azure, Scripting) |
+| `ScriptWorker` | The process that runs one script | Scripting, StoryKit.Scripting.CSharp; PySharp.CodeSharp |
+| `AI` | Tools, draft of a turn, proposed pictures. No framework, no provider | Application, Rules, Layout, Scripting; StoryKit.AI |
+| `UI` | `EditorController`, Blazor components, small JavaScript modules | Application, Rendering, Rules, AI, Animation, Scripting, StoryKit.Speech, StoryKit.UI |
+| `Hosting` | What every host registers; settings; the generated files of the page | UI and the adapters (Export.Pdf, Interop.Pptx, Scripting, and the StoryKit ones) |
 | `Server` | Blazor Server host | Hosting, ScriptWorker |
 | `Desktop` | .NET MAUI host with a BlazorWebView (not in `StoryPoint.slnx`) | Hosting, ScriptWorker; Microsoft.Maui |
 
@@ -177,11 +185,11 @@ window and the areas that receive clicks; under a dialog or a presentation the w
 
 ```text
 turn: request_pictures ─> proposals in the draft ─> chat entry ─> user presses Generate
-    ─> IPictureGenerator (FoundryImages) ─> bytes checked as any picture ─> one batch per picture
+    ─> IImageMaker (FoundryImageMaker) ─> bytes checked as any picture ─> one batch per picture
 ```
 
 The tool only records what to draw: spending money is the user's decision, like running code. The contract is in
-`AI`, the adapter in `AI.AgentFramework`.
+`StoryKit.AI`, the adapter in `StoryKit.AI.AgentFramework`.
 
 ## Progress
 

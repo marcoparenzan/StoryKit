@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="../StoryPoint.Speech/StoryPoint.Speech.csproj" />
+    <ProjectReference Include="../StoryKit.Speech/StoryKit.Speech.csproj" />
     <!-- Microsoft proprietary licence, approved by the owner (decision D2). Nothing else references it. -->
     <PackageReference Include="Microsoft.CognitiveServices.Speech" Version="1.53.1" />
   </ItemGroup>

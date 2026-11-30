@@ -8,17 +8,18 @@
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0" />
     <ProjectReference Include="../../src/StoryPoint.Application/StoryPoint.Application.csproj" />
-    <ProjectReference Include="../../src/StoryPoint.Highlighting/StoryPoint.Highlighting.csproj" />
+    <ProjectReference Include="../../src/StoryKit.Highlighting.TextMate/StoryKit.Highlighting.TextMate.csproj" />
     <ProjectReference Include="../../src/StoryPoint.UI/StoryPoint.UI.csproj" />
     <ProjectReference Include="../../src/StoryPoint.Export.Pdf/StoryPoint.Export.Pdf.csproj" />
-    <ProjectReference Include="../../src/StoryPoint.AI.AgentFramework/StoryPoint.AI.AgentFramework.csproj" />
+    <ProjectReference Include="../../src/StoryKit.AI.AgentFramework/StoryKit.AI.AgentFramework.csproj" />
     <ProjectReference Include="../../src/StoryPoint.ScriptWorker/StoryPoint.ScriptWorker.csproj" />
     <ProjectReference Include="../../src/StoryPoint.Interop.Pptx/StoryPoint.Interop.Pptx.csproj" />
-    <ProjectReference Include="../../src/StoryPoint.Speech.Azure/StoryPoint.Speech.Azure.csproj" />
+    <ProjectReference Include="../../src/StoryKit.Speech.Azure/StoryKit.Speech.Azure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="StoryKit.Packages" />
+    <Using Include="StoryKit.Highlighting" />
     <Using Include="StoryKit.AI" />
     <Using Include="StoryKit.AI.AgentFramework" />
   </ItemGroup>

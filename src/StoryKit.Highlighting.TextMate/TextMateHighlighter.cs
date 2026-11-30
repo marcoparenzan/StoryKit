@@ -1,8 +1,8 @@
-using StoryPoint.Rendering;
+using StoryKit.Highlighting;
 using TextMateSharp.Grammars;
 using TextMateSharp.Registry;
 
-namespace StoryPoint.Highlighting;
+namespace StoryKit.Highlighting.TextMate;
 
 /// <summary>Syntax colors from TextMate grammars. An unknown language is shown without colors.</summary>
 public sealed class TextMateHighlighter : ICodeHighlighter

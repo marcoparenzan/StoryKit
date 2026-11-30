@@ -6,7 +6,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 using StoryPoint.Application;
 using StoryPoint.Commands;
-using StoryPoint.Highlighting;
+using StoryKit.Highlighting.TextMate;
 using StoryPoint.Interop.Pptx;
 using StoryPoint.Model;
 using StoryPoint.UI;

@@ -1,9 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using StoryPoint.AI;
-using StoryPoint.AI.AgentFramework;
 using StoryPoint.Application;
-using StoryPoint.Speech;
-using StoryPoint.Speech.Azure;
+using StoryKit.Speech;
+using StoryKit.Speech.Azure;
 using StoryPoint.UI;
 
 namespace StoryPoint.Tests;

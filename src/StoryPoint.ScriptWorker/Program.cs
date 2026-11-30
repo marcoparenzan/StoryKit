@@ -5,7 +5,7 @@ using PySharp.CodeSharp;
 using StoryPoint.Commands;
 using StoryPoint.Model;
 using StoryPoint.Scripting;
-using StoryPoint.Scripting.CSharp;
+using StoryKit.Scripting.CSharp;
 
 if (args.Length != 2 || Console.ReadLine() != "go")
 {

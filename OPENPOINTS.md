@@ -237,6 +237,6 @@
 
 - SkiaSharp 4.158.0: drawing a deferred (encoded) image on a PDF canvas ends the process with an access violation.
   Avoided here by decoding first. Not reported to its authors.
-- CodeSharp has no C# implementation; the adapter is in `StoryPoint.Scripting.CSharp` and could move to the suite.
+- CodeSharp has no C# implementation; the adapter is in `StoryKit.Scripting.CSharp` and could move to the suite.
 - `PySharp.CodeSharp` cannot cancel a running script and has no separate error stream.
 - PySharp scripts can load .NET assemblies through `clr`: isolation must be at process or OS level.

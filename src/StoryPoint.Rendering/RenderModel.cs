@@ -35,18 +35,3 @@ public sealed record HitNode(Rect Frame) : Node;
 public sealed record TextNode(string Text, double X, double Baseline, double Width, string Family, double Size, bool Bold, bool Italic, string Color) : Node;
 
 public sealed record SlideRender(Size Size, ImmutableArray<Node> Background, ImmutableArray<GroupNode> Objects);
-
-/// <summary>A coloured stretch of a line of code.</summary>
-public readonly record struct CodeSpan(int Start, int Length, string Color);
-
-public interface ICodeHighlighter
-{
-    /// <summary>One list of spans per line; characters not covered use the text color.</summary>
-    IReadOnlyList<IReadOnlyList<CodeSpan>> Highlight(IReadOnlyList<string> lines, string language, bool dark);
-}
-
-public sealed class PlainHighlighter : ICodeHighlighter
-{
-    public IReadOnlyList<IReadOnlyList<CodeSpan>> Highlight(IReadOnlyList<string> lines, string language, bool dark) =>
-        [.. lines.Select(_ => (IReadOnlyList<CodeSpan>)[])];
-}

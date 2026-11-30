@@ -1,7 +1,6 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using StoryPoint.AI;
-using StoryPoint.AI.AgentFramework;
 using StoryPoint.Application;
 using StoryPoint.Commands;
 using StoryPoint.Model;
@@ -11,16 +10,16 @@ using StoryPoint.UI;
 namespace StoryPoint.Tests;
 
 /// <summary>An image service that answers what the test prepared.</summary>
-internal sealed class FakeImages : IPictureGenerator
+internal sealed class FakeImages : IImageMaker
 {
     public static byte[] Png => File.ReadAllBytes(Path.Combine(TestData.SampleFolder, "resources", "images", "pixel.png"));
 
-    public List<(string Prompt, PictureShape Shape)> Requests { get; } = [];
-    public Func<int, CancellationToken, Task<GeneratedPicture>> Answer { get; set; } = (_, _) => Task.FromResult(new GeneratedPicture(Png, 0));
+    public List<(string Prompt, ImageShape Shape)> Requests { get; } = [];
+    public Func<int, CancellationToken, Task<byte[]>> Answer { get; set; } = (_, _) => Task.FromResult(Png);
     public string? Unavailable { get; set; }
     public string Name => "image-model";
 
-    public Task<GeneratedPicture> GenerateAsync(string prompt, PictureShape shape, CancellationToken cancellationToken)
+    public Task<byte[]> MakeAsync(string prompt, ImageShape shape, IReadOnlyList<ReferenceImage> references, CancellationToken cancellationToken)
     {
         Requests.Add((prompt, shape));
         return Answer(Requests.Count, cancellationToken);
@@ -79,7 +78,7 @@ public class PictureTests
 
         await editor.DrawPictures(editor.Chat[^1]);
 
-        Assert.Equal([PictureShape.Landscape, PictureShape.Portrait], images.Requests.Select(r => r.Shape));
+        Assert.Equal([ImageShape.Landscape, ImageShape.Portrait], images.Requests.Select(r => r.Shape));
         var slide = editor.Session.Story.FindSlide(first)!;
         var picture = Assert.IsType<ImageObject>(slide.Objects[0]);
         Assert.IsType<TextObject>(slide.Objects[^1]);
@@ -137,7 +136,7 @@ public class PictureTests
     public async Task Refusals_are_reported_and_what_failed_can_be_tried_again()
     {
         var (editor, _) = await Proposed();
-        images.Answer = (n, _) => n == 1 ? throw new PictureException("The image service refused this description.") : Task.FromResult(new GeneratedPicture(FakeImages.Png, 0));
+        images.Answer = (n, _) => n == 1 ? throw new ImageException("The image service refused this description.") : Task.FromResult(FakeImages.Png);
 
         await editor.DrawPictures(editor.Chat[^1]);
 
@@ -146,7 +145,7 @@ public class PictureTests
         Assert.Contains("1 of 2", entry.PictureReport);
         Assert.Contains("refused this description", entry.PictureReport);
 
-        images.Answer = (_, _) => Task.FromResult(new GeneratedPicture([1, 2, 3], 0));
+        images.Answer = (_, _) => Task.FromResult(new byte[] { 1, 2, 3 });
         await editor.DrawPictures(entry);
         Assert.Contains("not a picture", editor.Chat[^1].PictureReport);
         Assert.Single(editor.Chat[^1].Pictures);
@@ -156,7 +155,7 @@ public class PictureTests
     public async Task A_failure_that_would_repeat_stops_the_series()
     {
         var (editor, _) = await Proposed();
-        images.Answer = (_, _) => throw new PictureException("The image service refused the key.", stopsSeries: true);
+        images.Answer = (_, _) => throw new ImageException("The image service refused the key.", stopsSeries: true);
 
         await editor.DrawPictures(editor.Chat[^1]);
 
@@ -168,8 +167,8 @@ public class PictureTests
     public async Task Stopping_keeps_what_was_drawn()
     {
         var (editor, _) = await Proposed();
-        var waiting = new TaskCompletionSource<GeneratedPicture>();
-        images.Answer = (n, token) => n == 1 ? Task.FromResult(new GeneratedPicture(FakeImages.Png, 0)) : waiting.Task.WaitAsync(token);
+        var waiting = new TaskCompletionSource<byte[]>();
+        images.Answer = (n, token) => n == 1 ? Task.FromResult(FakeImages.Png) : waiting.Task.WaitAsync(token);
 
         var drawing = editor.DrawPictures(editor.Chat[^1]);
         Assert.True(editor.IsDrawing);
@@ -189,7 +188,7 @@ public class PictureTests
     public async Task Opening_another_document_ends_the_drawing_without_touching_it()
     {
         var (editor, _) = await Proposed();
-        var waiting = new TaskCompletionSource<GeneratedPicture>();
+        var waiting = new TaskCompletionSource<byte[]>();
         images.Answer = (_, token) => waiting.Task.WaitAsync(token);
         var drawing = editor.DrawPictures(editor.Chat[^1]);
 
@@ -221,7 +220,7 @@ public class PictureTests
         Assert.Equal("No image model.", editor.PicturesUnavailable);
     }
 
-    private static FoundryImages Configured(params (string Key, string Value)[] settings) => FoundryImages.Create(new ConfigurationBuilder()
+    private static FoundryImageMaker Configured(params (string Key, string Value)[] settings) => FoundryImageMaker.Create(new ConfigurationBuilder()
         .AddInMemoryCollection(settings.Select(s => KeyValuePair.Create("AzureAIFoundry:" + s.Key, (string?)s.Value))).Build());
 
     [Fact]
@@ -236,7 +235,7 @@ public class PictureTests
         Assert.DoesNotContain("secret-value", missing.Unavailable + plain.Unavailable);
         Assert.Null(good.Unavailable);
         Assert.Equal("gpt-image", good.Name);
-        var refused = await Assert.ThrowsAsync<PictureException>(() => missing.GenerateAsync("x", PictureShape.Square, TestContext.Current.CancellationToken));
+        var refused = await Assert.ThrowsAsync<ImageException>(() => missing.MakeAsync("x", ImageShape.Square, [], TestContext.Current.CancellationToken));
         Assert.True(refused.StopsSeries);
     }
 }

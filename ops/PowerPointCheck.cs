@@ -1,5 +1,5 @@
 #:project ../src/StoryPoint.Interop.Pptx/StoryPoint.Interop.Pptx.csproj
-#:project ../src/StoryPoint.Highlighting/StoryPoint.Highlighting.csproj
+#:project ../src/StoryKit.Highlighting.TextMate/StoryKit.Highlighting.TextMate.csproj
 #:property PublishAot=false
 // Optional check that needs PowerPoint installed (Windows). It opens, hidden, a file exported by StoryPoint, renders
 // its slides to pictures, makes a presentation with PowerPoint's own layouts, imports it and exports it again.
@@ -10,7 +10,7 @@ using System.Runtime.InteropServices;
 using StoryKit.Packages;
 using StoryPoint.Application;
 using StoryPoint.Commands;
-using StoryPoint.Highlighting;
+using StoryKit.Highlighting.TextMate;
 using StoryPoint.Interop.Pptx;
 using StoryPoint.Model;
 

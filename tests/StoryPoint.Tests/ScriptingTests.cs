@@ -6,7 +6,7 @@ using StoryPoint.Format;
 using StoryPoint.Geometry;
 using StoryPoint.Model;
 using StoryPoint.Scripting;
-using StoryPoint.Scripting.CSharp;
+using StoryKit.Scripting.CSharp;
 
 namespace StoryPoint.Tests;
 

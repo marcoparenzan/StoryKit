@@ -16,7 +16,7 @@ public sealed record TurnResult(string Text, CommandBatch? Batch, IReadOnlyList<
 
 /// <summary>Runs one turn: gives the model the context and the tools, and collects what it wants to change.</summary>
 public sealed class AssistantTurn(IAssistant assistant, IReadOnlyList<string> fonts, Func<Styles, TextObject, bool>? textOverflows = null,
-    IPictureGenerator? pictures = null)
+    IImageMaker? pictures = null)
 {
     private const int HistoryLimit = 20;
 

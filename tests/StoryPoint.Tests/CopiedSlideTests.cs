@@ -6,7 +6,7 @@ using StoryPoint.Application;
 using StoryPoint.Commands;
 using StoryPoint.Export.Pdf;
 using StoryPoint.Format;
-using StoryPoint.Highlighting;
+using StoryKit.Highlighting.TextMate;
 using StoryPoint.Interop.Pptx;
 using StoryPoint.Layout;
 using StoryPoint.Model;

@@ -5,5 +5,7 @@
     <ProjectReference Include="../StoryPoint.Text/StoryPoint.Text.csproj" />
     <ProjectReference Include="../StoryPoint.Layout/StoryPoint.Layout.csproj" />
     <ProjectReference Include="../StoryPoint.Animation/StoryPoint.Animation.csproj" />
+    <ProjectReference Include="../StoryKit.Highlighting/StoryKit.Highlighting.csproj" />
+    <Using Include="StoryKit.Highlighting" />
   </ItemGroup>
 </Project>

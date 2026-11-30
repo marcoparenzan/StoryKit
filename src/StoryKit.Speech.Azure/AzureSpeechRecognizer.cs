@@ -2,7 +2,7 @@ using Microsoft.CognitiveServices.Speech;
 using Microsoft.CognitiveServices.Speech.Audio;
 using Microsoft.Extensions.Configuration;
 
-namespace StoryPoint.Speech.Azure;
+namespace StoryKit.Speech.Azure;
 
 /// <summary>
 /// Speech recognition with Azure AI Speech. The audio of the user is sent to the service; the key stays in this

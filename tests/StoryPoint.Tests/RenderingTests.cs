@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Xml.Linq;
 using StoryPoint.Application;
-using StoryPoint.Highlighting;
+using StoryKit.Highlighting.TextMate;
 using StoryPoint.Model;
 using StoryPoint.Rendering;
 using StoryPoint.Text;

@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../StoryPoint.AI/StoryPoint.AI.csproj" />
-    <ProjectReference Include="../StoryKit.AI.AgentFramework/StoryKit.AI.AgentFramework.csproj" />
-    <Using Include="StoryKit.AI" />
-    <Using Include="StoryKit.AI.AgentFramework" />
-  </ItemGroup>
-</Project>

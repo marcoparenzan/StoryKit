@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="../StoryPoint.Rendering/StoryPoint.Rendering.csproj" />
+    <ProjectReference Include="../StoryKit.Highlighting/StoryKit.Highlighting.csproj" />
     <PackageReference Include="TextMateSharp" Version="2.0.5" />
     <PackageReference Include="TextMateSharp.Grammars" Version="2.0.5" />
   </ItemGroup>

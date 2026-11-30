@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.CSharp.Scripting;
 using Microsoft.CodeAnalysis.Scripting;
 using Diagnostic = CodeSharp.Diagnostic;
 
-namespace StoryPoint.Scripting.CSharp;
+namespace StoryKit.Scripting.CSharp;
 
 /// <summary>
 /// C# scripts (Roslyn scripting) behind the CodeSharp contract. It depends only on that contract, so that it can move

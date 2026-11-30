@@ -1,4 +1,4 @@
-namespace StoryPoint.Application;
+namespace StoryKit.Packages;
 
 /// <summary>
 /// The documents used lately, newest first, shared by all the editors of a process. Kept as one path per line in a
