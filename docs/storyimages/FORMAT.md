@@ -1,0 +1,25 @@
+# StoryImages folder format, version 1
+
+```text
+library/                         the folder of the sets
+└─ marco/                        one image set
+   ├─ set.yaml                   everything below, UTF-8
+   ├─ references/                reference pictures (copies)
+   ├─ poses/marco-<pose>.png     approved pictures
+   ├─ attachments/               files attached in the chat
+   ├─ index/                     index sheets
+   └─ .storyimages/              candidates/, rejected/, replaced/
+```
+
+| Key of `set.yaml` | Contents |
+|---|---|
+| `format`, `formatVersion` | `storyimages`, `1` |
+| `name`, `description`, `style`, `rules` | The subject and how it is drawn |
+| `size` | `[width, height]` of new pictures, 64 to 4096 |
+| `poses` | Names of the wanted poses: lower case words joined by hyphens |
+| `references` | `id`, `file`, `role` (identity, body, clothes, style, pose), `used` |
+| `pictures` | `id`, `pose`, `file`, `state` (candidate, approved, rejected, replaced), `size`, `created`, `model`, `prompt` |
+| `chat` | `id`, `from` (you, assistant), `at`, `text`, `files`, `requests` (`id`, `pose`, `description`, `size`, `done`), `similar` (`name`, `description`) |
+
+Every `file` is a relative path inside the set. A pose has at most one approved picture. Unknown properties are
+refused; the YAML rules are those of [StoryPoint](../format/FORMAT.md#yaml-rules).

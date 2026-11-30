@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="11.0.0" />
+    <ProjectReference Include="../../src/StoryImages.Core/StoryImages.Core.csproj" />
+    <ProjectReference Include="../../src/StoryImages.UI/StoryImages.UI.csproj" />
+    <ProjectReference Include="../../src/StoryKit.AI.AgentFramework/StoryKit.AI.AgentFramework.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="System.Collections.Immutable" />
+    <Using Include="StoryKit.Packages" />
+    <Using Include="StoryKit.AI" />
+    <Using Include="StoryImages" />
+    <Using Include="StoryImages.UI" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <StyleSheet>images.css</StyleSheet>
+  </PropertyGroup>
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="11.0.0" />
+    <ProjectReference Include="../StoryImages.Core/StoryImages.Core.csproj" />
+    <ProjectReference Include="../StoryKit.UI/StoryKit.UI.csproj" />
+    <Using Include="System.Collections.Immutable" />
+    <Using Include="StoryKit.Packages" />
+    <Using Include="StoryKit.AI" />
+  </ItemGroup>
+  <!-- The style sheet is written with Tailwind CSS and compiled by the build. -->
+  <Import Project="../StoryKit.UI/Tailwind.targets" />
+</Project>

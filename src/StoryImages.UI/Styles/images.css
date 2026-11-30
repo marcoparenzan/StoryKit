@@ -1,0 +1,103 @@
+/*
+ * The look of StoryImages: the shared look with its own accent, and the pictures, the chat and their dialogs.
+ * The build compiles this file into _content/StoryImages.UI/images.css.
+ */
+@import "tailwindcss" source(none);
+/* The look shared with the other applications. */
+@import "../../StoryKit.UI/Styles/kit.css";
+
+/* Where utility classes may appear. */
+@source "../Components";
+@source "../wwwroot";
+@source "../../StoryKit.UI";
+
+/* The colour of this application, so that its window is told apart. */
+@theme {
+    --color-accent: var(--color-rose-700);
+    --color-accent-strong: var(--color-rose-800);
+    --color-accent-soft: var(--color-rose-50);
+    --color-accent-muted: var(--color-rose-100);
+    --color-accent-line: var(--color-rose-300);
+    --color-accent-bright: var(--color-rose-600);
+}
+
+@layer components {
+    .si-body { @apply flex min-h-0 flex-1; }
+    .si-name { @apply truncate text-[15px]; }
+    .sp-spinner { @apply border-accent inline-block size-3 flex-none animate-spin rounded-full border-2 border-t-transparent; }
+    .sp-status .sp-spinner { border-color: currentColor; border-top-color: transparent; }
+    @media (prefers-reduced-motion: reduce) { .sp-spinner { animation: none; } }
+    .sp-list { @apply flex flex-col gap-1; }
+    .sp-list button { @apply flex w-full justify-between gap-3 py-1.5 text-left; }
+    .sp-list span { @apply text-faint; }
+
+    /* ───── start ───── */
+    .si-welcome { @apply mx-auto flex w-[min(680px,100%)] flex-1 flex-col gap-5 overflow-auto p-6; }
+    .si-welcome section { @apply flex flex-col gap-2 rounded-xs border border-line bg-white p-4; }
+    .si-welcome form { @apply flex gap-2; }
+    .si-welcome form input { @apply flex-1; }
+    .si-welcome section.si-held { @apply border-amber-400 bg-amber-50; }
+
+    /* ───── the set ───── */
+    .si-grid { @apply flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-auto p-4; }
+    .si-references { @apply flex flex-col gap-1.5; }
+    .si-strip { @apply flex flex-wrap items-end gap-2; }
+    .si-strip figure { @apply flex flex-col items-center gap-0.5 rounded-xs border border-line bg-white p-1 text-xs text-slate-500; }
+    .si-strip figure.unused { @apply opacity-45; }
+    .si-strip img { @apply h-24 w-24 object-contain; }
+    .si-add { @apply self-stretch content-center; }
+    .si-toolbar { @apply flex flex-wrap items-center gap-2 border-t border-line pt-3; }
+    .si-toolbar form { @apply flex gap-1.5; }
+    .si-poses { @apply grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] content-start gap-2.5; }
+    .si-pose { @apply flex w-full flex-col items-stretch gap-1 rounded-xs border-2 border-line bg-white p-1.5 text-left; }
+    .si-pose[data-state='approved'] { @apply border-green-600; }
+    .si-pose[data-state='review'] { @apply border-amber-500; }
+    .si-pose[data-state='missing'] { @apply border-dashed; }
+    .si-picture { @apply flex h-36 items-center justify-center; }
+    .si-picture img { @apply h-full w-full object-contain; }
+    .si-caption { @apply truncate font-semibold; }
+    .si-state { @apply text-faint text-xs; }
+
+    /* ───── chat ───── */
+    .si-chat { @apply flex min-h-0 w-[420px] flex-none flex-col border-l border-line bg-slate-50 max-[1200px]:w-[340px]; }
+    .si-log { @apply flex flex-1 flex-col gap-2.5 overflow-auto p-3; }
+    .si-message { @apply flex flex-none flex-col gap-1.5 rounded-xs border border-line bg-white px-3 py-2; }
+    .si-message.user { @apply border-accent-line bg-accent-soft; }
+    .si-message > footer { @apply text-xs text-slate-500; }
+    .si-text { @apply text-[14px] whitespace-pre-wrap; overflow-wrap: anywhere; }
+    .si-attached { @apply flex flex-wrap gap-2; }
+    .si-attached span { @apply flex flex-col items-center gap-0.5 text-xs; }
+    .si-attached img { @apply h-20 w-20 rounded-xs border border-line bg-white object-contain; }
+    .si-attached button { @apply border-transparent bg-transparent text-xs; }
+    .si-request { @apply border-accent flex items-center gap-2 border-l-2 bg-slate-50 px-2.5 py-1.5; }
+    .si-request div { @apply flex flex-col; }
+    .si-request span, .si-request small { @apply text-faint text-xs; }
+    .si-work { @apply flex items-center gap-2; }
+    .si-work strong { @apply flex-1; }
+    .si-composer { @apply flex flex-col gap-2 border-t border-line bg-white px-3 py-2.5; }
+    .si-composer textarea { @apply resize-y text-[14px]; }
+    .si-composer .sp-row label:not(.sp-file) { @apply flex items-center gap-1.5 text-slate-500; }
+    .si-side { @apply w-20; }
+    .si-direct input { @apply w-36; }
+    .si-direct { @apply border-t border-line pt-2; }
+    .si-pending { @apply flex flex-wrap gap-1.5; }
+    .si-pending li { @apply flex items-center gap-1.5 rounded-xs border border-line px-2 py-0.5 text-xs; }
+    .si-pending li button { @apply border-0 bg-transparent px-0.5; }
+
+    /* ───── dialogs ───── */
+    .si-compare { @apply flex gap-3; }
+    .si-large { @apply flex min-w-0 flex-1 flex-col items-center gap-1; }
+    .si-large img { @apply max-h-[52vh] w-full rounded-xs border border-line bg-white object-contain; }
+    .si-large figcaption, .si-beside figcaption { @apply text-faint text-xs; }
+    .si-beside { @apply flex max-h-[56vh] w-36 flex-none flex-col gap-2 overflow-auto; }
+    .si-beside img { @apply w-full rounded-xs border border-line bg-white; }
+    .si-warning { @apply text-amber-700; }
+    .si-version { @apply flex flex-col items-center gap-0.5 p-1 text-xs; }
+    .si-version img { @apply h-20 w-20 object-contain; }
+    .si-plan pre { @apply mt-1 max-h-44 overflow-auto rounded-xs bg-slate-50 p-2 text-xs whitespace-pre-wrap; }
+    .si-reference { @apply flex flex-wrap items-center gap-2; }
+    .si-reference img { @apply h-14 w-14 rounded-xs border border-line object-contain; }
+    .si-reference select { @apply max-w-[260px]; }
+    .si-found { @apply flex max-h-[38vh] flex-col gap-1.5 overflow-auto; }
+    .si-sheet { @apply w-full rounded-xs border border-line; }
+}

@@ -1,6 +1,8 @@
 # StoryImages — Proposal
 
-**Status: waiting for the owner's approval. No code has been written.**
+**Status: built on 2026-12-01 after the owner described it further (chat, attachments, sizes, similar characters, a
+folder of image sets).** What is built differs: each set is one subject, in its own folder with `set.yaml`; the chat
+is the main way to ask for pictures. See [FORMAT.md](FORMAT.md) and [ROADMAP.md](ROADMAP.md).
 
 ## What it is
 

@@ -1,0 +1,37 @@
+@* What making the pictures sends, and the button that spends. *@
+@inject ImagesController Images
+@inject PictureStore Store
+
+@if (Images.Waiting is { } planned && Images.Session is { } session)
+{
+    <Modal Title="@(planned.Count == 1 ? "Generate 1 picture" : $"Generate {planned.Count} pictures")" Wide="true" Close="Images.CancelPlan">
+        <ChildContent>
+            <p><strong>@planned.Count request(s) to @Images.MakerName.</strong> Each one costs money. The words and pictures below are sent to the service.</p>
+            @foreach (var item in planned)
+            {
+                <details class="si-plan" open="@(planned.Count == 1)">
+                    <summary><strong>@item.Request.Pose</strong> · @item.Request.Width × @item.Request.Height · @item.References.Count reference picture(s)</summary>
+                    <div class="si-strip">
+                        @foreach (var (file, role) in item.References)
+                        {
+                            <figure title="@Path.GetFileName(file)">
+                                <img alt="@Path.GetFileName(file)" src="@Store.Url(session.PathOf(file), small: true)" />
+                                <figcaption>@(role?.ToString().ToLowerInvariant() ?? "attached")</figcaption>
+                            </figure>
+                        }
+                    </div>
+                    @if (item.References.Count == 0)
+                    {
+                        <p class="sp-message error">No reference picture: the character will be drawn from the words alone.</p>
+                    }
+                    <pre>@item.Prompt</pre>
+                </details>
+            }
+            <p class="sp-hint">The model draws square, landscape or portrait; the picture is then fitted into the size asked, without cutting it.</p>
+        </ChildContent>
+        <Buttons>
+            <button type="button" class="primary" @onclick="Images.MakeAsync">Generate</button>
+            <button type="button" @onclick="Images.CancelPlan">Cancel</button>
+        </Buttons>
+    </Modal>
+}

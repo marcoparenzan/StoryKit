@@ -1,0 +1,251 @@
+using Microsoft.Extensions.AI;
+
+namespace StoryImages.Tests;
+
+public class ControllerTests
+{
+    private static ImagesController WithReference(out FakeAssistant assistant, out FakeMaker maker)
+    {
+        (var images, assistant, maker) = Support.Window();
+        Assert.True(images.NewSet("Marco"), images.Message);
+        Assert.True(images.AddReference("face.png", Support.Picture(), ReferenceRole.Identity), images.Message);
+        images.SetProperties("Marco", "Glasses and a turtleneck.", "Black and white ink.", "A discreet moustache.", 128, 96);
+        return images;
+    }
+
+    [Fact]
+    public void Sets_are_made_from_an_earlier_folder_with_a_copy_of_the_reference()
+    {
+        var source = Support.Source();
+        var before = Support.Snapshot(source);
+        var (images, _, _) = Support.Window();
+        var found = images.Look(source)!;
+
+        var made = images.CreateFrom(found, [.. found.Characters.Select(c => (c, c.Pictures[0]))], "Ink", "");
+
+        Assert.Equal(2, made);
+        Assert.Equal(before, Support.Snapshot(source));
+        Assert.Equal(["marco", "piero-angela"], images.Library.List().Select(e => e.Name));
+        Assert.True(images.Open(images.Library.List()[0].Folder), images.Message);
+        var set = images.Set!;
+        Assert.Equal(("Marco", "Ink", ReferenceRole.Identity), (set.Name, set.Style, set.References.Single().Role));
+        Assert.Equal(4, set.Poses.Length);
+        Assert.Equal("references/marco-in-piedi-neutro.png", set.References[0].File);
+        Assert.Equal((80, 80), Pixels.Size(images.Session!.Content(set.References[0].File)));
+    }
+
+    [Fact]
+    public void Nothing_is_made_inside_the_source_folder()
+    {
+        var source = Support.Source();
+        var before = Support.Snapshot(source);
+        var (images, _, _) = Support.Window(Path.Combine(source, "new-sets"));
+        var found = SourceFolder.Read(source);
+
+        Assert.Equal(0, images.CreateFrom(found, [(found.Characters[0], found.Characters[0].Pictures[0])], "", ""));
+
+        Assert.Contains("inside the source folder", images.Message);
+        Assert.Equal(before, Support.Snapshot(source));
+    }
+
+    [Fact]
+    public async Task The_chat_asks_for_pictures_which_are_made_only_after_confirmation()
+    {
+        var images = WithReference(out var assistant, out var maker);
+        string? refused = null;
+        assistant.Answer = async (request, token) =>
+        {
+            await FakeAssistant.Call(request, "request_picture", new() { ["pose"] = "Waves hello", ["description"] = "Waving.", ["width"] = 200, ["height"] = 120 }, token);
+            await FakeAssistant.Call(request, "request_picture", new() { ["pose"] = "thinks", ["description"] = "Hand on chin." }, token);
+            refused = await FakeAssistant.Call(request, "request_picture", new() { ["pose"] = "huge", ["description"] = "", ["width"] = 100000 }, token);
+            await FakeAssistant.Call(request, "add_poses", new() { ["names"] = new[] { "Sits", "thinks" } }, token);
+            return "";
+        };
+        images.Attach("how.png", Support.Picture(40, 40));
+        images.Attach("notes.txt", "wave with the right hand"u8.ToArray());
+        images.Draft = "Two poses, the first 200 by 120";
+
+        await images.SendAsync();
+
+        var asked = assistant.Requests.Single();
+        Assert.Contains("Black and white ink.", asked.Instructions);
+        Assert.Contains("128 x 96", asked.Instructions);
+        Assert.Equal(2, asked.Conversation[^1].Files.Length);
+        Assert.Contains("Sides go from", refused);
+        Assert.Empty(maker.Requests);
+        var reply = images.Set!.Chat[^1];
+        Assert.Equal([("waves-hello", 200, 120), ("thinks", 128, 96)], reply.Requests.Select(r => (r.Pose, r.Width, r.Height)));
+        Assert.Equal(["sits", "thinks", "waves-hello"], images.Set.Poses.Order());
+
+        images.Plan([.. reply.Requests.Select(r => r.Id)]);
+
+        Assert.Equal(2, images.Waiting!.Count);
+        // The references of the set come first, then the picture attached to the question; the text file is not a reference.
+        Assert.Equal([ReferenceRole.Identity, null], images.Waiting[0].References.Select(r => r.Role));
+        Assert.Contains("Reference picture 1: who the character is", images.Waiting[0].Prompt);
+        Assert.Contains("A discreet moustache.", images.Waiting[0].Prompt);
+        Assert.Empty(maker.Requests);
+
+        await images.MakeAsync();
+
+        Assert.Equal([ImageShape.Landscape, ImageShape.Landscape], maker.Requests.Select(r => r.Shape));
+        Assert.All(maker.Requests, r => Assert.Equal(["face.png", "how.png"], r.References.Select(x => x.Name)));
+        var candidates = images.Set!.Pictures;
+        Assert.Equal([(200, 120), (128, 96)], candidates.Select(p => Pixels.Size(images.Session!.Content(p.File))!.Value));
+        Assert.All(candidates, p => Assert.Equal((PictureState.Candidate, "fake image model"), (p.State, p.Model)));
+        Assert.All(images.Set.Chat[^1].Requests, r => Assert.True(r.Done));
+        Assert.Contains("2 of 2", images.Message);
+
+        Assert.True(images.Approve(candidates[0].Id), images.Message);
+        Assert.True(File.Exists(Path.Combine(images.Session!.Folder, "poses", "marco-waves-hello.png")));
+    }
+
+    [Fact]
+    public async Task A_picture_can_be_asked_directly_and_again_with_a_correction()
+    {
+        var images = WithReference(out var assistant, out var maker);
+        assistant.Unavailable = "No assistant.";
+        images.Draft = "Explaining at a whiteboard";
+
+        images.PlanFromDraft("At the whiteboard", 300, 300);
+        await images.MakeAsync();
+
+        var picture = Assert.Single(images.Set!.Pictures);
+        Assert.Equal("at-the-whiteboard", picture.Pose);
+        Assert.Empty(assistant.Requests);
+        images.PlanAgain(picture, "no marker in the hand");
+        Assert.Contains("Explaining at a whiteboard\nCorrection: no marker in the hand", images.Waiting!.Single().Prompt);
+        images.CancelPlan();
+        Assert.Single(maker.Requests);
+    }
+
+    [Fact]
+    public async Task A_refusal_stops_a_series_only_when_the_next_would_fail_too()
+    {
+        var images = WithReference(out var assistant, out var maker);
+        assistant.Answer = async (request, token) =>
+        {
+            foreach (var pose in new[] { "a", "b", "c" })
+                await FakeAssistant.Call(request, "request_picture", new() { ["pose"] = pose, ["description"] = pose }, token);
+            return "Three.";
+        };
+        images.Draft = "three";
+        await images.SendAsync();
+        maker.Answer = (n, _) => n switch
+        {
+            0 => throw new ImageException("Refused this subject."),
+            _ => throw new ImageException("The service refused the key.", stopsSeries: true),
+        };
+
+        images.Plan([.. images.Set!.Chat[^1].Requests.Select(r => r.Id)]);
+        await images.MakeAsync();
+
+        Assert.Equal(2, maker.Requests.Count);
+        Assert.True(images.MessageIsError);
+        Assert.Contains("a: Refused this subject.", images.Message);
+        Assert.Contains("b: The service refused the key.", images.Message);
+        Assert.Empty(images.Set.Pictures);
+        Assert.All(images.Set.Chat[^1].Requests, r => Assert.False(r.Done));
+    }
+
+    [Fact]
+    public async Task Making_can_be_stopped_keeping_what_arrived()
+    {
+        var images = WithReference(out _, out var maker);
+        var wait = new TaskCompletionSource<byte[]>();
+        maker.Answer = (n, token) => n == 0 ? Task.FromResult(Support.Picture()) : wait.Task.WaitAsync(token);
+        images.Draft = "x";
+        images.PlanFromDraft("one", 64, 64);
+        images.Draft = "y";
+        images.PlanFromDraft("two", 64, 64);
+        images.Plan([.. images.Set!.Chat.SelectMany(m => m.Requests).Select(r => r.Id)]);
+
+        var making = images.MakeAsync();
+        Assert.True(images.Making);
+        images.StopMaking();
+        await making;
+
+        Assert.False(images.Making);
+        Assert.Equal("one", Assert.Single(images.Set!.Pictures).Pose);
+        Assert.Contains("1 of 2", images.Message);
+    }
+
+    [Fact]
+    public async Task A_similar_set_takes_the_style_and_uses_the_pictures_for_the_style_only()
+    {
+        var images = WithReference(out var assistant, out _);
+        images.AddPose("saluta");
+        assistant.Answer = async (request, token) =>
+        {
+            await FakeAssistant.Call(request, "propose_similar_set", new() { ["name"] = "Anna", ["description"] = "Short hair." }, token);
+            return "A colleague.";
+        };
+        images.Draft = "a colleague";
+        await images.SendAsync();
+        var proposal = images.Set!.Chat[^1].Similar.Single();
+        var original = images.Session!.Folder;
+
+        Assert.True(images.CreateSimilar(proposal.Name, proposal.Description), images.Message);
+
+        var set = images.Set!;
+        Assert.Equal(("Anna", "Short hair.", "Black and white ink.", 128), (set.Name, set.Description, set.Style, set.Width));
+        Assert.Equal(ReferenceRole.Style, set.References.Single().Role);
+        Assert.Equal(["saluta"], set.Poses);
+        Assert.Empty(set.Chat);
+        Assert.NotEqual(original, images.Session!.Folder);
+        Assert.Contains("Do not copy who is drawn", SetAssistant.Prompt(set, new PictureRequest("q", "saluta", "", 64, 64), [("a.png", ReferenceRole.Style)]));
+    }
+
+    [Fact]
+    public void Without_an_image_model_nothing_is_planned_and_references_stay_as_files()
+    {
+        var images = WithReference(out _, out var maker);
+        maker.Unavailable = "Pictures cannot be generated.";
+        images.Draft = "x";
+        images.PlanFromDraft("one", 64, 64);
+        Assert.Null(images.Waiting);
+        Assert.Contains("cannot be generated", images.Message);
+
+        var reference = images.Set!.References[0];
+        Assert.True(images.RemoveReference(reference.Id));
+        Assert.True(File.Exists(images.Session!.PathOf(reference.File)));
+        Assert.False(images.AddReference("bad.png", [1, 2, 3], ReferenceRole.Body));
+    }
+
+    [Fact]
+    public void An_index_sheet_and_warnings_come_from_the_approved_files()
+    {
+        var images = WithReference(out _, out _);
+        Assert.Null(images.MakeIndexSheet());
+        Assert.Contains("no approved picture", images.Message);
+        var cut = images.Session!.AddCandidate("saluta", Support.Picture(64, 64, 0.5f, 0.3f, 1f, 0.7f), 64, 64, "", null, DateTimeOffset.UnixEpoch);
+
+        Assert.Contains("right edge", Assert.Single(images.Warnings(cut)));
+        images.Approve(cut.Id);
+        var sheet = images.MakeIndexSheet()!;
+        var again = images.MakeIndexSheet()!;
+
+        Assert.Equal(("index/index.png", "index/index-2.png"), (sheet, again));
+        Assert.True(File.Exists(images.Session.PathOf(sheet)));
+    }
+
+    [Fact]
+    public void A_set_open_in_another_window_can_be_taken_over()
+    {
+        var library = Support.NewFolder();
+        var locks = new DocumentLocks();
+        var (first, _, _) = Support.Window(library, locks);
+        var (second, _, _) = Support.Window(library, locks);
+        Assert.True(first.NewSet("X"));
+        second.Open(first.Session!.Folder);
+        Assert.Null(second.Session);
+
+        Assert.True(second.OpenHere(), second.Message);
+        Assert.False(first.AddPose("late"));
+        first.LeaveIfTaken();
+
+        Assert.Null(first.Session);
+        Assert.Empty(second.Set!.Poses);
+        Assert.True(second.AddPose("mine"));
+    }
+}

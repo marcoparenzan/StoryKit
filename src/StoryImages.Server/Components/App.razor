@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/" />
+    <title>StoryImages</title>
+    <link rel="stylesheet" href="@Assets["_content/StoryImages.UI/images.css"]" />
+    <link rel="icon" type="image/svg+xml" href="_content/StoryImages.UI/appicon.svg" />
+    <ImportMap />
+    <HeadOutlet @rendermode="Mode" />
+</head>
+<body>
+    <Routes @rendermode="Mode" />
+    <div id="blazor-error-ui">An error occurred. Reload the page; what you did is already saved.</div>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+</html>
+
+@code {
+    // Without prerendering the controller is created once, when the connection is ready.
+    private static readonly IComponentRenderMode Mode = new InteractiveServerRenderMode(prerender: false);
+}

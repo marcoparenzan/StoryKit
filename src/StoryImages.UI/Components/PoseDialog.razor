@@ -1,0 +1,92 @@
+@* One pose large, beside the references: approve, put aside, or ask again. *@
+@inject ImagesController Images
+@inject PictureStore Store
+
+@if (Images.Selected is { } pose && Images.Session is { } session)
+{
+    var set = session.Set;
+    var pictures = set.Pictures.Where(p => p.Pose == pose).OrderBy(p => p.State == PictureState.Approved ? 0 : p.State == PictureState.Candidate ? 1 : 2)
+        .ThenByDescending(p => p.Created).ToList();
+    var shown = pictures.FirstOrDefault(p => p.Id == chosen) ?? pictures.FirstOrDefault();
+    <Modal Title="@pose" Wide="true" Close="Close">
+        <ChildContent>
+            @if (shown is null)
+            {
+                <p class="sp-hint">There is no picture of this pose yet. Describe it in the chat, or write it there and press Generate.</p>
+            }
+            else
+            {
+                <div class="si-compare">
+                    <figure class="si-large">
+                        <img alt="@pose" src="@Store.Url(session.PathOf(shown.File), small: false)" />
+                        <figcaption>@shown.State.ToString().ToLowerInvariant() · @shown.Width × @shown.Height · @(shown.Model ?? "")</figcaption>
+                    </figure>
+                    <div class="si-beside">
+                        <h3>References</h3>
+                        @foreach (var reference in set.References.Where(r => r.Used))
+                        {
+                            <figure>
+                                <img alt="@reference.Role" src="@Store.Url(session.PathOf(reference.File), small: true)" />
+                                <figcaption>@reference.Role.ToString().ToLowerInvariant()</figcaption>
+                            </figure>
+                        }
+                    </div>
+                </div>
+                @foreach (var warning in Images.Warnings(shown))
+                {
+                    <p class="si-warning">⚠ @warning</p>
+                }
+                <div class="sp-row">
+                    @if (shown.State == PictureState.Candidate)
+                    {
+                        <button type="button" class="primary" @onclick="() => Images.Approve(shown.Id)">Approve</button>
+                        <button type="button" @onclick="() => Images.Reject(shown.Id)">Reject</button>
+                    }
+                    else if (shown.State != PictureState.Approved)
+                    {
+                        <button type="button" @onclick="() => Images.Restore(shown.Id)">Take back</button>
+                    }
+                    else
+                    {
+                        <button type="button" @onclick="() => Images.Reject(shown.Id)">Put aside</button>
+                    }
+                    <button type="button" @onclick="() => Images.UseAsReference(shown.File, ReferenceRole.Body)">Use as reference</button>
+                </div>
+                <div class="sp-row">
+                    <input class="sp-grow" aria-label="What should be different" placeholder="What should be different?" @bind="correction" @bind:event="oninput" />
+                    <button type="button" disabled="@(Images.Making || Images.MakerUnavailable is not null)" @onclick="() => Images.PlanAgain(shown, correction)">Generate again…</button>
+                </div>
+                @if (pictures.Count > 1)
+                {
+                    <div class="si-strip">
+                        @foreach (var picture in pictures)
+                        {
+                            <button type="button" @key="picture.Id" class="si-version @(picture.Id == shown.Id ? "on" : "")" @onclick="() => chosen = picture.Id">
+                                <img alt="@picture.State" src="@Store.Url(session.PathOf(picture.File), small: true)" />
+                                <span>@picture.State.ToString().ToLowerInvariant()</span>
+                            </button>
+                        }
+                    </div>
+                }
+                @if (shown.Prompt.Length > 0)
+                {
+                    <details class="si-plan"><summary>What was sent</summary><pre>@shown.Prompt</pre></details>
+                }
+            }
+        </ChildContent>
+        <Buttons>
+            @if (!set.Pictures.Any(p => p.Pose == pose))
+            {
+                <button type="button" @onclick="() => { Images.RemovePose(pose); Close.InvokeAsync(); }">Take off the list</button>
+            }
+            <button type="button" @onclick="Close">Close</button>
+        </Buttons>
+    </Modal>
+}
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+
+    private string? chosen;
+    private string correction = "";
+}

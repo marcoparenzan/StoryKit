@@ -30,7 +30,7 @@ dotnet run --project src/StoryPoint.Desktop
 | [ROADMAP.md](ROADMAP.md) · [OPENPOINTS.md](OPENPOINTS.md) | What is done, what is missing, what is not tested |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Owner decisions that override earlier documents |
 | [docs/storywords/README.md](docs/storywords/README.md) | **StoryWords**, the second application of this repository: ideas developed in a tree of conversations |
-| [docs/storyimages/PROPOSAL.md](docs/storyimages/PROPOSAL.md) | StoryImages, an application for character sets and image references: proposal |
+| [docs/storyimages/README.md](docs/storyimages/README.md) | **StoryImages**, the third application: image sets of characters with reference pictures and poses |
 | [Prompt-completo.md](Prompt-completo.md) | Requirements (Italian) |
 | [AGENT-PROMPT.md](AGENT-PROMPT.md) · [docs/PROPOSAL.md](docs/PROPOSAL.md) | Working method and the approved proposal |
 

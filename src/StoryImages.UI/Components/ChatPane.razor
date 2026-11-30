@@ -1,0 +1,208 @@
+@* Describing, attaching, choosing a size, and asking for pictures. *@
+@implements IAsyncDisposable
+@inject ImagesController Images
+@inject PictureStore Store
+@inject IJSRuntime Js
+
+<aside class="si-chat" aria-label="Chat">
+    @if (Images.Session is { } session)
+    {
+        var set = session.Set;
+        <div class="si-log" @ref="log" aria-live="polite">
+            @if (set.Chat.IsEmpty)
+            {
+                <p class="sp-hint">Describe the character and what you want: “a pose where she explains at a whiteboard”, “the same, 1536 × 1024”, “a colleague of the same style”. Attach pictures to show what you mean.</p>
+                <p class="sp-hint">Messages and attached pictures go to the model service. A picture is made only when you confirm it.</p>
+            }
+            @foreach (var message in set.Chat)
+            {
+                <article @key="message.Id" class="si-message @(message.FromUser ? "user" : "")">
+                    @if (message.Text.Length > 0)
+                    {
+                        <div class="si-text">@message.Text</div>
+                    }
+                    @if (!message.Files.IsEmpty)
+                    {
+                        <div class="si-attached">
+                            @foreach (var file in message.Files)
+                            {
+                                <span title="@Path.GetFileName(file)">
+                                    @if (Attachments.KindOf(file) == AttachmentKind.Image && Store.Url(session.PathOf(file), small: true) is { } url)
+                                    {
+                                        <img alt="@Path.GetFileName(file)" src="@url" />
+                                        <button type="button" title="Keep it as a reference of the set" @onclick="() => Images.UseAsReference(file, ReferenceRole.Identity)">use as reference</button>
+                                    }
+                                    else
+                                    {
+                                        <text>📎 @Path.GetFileName(file)</text>
+                                    }
+                                </span>
+                            }
+                        </div>
+                    }
+                    @foreach (var request in message.Requests)
+                    {
+                        <div class="si-request" @key="request.Id">
+                            <div class="sp-grow"><strong>@request.Pose</strong> <span>@request.Width × @request.Height</span><small>@request.Description</small></div>
+                            @if (request.Done)
+                            {
+                                <button type="button" @onclick="() => Images.Select(request.Pose)">Look</button>
+                            }
+                            <button type="button" class="@(request.Done ? "" : "primary")" disabled="@(Images.Making || Images.MakerUnavailable is not null)"
+                                    @onclick="() => Images.Plan([request.Id])">@(request.Done ? "Again…" : "Generate…")</button>
+                        </div>
+                    }
+                    @{ var open = message.Requests.Where(r => !r.Done).Select(r => r.Id).ToList(); }
+                    @if (open.Count > 1)
+                    {
+                        <button type="button" class="primary" disabled="@(Images.Making || Images.MakerUnavailable is not null)" @onclick="() => Images.Plan(open)">Generate all @open.Count…</button>
+                    }
+                    @foreach (var similar in message.Similar)
+                    {
+                        <div class="si-request" @key="similar.Name">
+                            <div class="sp-grow"><strong>New set: @similar.Name</strong><small>@similar.Description</small></div>
+                            <button type="button" class="primary" @onclick="() => Images.CreateSimilar(similar.Name, similar.Description)">Create</button>
+                        </div>
+                    }
+                    <footer>@(message.FromUser ? "You" : "Assistant") · @message.At.ToLocalTime().ToString("g")</footer>
+                </article>
+            }
+            @if (Images.Asking)
+            {
+                <article class="si-message">
+                    <div class="si-work"><span class="sp-spinner" aria-hidden="true"></span><strong role="status">Writing…</strong><button type="button" @onclick="Images.StopAsking">Stop</button></div>
+                    <div class="si-text" aria-live="off">@Images.Streamed</div>
+                </article>
+            }
+        </div>
+
+        <div class="si-composer">
+            @if (Images.Pending.Count > 0)
+            {
+                <ul class="si-pending">
+                    @foreach (var file in Images.Pending)
+                    {
+                        <li>📎 @file.Name <button type="button" aria-label="@($"Remove {file.Name}")" @onclick="() => Images.RemovePending(file)">✕</button></li>
+                    }
+                </ul>
+            }
+            <textarea rows="3" aria-label="Message" data-composer placeholder="Describe… (Enter sends, Shift+Enter new line)"
+                      @bind="Images.Draft" @bind:event="oninput"></textarea>
+            <div class="sp-row">
+                <label class="sp-file">📎 Attach…<InputFile OnChange="Attach" multiple @key="inputs" /></label>
+                <label>Size
+                    <select aria-label="Size" value="@Preset(set)" @onchange="ChooseSize">
+                        @foreach (var (label, width, height) in Sizes)
+                        {
+                            <option value="@($"{width}x{height}")">@label</option>
+                        }
+                        <option value="custom">custom</option>
+                    </select>
+                </label>
+                <input type="number" class="si-side" aria-label="Width" min="@Names.MinSide" max="@Names.MaxSide" value="@set.Width" @onchange="e => Resize(e, true)" />
+                <span>×</span>
+                <input type="number" class="si-side" aria-label="Height" min="@Names.MinSide" max="@Names.MaxSide" value="@set.Height" @onchange="e => Resize(e, false)" />
+                <span class="sp-spacer"></span>
+                <button type="button" class="primary" data-send disabled="@(!Images.CanSend)" @onclick="Images.SendAsync">
+                    @(Images.AssistantUnavailable is null ? "Send" : "Keep note")
+                </button>
+            </div>
+            <div class="sp-row si-direct">
+                <span class="sp-hint">Or make a picture of what is written, without the assistant:</span>
+                <input aria-label="Pose of the picture" placeholder="pose name" @bind="pose" @bind:event="oninput" />
+                <button type="button" disabled="@(pose.Trim().Length == 0 || Images.Making || Images.MakerUnavailable is not null)"
+                        @onclick="Direct">Generate…</button>
+            </div>
+            @if (Images.AssistantUnavailable is { } reason)
+            {
+                <p class="sp-hint">@reason</p>
+            }
+        </div>
+    }
+</aside>
+
+@code {
+    /// <summary>Changes at every render of the parent, so that the chat is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private static readonly (string Label, int Width, int Height)[] Sizes =
+        [("square", 1024, 1024), ("landscape", 1536, 1024), ("portrait", 1024, 1536), ("small square", 512, 512)];
+
+    private ElementReference log;
+    private IJSObjectReference? module;
+    private (int Messages, int Written) shown = (-1, 0);
+    private string pose = "";
+    private int inputs;
+
+    protected override void OnInitialized() => Images.Progressed += Refresh;
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private static string Preset(ImageSet set) =>
+        Sizes.Any(s => s.Width == set.Width && s.Height == set.Height) ? $"{set.Width}x{set.Height}" : "custom";
+
+    private void ChooseSize(ChangeEventArgs e)
+    {
+        if (((string)e.Value!).Split('x') is [var w, var h] && int.TryParse(w, out var width) && int.TryParse(h, out var height))
+            Images.SetSize(width, height);
+    }
+
+    private void Resize(ChangeEventArgs e, bool width)
+    {
+        if (!int.TryParse((string?)e.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || Images.Set is not { } set) return;
+        Images.SetSize(width ? value : set.Width, width ? set.Height : value);
+    }
+
+    private void Direct()
+    {
+        if (Images.Set is not { } set) return;
+        Images.PlanFromDraft(pose, set.Width, set.Height);
+        pose = "";
+    }
+
+    private async Task Attach(InputFileChangeEventArgs e)
+    {
+        foreach (var file in e.GetMultipleFiles(ImagesController.MaxPendingFiles))
+        {
+            try
+            {
+                using var stream = file.OpenReadStream(Attachments.MaxBytes);
+                using var memory = new MemoryStream();
+                await stream.CopyToAsync(memory);
+                Images.Attach(file.Name, memory.ToArray());
+            }
+            catch (IOException)
+            {
+                Images.Report($"'{file.Name}' is too large or could not be read.", error: true);
+            }
+        }
+        inputs++;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            var now = (Images.Set?.Chat.Length ?? 0, Images.Streamed.Length);
+            if (now == shown || Images.Session is null) return;
+            shown = now;
+            module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryImages.UI/images.js");
+            await module.InvokeVoidAsync("scrollToEnd", log);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Images.Progressed -= Refresh;
+        try
+        {
+            if (module is not null) await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

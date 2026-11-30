@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A folder of image sets: characters, reference pictures, poses and the pictures made for them. -->
+  <ItemGroup>
+    <ProjectReference Include="../StoryKit.Packages/StoryKit.Packages.csproj" />
+    <ProjectReference Include="../StoryKit.AI/StoryKit.AI.csproj" />
+    <PackageReference Include="SkiaSharp" Version="4.158.0" />
+    <Using Include="System.Collections.Immutable" />
+    <Using Include="StoryKit.Packages" />
+    <Using Include="StoryKit.AI" />
+  </ItemGroup>
+</Project>

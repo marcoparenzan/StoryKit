@@ -1,0 +1,113 @@
+@* The references of the set and its poses, with the state of each. *@
+@inject ImagesController Images
+@inject PictureStore Store
+
+<main class="si-grid">
+    @if (Images.Session is { } session)
+    {
+        var set = session.Set;
+        <section class="si-references" aria-label="References">
+            <h3>References</h3>
+            <div class="si-strip">
+                @foreach (var reference in set.References)
+                {
+                    <figure @key="reference.Id" class="@(reference.Used ? "" : "unused")" title="@Path.GetFileName(reference.File)">
+                        <img alt="@reference.Role" src="@Store.Url(session.PathOf(reference.File), small: true)" />
+                        <figcaption>@reference.Role.ToString().ToLowerInvariant()@(reference.Used ? "" : " (not sent)")</figcaption>
+                    </figure>
+                }
+                <label class="sp-file si-add">＋ Picture<InputFile OnChange="AddReferences" accept="image/png,image/jpeg,image/webp" multiple @key="inputs" /></label>
+            </div>
+            @if (set.References.IsEmpty)
+            {
+                <p class="sp-hint">Add the pictures that fix how the subject looks: they are sent with every picture to be made.</p>
+            }
+        </section>
+
+        <div class="si-toolbar">
+            <h3>Poses</h3>
+            <span class="sp-hint">@set.Poses.Count(p => set.Approved(p) is not null) approved · @set.Poses.Count(p => set.Approved(p) is null && set.Candidates(p).Any()) to review · @set.Poses.Count(p => set.Approved(p) is null && !set.Candidates(p).Any()) missing</span>
+            <span class="sp-spacer"></span>
+            <select aria-label="Show" @bind="show">
+                <option value="all">all</option>
+                <option value="approved">approved</option>
+                <option value="review">to review</option>
+                <option value="missing">missing</option>
+            </select>
+            <form @onsubmit="AddPose">
+                <input aria-label="Name of a new pose" placeholder="new pose" @bind="pose" @bind:event="oninput" />
+                <button type="submit">Add pose</button>
+            </form>
+        </div>
+        <ul class="si-poses">
+            @foreach (var name in set.Poses)
+            {
+                var approved = set.Approved(name);
+                var candidates = set.Candidates(name).Count();
+                var state = approved is not null ? "approved" : candidates > 0 ? "review" : "missing";
+                if (show != "all" && show != state && !(show == "review" && candidates > 0)) { continue; }
+                var shown = approved ?? set.Candidates(name).LastOrDefault();
+                <li @key="name">
+                    <button type="button" class="si-pose" data-state="@state" data-pose="@name" @onclick="() => Images.Select(name)">
+                        <span class="si-picture">
+                            @if (shown is not null && Store.Url(session.PathOf(shown.File), small: true) is { } url)
+                            {
+                                <img alt="@name" src="@url" />
+                            }
+                            else
+                            {
+                                <span class="sp-hint">—</span>
+                            }
+                        </span>
+                        <span class="si-caption">@name</span>
+                        <span class="si-state">
+                            @(state == "approved" ? "✓ approved" : state == "review" ? "to review" : "missing")@(candidates > 0 && approved is not null ? $" · {candidates} new" : "")
+                            @if (shown is not null && Images.Warnings(shown).Count > 0)
+                            {
+                                <span title="@string.Join(" ", Images.Warnings(shown))">⚠</span>
+                            }
+                        </span>
+                    </button>
+                </li>
+            }
+        </ul>
+        @if (set.Poses.IsEmpty)
+        {
+            <p class="sp-hint">No pose yet. Add one, or ask in the chat.</p>
+        }
+    }
+</main>
+
+@code {
+    /// <summary>Changes at every render of the parent, so that the grid is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private string show = "all";
+    private string pose = "";
+    private int inputs;
+
+    private void AddPose()
+    {
+        if (Images.AddPose(pose)) pose = "";
+    }
+
+    private async Task AddReferences(InputFileChangeEventArgs e)
+    {
+        foreach (var file in e.GetMultipleFiles(ImagesController.MaxPendingFiles))
+        {
+            try
+            {
+                using var stream = file.OpenReadStream(SetSession.MaxFileBytes);
+                using var memory = new MemoryStream();
+                await stream.CopyToAsync(memory);
+                // The first one says who it is; the others are marked and can be changed in "Set…".
+                Images.AddReference(file.Name, memory.ToArray(), Images.Set!.References.IsEmpty ? ReferenceRole.Identity : ReferenceRole.Body);
+            }
+            catch (IOException)
+            {
+                Images.Report($"'{file.Name}' is too large or could not be read.", error: true);
+            }
+        }
+        inputs++;
+    }
+}

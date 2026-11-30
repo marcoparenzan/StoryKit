@@ -1,5 +1,8 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/StoryImages.Core/StoryImages.Core.csproj" />
+    <Project Path="src/StoryImages.UI/StoryImages.UI.csproj" />
+    <Project Path="src/StoryImages.Server/StoryImages.Server.csproj" />
     <Project Path="src/StoryWords.Core/StoryWords.Core.csproj" />
     <Project Path="src/StoryWords.UI/StoryWords.UI.csproj" />
     <Project Path="src/StoryWords.Server/StoryWords.Server.csproj" />
@@ -33,6 +36,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/StoryPoint.Tests/StoryPoint.Tests.csproj" />
+    <Project Path="tests/StoryImages.Tests/StoryImages.Tests.csproj" />
     <Project Path="tests/StoryWords.Tests/StoryWords.Tests.csproj" />
   </Folder>
 </Solution>
