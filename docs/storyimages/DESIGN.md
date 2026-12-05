@@ -40,8 +40,8 @@ Made by the owner on 2026-11-30 with `gpt-image-2.5-flare`:
   one frame to another. Words alone do not hold a character.
 - The figures on the sheet were not on a regular grid (5, 5 and 4 in a row), so cutting a sheet cannot assume one.
 - About 10 to 20 seconds passed between one walk frame and the next.
-- The chat could not see a picture attached in an earlier message, and asked for it again and again. **This is a
-  defect of StoryImages today.**
+- The chat could not see a picture attached in an earlier message, and asked for it again and again. This was a defect of
+  StoryImages, corrected on 2026-12-05.
 
 ## The model
 
@@ -111,7 +111,7 @@ One catalog serves every subject: "all poses" for a new character is one choice.
 What is sent, shown before sending: style (traits, rules, references) + subject (description, rules, references) +
 pose (description, picture) + the size.
 
-- **References go by default.** Making a character with no reference warns first.
+- **References go by default.** Making a character with no reference warns first (it does today).
 - **Refine:** from any picture, say what to change. The picture goes as reference with the correction; the result is a
   new version, and earlier ones stay.
 - **Becomes a reference / stops being one:** a switch on every picture, so the style converges. One master reference
@@ -192,7 +192,7 @@ Each ends with something to try.
 
 | Phase | Result | Paid requests to try it |
 |---|---|---|
-| R0 | Chat sees the references and earlier attachments; warning when no reference is sent | a few |
+| R0 | **Done 2026-12-05:** the chat sees the references and earlier attachments (the warning for no reference existed already) | a few |
 | R1 | Export: sprites, sheets, JSON, ZIP, from the approved pictures of today | none |
 | R2 | Projects and subjects (character, object, background), new folder format | none |
 | D | Desktop application in the Start menu (see below) | none |

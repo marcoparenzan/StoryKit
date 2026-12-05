@@ -10,7 +10,7 @@ and the `StoryKit.*` projects: libraries that depend on no application.
 |---|---|---|
 | `StoryKit.Packages` | Files of a document in a folder or ZIP, strict YAML, documents folder, locks, recent documents | — ; YamlDotNet |
 | `StoryKit.AI` | Contracts of the assistant and of the image maker, attachments | Microsoft.Extensions.AI.Abstractions |
-| `StoryKit.AI.AgentFramework` | Azure AI Foundry: assistant (Microsoft Agent Framework), image maker with reference pictures, external settings file | StoryKit.AI; Microsoft.Agents.AI |
+| `StoryKit.AI.AgentFramework` | Azure AI Foundry: assistant (Microsoft Agent Framework), image maker with reference pictures, external settings file; the model client is made by RalfAI | StoryKit.AI; RalfAI.Providers (local feed); Microsoft.Agents.AI |
 | `StoryKit.UI` | The shared look, the Tailwind build step, `Modal` | — |
 | `StoryKit.Speech` | Recognizer and session contracts, audio format | — |
 | `StoryKit.Speech.Azure` | Azure AI Speech adapter | StoryKit.Speech; Microsoft.CognitiveServices.Speech |

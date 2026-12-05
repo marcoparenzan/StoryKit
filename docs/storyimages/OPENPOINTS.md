@@ -1,10 +1,5 @@
 # StoryImages — Open points
 
-## Defects
-
-- The chat sends attachments only with the last message, so it cannot see a picture attached before and asks for it
-  again (seen by the owner on 2026-11-30). It does not see the reference pictures either.
-
 ## Known limits
 
 - Browser only; folders are chosen by writing their path.
@@ -17,7 +12,8 @@
 - No cost or token count is shown for pictures; no spending limit.
 - The checks look only at the corners and the border pixels.
 - Sprite sheets and animations are not handled.
-- Chat answers are plain text; the chat sends the latest 20 messages, and attachments only with the last one.
+- Chat answers are plain text; the chat sends the latest 20 messages, with the latest 6 attached files and the
+  reference pictures of the set each time (more is sent to the model, which costs more).
 
 ## Not tested
 

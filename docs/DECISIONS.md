@@ -22,6 +22,7 @@ Later decisions override earlier documents, including `Prompt-completo.md`.
 | 2026-11-30 | The existing pictures are a result: **StoryImages generates new ones in another folder**. | The source folder is only read; a set has its own folder with copies of the references. |
 | 2026-12-01 | StoryImages: **describe in a chat, attach, choose sizes, make other images and similar characters; a folder of image sets with pose pictures.** | Taken as the go-ahead to build. Paid requests still need permission. |
 | 2026-12-01 | **Generic, independent libraries are `StoryKit.*`.** | Moved: speech, highlighting, C# scripting, recent documents; one image maker replaces StoryPoint's own. Names in earlier rows are the old ones. |
+| 2026-12-05 | The applications **use RalfAI**: its model client factory (`RalfAI.Providers`, from the local feed, built for net10.0) and its configuration file (`RALFAI_CONFIG_PATH`). | Asked by the owner. RalfAI's `AgentEngine` is not used inside the applications: it has file and shell tools, while their assistants may only propose changes. Pictures still go through `StoryKit`'s image maker. |
 
 The same file has Azure Speech settings: only its `AzureSpeech` section is read, for speech input.
 

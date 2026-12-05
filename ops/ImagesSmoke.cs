@@ -108,7 +108,7 @@ await Check("describing in the chat with an attachment gives a picture to ask fo
     await Settle();
     await Shot("04-chat");
     var answer = await page.Locator(".si-message").Nth(1).InnerTextAsync();
-    return answer.Contains("Files received: 1") && answer.Contains("waves") && await Tile("waves").GetAttributeAsync("data-state") == "missing"
+    return answer.Contains("Files received: 2") && answer.Contains("waves") && await Tile("waves").GetAttributeAsync("data-state") == "missing"
         && await page.Locator(".si-attached img").CountAsync() == 1;
 });
 

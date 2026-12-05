@@ -11,6 +11,9 @@ public sealed class SetAssistant(IAssistant assistant)
 {
     private const int History = 20;
     private const int MaxRequests = 20;
+    /// <summary>How many attached files, the latest ones, go with a message.</summary>
+    private const int MaxAttached = 6;
+    private const int MaxReferencesShown = 8;
 
     public string? Unavailable => assistant.Unavailable;
     public string Name => assistant.Name;
@@ -92,8 +95,18 @@ public sealed class SetAssistant(IAssistant assistant)
             var files = ImmutableArray.CreateBuilder<AIContent>();
             if (last)
             {
-                foreach (var file in m.Files)
-                    if (content(file) is { } bytes && Attachments.Content(Path.GetFileName(file), bytes) is { } item) files.Add(item);
+                // What was attached before goes again, and the reference pictures: the model keeps nothing between
+                // messages, and would otherwise ask for them again.
+                var attached = kept.SelectMany(k => k.Files).Distinct().TakeLast(MaxAttached).ToList();
+                var references = set.References.Where(r => r.Used).Select(r => r.File).Except(attached).Take(MaxReferencesShown).ToList();
+                var sent = new List<string>();
+                foreach (var file in attached.Concat(references))
+                {
+                    if (content(file) is not { } bytes || Attachments.Content(Path.GetFileName(file), bytes) is not { } item) continue;
+                    files.Add(item);
+                    sent.Add(Path.GetFileName(file) + (references.Contains(file) ? " (reference of the set)" : m.Files.Contains(file) ? "" : " (attached earlier)"));
+                }
+                if (sent.Count > 0) words += $"\n[Files with this message, in order: {string.Join(", ", sent)}]";
             }
             else if (m.Files.Length > 0) words += $"\n[Attached then: {string.Join(", ", m.Files.Select(Path.GetFileName))}]";
             if (!m.FromUser && m.Requests.Length > 0)

@@ -17,6 +17,7 @@ Then open <http://localhost:5230>. There is no desktop application yet.
 |---|---|---|
 | `StoryImages:Library` (`StoryImages__Library`) | Folder of the image sets (can also be changed in the window) | `%USERPROFILE%\StoryImages` |
 | `StoryKit:AiConfigFile` | A file with the `AzureAIFoundry` section; `StoryPoint:AiConfigFile` works too | — |
+| `RALFAI_CONFIG_PATH` | RalfAI's configuration file or folder, used when no file above is named | — |
 | `AzureAIFoundry:ModelId` | The model of the chat | — |
 | `AzureAIFoundry:ImageModelId`, `:ImageQuality` | The model that makes pictures; `low`, `medium`, `high` | — |
 

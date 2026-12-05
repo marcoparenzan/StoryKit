@@ -70,7 +70,9 @@ public class ControllerTests
         var asked = assistant.Requests.Single();
         Assert.Contains("Black and white ink.", asked.Instructions);
         Assert.Contains("128 x 96", asked.Instructions);
-        Assert.Equal(2, asked.Conversation[^1].Files.Length);
+        // The two attached files, then the reference picture of the set.
+        Assert.Equal(3, asked.Conversation[^1].Files.Length);
+        Assert.Contains("(reference of the set)", asked.Conversation[^1].Text);
         Assert.Contains("Sides go from", refused);
         Assert.Empty(maker.Requests);
         var reply = images.Set!.Chat[^1];
@@ -98,6 +100,23 @@ public class ControllerTests
 
         Assert.True(images.Approve(candidates[0].Id), images.Message);
         Assert.True(File.Exists(Path.Combine(images.Session!.Folder, "poses", "marco-waves-hello.png")));
+    }
+
+    [Fact]
+    public async Task What_was_attached_before_goes_with_the_next_message_too()
+    {
+        var images = WithReference(out var assistant, out _);
+        images.Attach("poses.png", Support.Picture(40, 40));
+        images.Draft = "These are the poses";
+        await images.SendAsync();
+
+        images.Draft = "Make them all";
+        await images.SendAsync();
+
+        var last = assistant.Requests[^1].Conversation[^1];
+        Assert.Equal(2, last.Files.Length);
+        Assert.Contains("(attached earlier)", last.Text);
+        Assert.DoesNotContain("[Files with this message", images.Set!.Chat[^2].Text);
     }
 
     [Fact]

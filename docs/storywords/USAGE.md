@@ -17,6 +17,7 @@ Then open <http://localhost:5220>. There is no desktop application yet.
 |---|---|---|
 | `StoryWords:Folder` (`StoryWords__Folder`) | Folder of the ideas | `%USERPROFILE%\StoryWords` |
 | `StoryKit:AiConfigFile` (`StoryKit__AiConfigFile`) | A file with the `AzureAIFoundry` section; the earlier name `StoryPoint:AiConfigFile` works too | — |
+| `RALFAI_CONFIG_PATH` | RalfAI's configuration file or folder, used when no file above is named | — |
 | `Urls` | Address of the server | `http://localhost:5220` |
 
 The assistant is the one of StoryPoint, with the same settings (see [USAGE.md](../../USAGE.md#the-assistant-optional)).

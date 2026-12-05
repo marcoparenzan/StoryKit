@@ -97,6 +97,11 @@ dotnet user-secrets set "StoryPoint:AiConfigFile" "<path of the file>" --project
 ```
 
 The file may also be named by `StoryKit:AiConfigFile`, which [StoryWords](docs/storywords/USAGE.md) shares.
+
+**If RalfAI is set up, nothing else is needed:** without the settings above, the file named by `RALFAI_CONFIG_PATH`
+(or the `config.json` of that folder) is read, again only the sections named here. The model client is made by
+RalfAI's own factory, so `AzureAIFoundry:ContextModels` can give `storypoint`, `storywords` or `storyimages` a model of
+its own.
 Environment variables work too (`AzureAIFoundry__ApiKey`, `StoryPoint__AiConfigFile`). User secrets are read only
 in the Development environment. The server log says which model is used, or what is missing.
 

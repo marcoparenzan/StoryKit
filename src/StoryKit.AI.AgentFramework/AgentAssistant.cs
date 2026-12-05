@@ -1,9 +1,8 @@
-using System.ClientModel;
 using System.Text;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
-using OpenAI;
+using RalfAI.Providers;
 using OpenAI.Responses;
 
 namespace StoryKit.AI.AgentFramework;
@@ -93,7 +92,7 @@ public sealed class AgentAssistant : IAssistant
 /// <summary>
 /// Models deployed on Azure AI Foundry, through its OpenAI-compatible interface. Settings, all outside the document
 /// and the repository: <c>AzureAIFoundry:Endpoint</c>, <c>AzureAIFoundry:ApiKey</c>, <c>AzureAIFoundry:ModelId</c>
-/// and optionally <c>AzureAIFoundry:Api</c> ("responses", the default, or "chat").
+/// and optionally <c>AzureAIFoundry:Api</c> ("responses", the default, or "chat"): the settings of RalfAI.
 /// </summary>
 public static class FoundryAssistant
 {
@@ -110,15 +109,12 @@ public static class FoundryAssistant
         if (!Uri.TryCreate(endpoint!.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             return new UnavailableAssistant($"{Section}:Endpoint must be an https address.");
 
-        var openAi = new OpenAIClient(new ApiKeyCredential(key!),
-            new OpenAIClientOptions { Endpoint = OpenAiEndpoint(uri), NetworkTimeout = TimeSpan.FromMinutes(5) });
-        // Recent GPT deployments accept tools only on the Responses interface.
-#pragma warning disable OPENAI001
-        var chat = string.Equals(settings["Api"], "chat", StringComparison.OrdinalIgnoreCase)
-            ? openAi.GetChatClient(model).AsIChatClient()
-            : openAi.GetResponsesClient().AsIChatClient(model);
-#pragma warning restore OPENAI001
-        return new AgentAssistant(chat, model!, agentName);
+        // The client is made as RalfAI makes it, from the same settings: Responses or chat completions, and a model
+        // of its own for an application through AzureAIFoundry:ContextModels:<application, lower case>.
+        // Only the Foundry section is given to it, so that no other provider can be chosen.
+        var only = new ConfigurationBuilder().AddInMemoryCollection(settings.AsEnumerable()).Build();
+        var (chat, used) = ChatClientFactory.Create(only, agentName.ToLowerInvariant());
+        return new AgentAssistant(chat, used, agentName);
     }
 
     /// <summary>
