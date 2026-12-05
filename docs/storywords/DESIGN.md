@@ -40,6 +40,14 @@ owner's configuration folder.
 Handing over again updates what was handed over and keeps what the person changed there, as copied slides do in
 StoryPoint. No application writes into another's files without being asked.
 
+## Storyboard (asked by the owner, 2026-12-05)
+
+A story to be told in pictures aims at **16–20 slots**, one picture each. Every slot says: setting, positions, goal,
+characters, objects and backgrounds, and the words shown or said. Characters and objects are names of StoryImages sets,
+so that StoryImages can draw them and StoryPoint can make one slide per slot. The first one was written by hand, with 18
+slots, as `StoryKit\StoryWords\storyboard.md`; StoryWords does not produce or read it yet. This takes the place of the
+free list of scenes in phase W-B.
+
 ## Phases
 
 | Phase | Result |

@@ -165,21 +165,8 @@ pictures and sprites, as a notebook run in JupyterSharp, with RalfAI prompts.
 - Prompts shown are those that were really used, with their results, the failed ones too.
 - Results are saved with the notebook, so it can be read without paying; running a cell that generates is a choice.
 - Characters and pictures in it must be ones the owner may publish. No key or private path in the notebook.
-- **Obstacle:** JupyterSharp cannot load the Ralf kernel today (the plugin is still built for the old JupyterNet; suite
-  open point S4). It must be migrated first, in the RalfAI repository, or the lesson starts with C# cells and the Ralf
-  prompts written as text. RalfAI has an image notebook, `src/notebooks/ralf-images.ipynb`, to look at first.
-
-## Desktop application
-
-Asked by the owner on 2026-12-05: StoryImages also as a **Blazor Hybrid** application (.NET MAUI), as StoryPoint is.
-
-- `StoryImages.Desktop` hosts the same `StoryImages.UI`; the browser version stays.
-- Windows dialogs for folders and files, drop of pictures, title bar, Start menu entry, install script.
-- What StoryPoint.Desktop already does for this moves to a shared `StoryKit` desktop library, used by both.
-- Like StoryPoint.Desktop it targets `net11.0-windows10.0.19041.0` and stays outside the solution file.
-
-Placed after R2, when the new model and its folders are settled and before the screens that gain most from real
-dialogs. It can be moved earlier.
+- First version: [lessons/sprites.ipynb](lessons/sprites.ipynb). The Ralf kernel now loads in JupyterSharp. Only the C# cell
+  (step 8) has been run; the cells that call a model have not, so the notebook holds no results yet.
 
 ## Moving from today
 
