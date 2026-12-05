@@ -13,6 +13,12 @@
         {
             <button type="button" title="Name, description, style, rules, size and reference pictures" @onclick="() => properties = true">Set…</button>
             <button type="button" title="A sheet with the approved pictures" @onclick="Index">Index sheet</button>
+            @if (Images.Project is { } story)
+            {
+                var included = Images.InProject(Images.Session!.Folder);
+                <button type="button" aria-pressed="@(included ? "true" : "false")" title="Whether the story uses this set"
+                        @onclick="() => Images.ToggleInProject()">@(included ? $"✓ in {story.Name}" : $"Add to {story.Name}")</button>
+            }
             <span class="sp-spacer"></span>
             <strong class="si-name">@set.Name</strong>
             <span class="sp-spacer"></span>
@@ -44,6 +50,7 @@
                     <button type="submit">Use this folder</button>
                 </form>
             </section>
+            <ProjectPanel />
             <section>
                 <h2>Image sets</h2>
                 @{ var entries = Images.Library.List(); }
@@ -52,6 +59,10 @@
                     <p>No set yet. Start one, or use <strong>From a folder…</strong> on pictures you already have.</p>
                 }
                 @{ var tags = entries.SelectMany(e => e.Tags).Distinct().Order().ToList(); }
+                @if (Images.Project is { } chosen)
+                {
+                    <label><input type="checkbox" @bind="onlyProject" /> Only the sets of @chosen.Name (@entries.Count(e => Images.InProject(e.Folder)))</label>
+                }
                 @if (tags.Count > 0)
                 {
                     <div class="si-tags" role="group" aria-label="Show the sets with a tag">
@@ -63,7 +74,8 @@
                     </div>
                 }
                 <ul class="sp-list">
-                    @foreach (var entry in entries.Where(e => tag is null || !tags.Contains(tag) || e.Tags.Contains(tag)))
+                    @foreach (var entry in entries.Where(e => (tag is null || !tags.Contains(tag) || e.Tags.Contains(tag))
+                    && (Images.Project is null || !onlyProject || Images.InProject(e.Folder))))
                     {
                         <li @key="entry.Folder">
                             <button type="button" @onclick="() => Images.Open(entry.Folder)">
@@ -144,6 +156,7 @@
 @code {
     /// <summary>The tag whose sets are listed; null lists all.</summary>
     private string? tag;
+    private bool onlyProject = true;
 
     [Inject] private PictureStore Store { get; set; } = default!;
 

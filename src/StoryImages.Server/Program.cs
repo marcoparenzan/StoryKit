@@ -17,6 +17,8 @@ ServiceSettings.Add(builder.Configuration, FoundryAssistant.Section);
 var folder = builder.Configuration["StoryImages:Library"] is { Length: > 0 } configured
     ? configured
     : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "StoryImages");
+// The project to start with; another can be chosen in the window.
+var project = builder.Configuration["StoryImages:Project"];
 // For checking the interface without models and without cost; never outside development.
 var test = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("StoryImages:TestModels");
 builder.Services.AddSingleton<IAssistant>(_ => test ? new TestAssistant() : FoundryAssistant.Create(builder.Configuration, "StoryImages"));
@@ -25,9 +27,14 @@ builder.Services.AddSingleton<SetAssistant>();
 builder.Services.AddSingleton<DocumentLocks>();
 builder.Services.AddSingleton<PictureStore>();
 // One controller per window, each free to choose its own folder of sets.
-builder.Services.AddScoped(provider => new ImagesController(new ImageLibrary(folder), provider.GetRequiredService<SetAssistant>(),
-    provider.GetRequiredService<IImageMaker>(), provider.GetRequiredService<DocumentLocks>(),
-    font: Path.Combine(AppContext.BaseDirectory, "fonts", "DejaVuSans.ttf")));
+builder.Services.AddScoped(provider =>
+{
+    var controller = new ImagesController(new ImageLibrary(folder), provider.GetRequiredService<SetAssistant>(),
+        provider.GetRequiredService<IImageMaker>(), provider.GetRequiredService<DocumentLocks>(),
+        font: Path.Combine(AppContext.BaseDirectory, "fonts", "DejaVuSans.ttf"));
+    if (project is { Length: > 0 }) controller.UseProject(project);
+    return controller;
+});
 
 var app = builder.Build();
 

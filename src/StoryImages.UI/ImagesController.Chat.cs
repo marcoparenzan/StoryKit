@@ -85,7 +85,7 @@ public sealed partial class ImagesController
         Notify();
         try
         {
-            var answer = await assistant.AskAsync(session.Set, session.Content, arrived =>
+            var answer = await assistant.AskAsync(Drawn(session.Set), session.Content, arrived =>
             {
                 if (!ReferenceEquals(asking, cancellation) || arrived is not ReplyText words) return;
                 Streamed += words.Added;
@@ -186,7 +186,7 @@ public sealed partial class ImagesController
                 var attached = (asked?.Files ?? []).Where(f => Attachments.KindOf(f) == AttachmentKind.Image).Select(f => (f, (ReferenceRole?)null));
                 var references = session.Set.References.Where(r => r.Used).OrderBy(r => r.Role).Select(r => (r.File, (ReferenceRole?)r.Role))
                     .Concat(attached).Where(r => File.Exists(session.PathOf(r.Item1))).Take(MaxReferencesSent).ToList();
-                planned.Add(new Planned(request, SetAssistant.Prompt(session.Set, request, [.. references.Select(r => (r.Item1, r.Item2))]), references));
+                planned.Add(new Planned(request, SetAssistant.Prompt(Drawn(session.Set), request, [.. references.Select(r => (r.Item1, r.Item2))]), references));
             }
         Waiting = planned.Count > 0 ? planned : null;
         Notify();

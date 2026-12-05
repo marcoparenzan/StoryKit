@@ -1,0 +1,45 @@
+@* The story being worked on: where it is, how it is drawn. *@
+@inject ImagesController Images
+
+<section>
+    <h2>Project@(Images.Project is { } named ? $": {named.Name}" : "")</h2>
+    @if (Images.Project is null)
+    {
+        <p class="sp-hint">A project gives one drawing style and the same rules to the sets of a story. A folder without one gets a new one.</p>
+        <form @onsubmit="() => Images.UseProject(folder)">
+            <input aria-label="Folder of the project" placeholder="Full path of the folder of the story" @bind="folder" @bind:event="oninput" />
+            <button type="submit">Use project</button>
+        </form>
+    }
+    else
+    {
+        <p class="sp-hint">@Images.ProjectFolder</p>
+        <label class="sp-block">Drawing style of the story <textarea rows="3" @bind="style" aria-label="Drawing style of the story"></textarea></label>
+        <label class="sp-block">Rules of the story <textarea rows="2" @bind="rules" aria-label="Rules of the story"></textarea></label>
+        <div class="sp-row">
+            <button type="button" class="primary" @onclick="() => Images.SetProjectStyle(style, rules)">Save</button>
+            <button type="button" @onclick="Images.LeaveProject">Leave the project</button>
+        </div>
+    }
+</section>
+
+@code {
+    private string folder = "", style = "", rules = "";
+    private string? shown;
+
+    protected override void OnInitialized() => Fill();
+
+    // The panel is not drawn again by its own parameters: it follows the project here.
+    protected override bool ShouldRender()
+    {
+        Fill();
+        return true;
+    }
+
+    private void Fill()
+    {
+        if (shown == Images.ProjectFolder) return;
+        shown = Images.ProjectFolder;
+        (style, rules) = (Images.Project?.Style ?? "", Images.Project?.Rules ?? "");
+    }
+}

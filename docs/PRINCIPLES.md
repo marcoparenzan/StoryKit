@@ -26,8 +26,8 @@ model is a prompt.
 | What was asked and answered | In the set's chat and in StoryWords themes |
 | The words sent for each picture, and the model | Stored with the picture |
 | Reusing poses | Copied between sets, with their descriptions |
-| One style for a whole story | **Missing:** every set holds its own copy of style and rules |
-| A project that gathers story, sets used and presentation | **Missing:** only folders |
+| One style for a whole story | In `project.yaml`, used by StoryImages instead of the style of each set |
+| A project that gathers story, sets used and presentation | `project.yaml` names the sets used; **story and presentation are not linked yet** |
 | The instructions the programs add to prompts | **In the code,** not editable in the project |
 | Changing model or provider | The service is configurable, but **consistency across models is not tested** |
 

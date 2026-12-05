@@ -24,3 +24,17 @@ library/                         the folder of the sets
 
 Every `file` is a relative path inside the set. A pose has at most one approved picture. Unknown properties are
 refused; the YAML rules are those of [StoryPoint](../format/FORMAT.md#yaml-rules).
+
+## The project of a story: `project.yaml`
+
+In the folder of a story, outside the library, because sets are used again in other stories.
+
+| Key | Contents |
+|---|---|
+| `format`, `formatVersion` | `storykit-project`, `1` |
+| `name` | Name of the story |
+| `style` | Drawing technique; when written, used instead of the style of each set |
+| `rules` | Added to the rules of each set |
+| `sets` | Folder names of the sets the story uses |
+
+Only StoryImages reads it today.

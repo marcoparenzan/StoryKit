@@ -65,6 +65,28 @@ public class ControllerTests
     }
 
     [Fact]
+    public void A_project_gives_its_style_to_the_pictures_without_changing_the_set()
+    {
+        var images = WithReference(out _, out _);
+        var folder = Path.Combine(images.Library.Root + "-project", "Story");
+        Assert.True(images.UseProject(folder), images.Message);
+        Assert.True(images.SetProjectStyle("Watercolour.", "No words."), images.Message);
+        Assert.True(images.ToggleInProject(), images.Message);
+
+        images.Draft = "waves";
+        images.PlanFromDraft("waves", 128, 96);
+
+        var prompt = images.Waiting!.Single().Prompt;
+        Assert.Contains("Watercolour.", prompt);
+        Assert.DoesNotContain("Black and white ink.", prompt);
+        Assert.Contains("No words.", prompt);
+        Assert.Contains("A discreet moustache.", prompt);
+        Assert.Equal("Black and white ink.", images.Set!.Style);
+        Assert.Equal(["marco"], StoryProject.Open(folder).Sets);
+        Assert.Equal("Story", images.Project!.Name);
+    }
+
+    [Fact]
     public void Nothing_is_made_inside_the_source_folder()
     {
         var source = Support.Source();

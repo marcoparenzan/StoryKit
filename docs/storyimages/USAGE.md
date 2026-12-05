@@ -20,6 +20,7 @@ Then open <http://localhost:5230>. There is no desktop application yet.
 | Setting (environment form) | Meaning | Default |
 |---|---|---|
 | `StoryImages:Library` (`StoryImages__Library`) | Folder of the image sets (can also be changed in the window) | `%USERPROFILE%\StoryImages` |
+| `StoryImages:Project` (`StoryImages__Project`) | Folder of the project to start with | — |
 | `StoryKit:AiConfigFile` | A file with the `AzureAIFoundry` section; `StoryPoint:AiConfigFile` works too | — |
 | `RALFAI_CONFIG_PATH` | RalfAI's configuration file or folder, used when no file above is named | — |
 | `AzureAIFoundry:ModelId` | The model of the chat | — |
@@ -35,6 +36,7 @@ money**; words and pictures are sent to the service.
 | Choose where the sets are | On the first page, write the full path, **Use this folder** |
 | Start from pictures you have | **From a folder…**: the full path, **Look**, tick the characters, choose the reference picture of each, **Create** |
 | Start empty | Write a name, **New set** |
+| Work on a story | On the first page, **Project**: the full path of its folder, **Use project**; write the style and rules, **Save**. Open a set and press **Add to …** |
 | Sort the sets | **Set…** → **Tags**, separated by commas; on the first page click a tag to list only those sets |
 | Paste a picture | **Ctrl+V** attaches the picture in the clipboard to the message |
 | Capture the screen | **Capture screen…**, choose a screen or window in the browser's list |
