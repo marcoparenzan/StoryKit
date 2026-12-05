@@ -10,3 +10,5 @@ Phases of the [proposal](PROPOSAL.md).
       **speech not done**
 - [x] W5 — classes, tags, links, summaries, proposals of the assistant, search: **waiting for the owner's review**
 - [ ] W6 — desktop application in the Start menu; create a StoryPoint story from a branch
+
+A [design](DESIGN.md) from the idea to cast and scenes, handed to StoryImages and StoryPoint, waits for the owner's review.
