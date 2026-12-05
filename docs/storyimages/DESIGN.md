@@ -169,6 +169,18 @@ pictures and sprites, as a notebook run in JupyterSharp, with RalfAI prompts.
   open point S4). It must be migrated first, in the RalfAI repository, or the lesson starts with C# cells and the Ralf
   prompts written as text. RalfAI has an image notebook, `src/notebooks/ralf-images.ipynb`, to look at first.
 
+## Desktop application
+
+Asked by the owner on 2026-12-05: StoryImages also as a **Blazor Hybrid** application (.NET MAUI), as StoryPoint is.
+
+- `StoryImages.Desktop` hosts the same `StoryImages.UI`; the browser version stays.
+- Windows dialogs for folders and files, drop of pictures, title bar, Start menu entry, install script.
+- What StoryPoint.Desktop already does for this moves to a shared `StoryKit` desktop library, used by both.
+- Like StoryPoint.Desktop it targets `net11.0-windows10.0.19041.0` and stays outside the solution file.
+
+Placed after R2, when the new model and its folders are settled and before the screens that gain most from real
+dialogs. It can be moved earlier.
+
 ## Moving from today
 
 The sets made so far are trials and need not be kept (the owner, 2026-12-05): **no conversion**. The new application
@@ -183,6 +195,7 @@ Each ends with something to try.
 | R0 | Chat sees the references and earlier attachments; warning when no reference is sent | a few |
 | R1 | Export: sprites, sheets, JSON, ZIP, from the approved pictures of today | none |
 | R2 | Projects and subjects (character, object, background), new folder format | none |
+| D | Desktop application in the Start menu (see below) | none |
 | R3 | Style library with traits, style references, style test | some |
 | R4 | Pose catalog; import from a sheet or a file; batch | many: one per pose |
 | R5 | Refine, versions, promote and remove references | some |
