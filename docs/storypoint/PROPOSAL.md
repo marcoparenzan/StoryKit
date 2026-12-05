@@ -5,7 +5,7 @@ Date: 2026-11-28. Status: **approved** on 2026-11-28, with the changes recorded 
 > **Superseded:** the native format is YAML, not XML. Section 2 and every mention of XML or XSD are historical; see
 > [format/FORMAT.md](../format/FORMAT.md). The architecture as implemented is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-This proposal answers §23 of [Prompt-completo.md](../specs/Prompt-completo.md) ("§n" below refers to that file) and follows [AGENT-PROMPT.md](../../../AGENT-PROMPT.md). Everything here is **planned**. The only things verified are listed in "What was verified" at the end.
+This proposal answers §23 of [Prompt-completo.md](../specs/Prompt-completo.md) ("§n" below refers to that file) and follows [AGENT-PROMPT.md](../../AGENT-PROMPT.md). Everything here is **planned**. The only things verified are listed in "What was verified" at the end.
 
 ## 0. Decisions needed from the owner
 
