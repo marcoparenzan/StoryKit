@@ -1,41 +1,53 @@
-# StoryPoint
+# StoryKit
 
-A programmable editor for presentations and visual stories: slides with their own sizes, comic-like page composition,
-semantic objects, animations, scripting and an AI chat. C#, .NET 11, Blazor.
+Tools to turn an idea into an illustrated story, with the help of generative AI and with the person in charge of every
+step. C#, .NET 11, Blazor. One repository, three applications.
 
-**Status: phases 1 to 7, in two hosts.** There are a single-slide editor, a sections view, descriptions and notes,
-object meaning, search, rules, presentation mode with animations and transitions, a page view with PDF export, pages
-composed by hand from slides of other documents,
-protection of unsaved work, an AI chat that edits the document (typed or spoken) and draws pictures on request, C#
-and Python scripts run on request and PowerPoint import and export. The same editor runs in the browser (Blazor Server) and in a Windows
-desktop application (.NET MAUI). See [ROADMAP.md](ROADMAP.md) and [OPENPOINTS.md](OPENPOINTS.md).
-
-**Scripts are not sandboxed:** they run with your rights, after you have seen the code and agreed.
+| Application | What it is for | Command | Documents |
+|---|---|---|---|
+| **StoryWords** | Develop an idea in a tree of conversations; write the story | `storywords` | [docs/storywords](docs/storywords/README.md) |
+| **StoryImages** | Characters, objects and backgrounds: reference pictures, poses, generation, approval | `storyimages` | [docs/storyimages](docs/storyimages/README.md) |
+| **StoryPoint** | Compose and present: slides, comic-like pages, animations, scripts, PDF and PowerPoint | `storypoint` | [docs/storypoint](docs/storypoint/USAGE.md) |
 
 ```text
-dotnet run --project src/StoryPoint.Server
+idea ─ StoryWords ─> story and storyboard ─ StoryImages ─> pictures ─ StoryPoint ─> presentation, pages, PDF
 ```
 
-Then open <http://localhost:5210>. For the desktop application (needs the `maui-windows` workload):
+The `StoryKit.*` projects are the libraries the three applications share.
 
-```text
-dotnet run --project src/StoryPoint.Desktop
-```
+## Where it is going
+
+**Every tool is meant to be deployed in two ways:**
+
+1. **On the web**, as an Azure App Service web app, with the person's files on an Azure Storage share mounted in the app.
+2. **On the desktop**, as a Blazor Hybrid application.
+
+| Application | Local server (browser) | Desktop (Blazor Hybrid) | Azure web app |
+|---|---|---|---|
+| StoryPoint | yes | yes, Windows | not yet |
+| StoryWords | yes | not yet | not yet |
+| StoryImages | yes | not yet | not yet |
+
+**Do not put the servers on the internet as they are.** They are built for one user on one machine: no authentication,
+remote callers refused, and a configured model service is paid by whoever holds the key. See [ROADMAP.md](ROADMAP.md).
+
+Linking the three applications (one storyboard file, drawing the scenes, building the slides) is designed and **not
+built yet**: see [docs/storywords/DESIGN.md](docs/storywords/DESIGN.md).
+
+## Documents
 
 | Document | Contents |
 |---|---|
-| [USAGE.md](USAGE.md) | Installation, running, using the editor, tests |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | The architecture as implemented |
-| [docs/format/FORMAT.md](docs/format/FORMAT.md) | The YAML document format, with a [sample](docs/format/sample/story.yaml) |
-| [ROADMAP.md](ROADMAP.md) · [OPENPOINTS.md](OPENPOINTS.md) | What is done, what is missing, what is not tested |
+| [USAGE.md](USAGE.md) | Installation first: prerequisites, build, run, configure |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Applications, shared libraries, deployment |
+| [ROADMAP.md](ROADMAP.md) · [OPENPOINTS.md](OPENPOINTS.md) | What is planned, what is missing or not tested |
+| [AGENT-PROMPT.md](AGENT-PROMPT.md) | Everything a person or an AI agent needs to work on the code |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Owner decisions that override earlier documents |
-| [docs/storywords/README.md](docs/storywords/README.md) | **StoryWords**, the second application of this repository: ideas developed in a tree of conversations |
-| [docs/storyimages/README.md](docs/storyimages/README.md) | **StoryImages**, the third application: image sets of characters with reference pictures and poses |
-| [Prompt-completo.md](Prompt-completo.md) | Requirements (Italian) |
-| [AGENT-PROMPT.md](AGENT-PROMPT.md) · [docs/PROPOSAL.md](docs/PROPOSAL.md) | Working method and the approved proposal |
+| [docs/specs/Prompt-completo.md](docs/specs/Prompt-completo.md) | StoryPoint requirements (Italian) |
 
-Licence: MIT, Copyright (c) 2026 Marco Parenzan. The fonts in `assets/fonts` are DejaVu, under their own
-[licence](assets/fonts/LICENSE_DEJAVU). Speech input uses the **Azure Speech SDK, under Microsoft's proprietary
-licence terms** (not open source). The other direct runtime packages are MIT: YamlDotNet, HarfBuzzSharp, TextMateSharp,
-Onigwrap, SkiaSharp, BlazorMonaco (with the Monaco editor), CodeSharp, PySharp, Roslyn, Microsoft Agent Framework and the Open XML SDK. About their dependencies see
-[OPENPOINTS.md](OPENPOINTS.md#dependencies).
+## Licence
+
+MIT, Copyright (c) 2026 Marco Parenzan. The fonts in `assets/fonts` are DejaVu, under their own
+[licence](assets/fonts/LICENSE_DEJAVU). Speech input uses the **Azure Speech SDK, under Microsoft's proprietary licence
+terms** (not open source). About other dependencies see
+[docs/storypoint/OPENPOINTS.md](docs/storypoint/OPENPOINTS.md#dependencies).

@@ -77,7 +77,7 @@ them, with StoryPoint behaving as before:
 | Speech | `Speech`, `Speech.Azure` | Rename only |
 | Package, workspace, recovery, locks, recent documents | `Format`, `Application` | Make them independent of the story model |
 | Look: theme, title bar, status bar, dialogs, file dialogs | `UI` | Move what does not use the story editor; the chat panel is rewritten around a shared part |
-| Desktop window and installation | `Desktop`, `ops/Install.cs` | One host per application; the script takes the application name |
+| Desktop window and installation | `Desktop` | One host per application; the script takes the application name |
 
 The model settings stay where they are (`StoryPoint:AiConfigFile` gets a shared name, the old one still read). No
 key enters the repository or a document. The accent colour differs, so that the two windows are told apart.

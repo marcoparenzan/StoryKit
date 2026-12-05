@@ -7,7 +7,7 @@ internal static class Support
 {
     public static string NewFolder()
     {
-        var path = Path.Combine(@"D:\Dev\BuildArtifacts\tmp\storyimages-tests", Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(Path.Combine(AppContext.BaseDirectory, "scratch", "storyimages-tests"), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(path);
         return path;
     }

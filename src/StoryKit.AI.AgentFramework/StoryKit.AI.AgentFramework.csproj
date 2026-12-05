@@ -4,7 +4,7 @@
     <PackageReference Include="Microsoft.Agents.AI" Version="1.28.0" />
     <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.28.0" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0" />
-    <!-- RalfAI's model client factory, from the local feed (built for net10.0). -->
+    <!-- RalfAI's model client factory, from the local feed (see USAGE.md, packages). -->
     <PackageReference Include="RalfAI.Providers" Version="1.0.6-net11-preview.1" />
   </ItemGroup>
 </Project>

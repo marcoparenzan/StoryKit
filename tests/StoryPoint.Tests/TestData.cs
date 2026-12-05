@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace StoryPoint.Tests;
 
-/// <summary>Locations used by the tests. Temporary files go to the shared build artifacts folder.</summary>
+/// <summary>Locations used by the tests. Temporary files go next to the test program, in the build output.</summary>
 internal static class TestData
 {
     public static string RepositoryRoot { get; } = FindRoot();
@@ -11,7 +11,7 @@ internal static class TestData
 
     public static string NewTemporaryFolder()
     {
-        var path = Path.Combine(@"D:\Dev\BuildArtifacts\tmp\storypoint-tests", Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(Path.Combine(AppContext.BaseDirectory, "scratch", "storypoint-tests"), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(path);
         return path;
     }

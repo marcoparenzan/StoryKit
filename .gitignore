@@ -1,4 +1,6 @@
-# .NET (bin and obj are redirected to D:\Dev\BuildArtifacts)
+# .NET
+artifacts/
+Directory.Build.local.props
 bin/
 obj/
 TestResults/

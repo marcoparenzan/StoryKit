@@ -1,8 +1,10 @@
 <Project>
+  <!-- A person's own folders (build output elsewhere, a local package feed) go in Directory.Build.local.props,
+       which is not in the repository. -->
+  <Import Project="Directory.Build.local.props" Condition="Exists('Directory.Build.local.props')" />
   <PropertyGroup Label="CentralBuildArtifacts">
     <UseArtifactsOutput>true</UseArtifactsOutput>
-    <ArtifactsPath>D:\Dev\BuildArtifacts\StoryPoint</ArtifactsPath>
-    <PackageOutputPath>D:\Dev\NuGetLocalFeed</PackageOutputPath>
+    <ArtifactsPath Condition="'$(ArtifactsPath)' == ''">$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
   </PropertyGroup>
   <PropertyGroup Label="Common">
     <TargetFramework>net11.0</TargetFramework>

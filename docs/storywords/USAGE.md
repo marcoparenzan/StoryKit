@@ -2,7 +2,7 @@
 
 ## Install the command
 
-`dotnet run --file ops/InstallCommands.cs -- storywords` installs the command `storywords`; see [installing the commands](../../USAGE.md#install-the-commands).
+The command `storywords` can be installed; see [installing the commands](../../USAGE.md#install-as-commands).
 
 ## Installation
 
@@ -24,7 +24,7 @@ Then open <http://localhost:5220>. There is no desktop application yet.
 | `RALFAI_CONFIG_PATH` | RalfAI's configuration file or folder, used when no file above is named | — |
 | `Urls` | Address of the server | `http://localhost:5220` |
 
-The assistant is the one of StoryPoint, with the same settings (see [USAGE.md](../../USAGE.md#the-assistant-optional)).
+The assistant is the one of StoryPoint, with the same settings (see [USAGE.md](../storypoint/USAGE.md#the-assistant-optional)).
 Both servers read **the same user secrets**, so an assistant configured for StoryPoint works here without doing
 anything. Without it StoryWords works as a notebook: messages are kept as notes.
 
@@ -87,17 +87,5 @@ to its list. Conversations of deleted themes stay in the folder (`themes/`).
 dotnet test --project tests/StoryWords.Tests
 ```
 
-The browser check uses Edge and an assistant that needs no model. Build, start the server on an empty folder, then in
-a second terminal:
-
-```text
-set ASPNETCORE_ENVIRONMENT=Development
-set StoryWords__TestAssistant=true
-set StoryWords__Folder=<empty folder>
-set Urls=http://localhost:5221
-dotnet run --project src/StoryWords.Server --no-launch-profile
-
-dotnet run --file ops/WordsSmoke.cs -- http://localhost:5221/ <the same folder> <screenshotFolder>
-```
 
 The test assistant exists only in the Development environment.

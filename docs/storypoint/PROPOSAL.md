@@ -1,11 +1,11 @@
 # StoryPoint — Phase 0 proposal
 
-Date: 2026-11-28. Status: **approved** on 2026-11-28, with the changes recorded in [DECISIONS.md](DECISIONS.md).
+Date: 2026-11-28. Status: **approved** on 2026-11-28, with the changes recorded in [DECISIONS.md](../DECISIONS.md).
 
 > **Superseded:** the native format is YAML, not XML. Section 2 and every mention of XML or XSD are historical; see
-> [format/FORMAT.md](format/FORMAT.md). The architecture as implemented is in [ARCHITECTURE.md](../ARCHITECTURE.md).
+> [format/FORMAT.md](../format/FORMAT.md). The architecture as implemented is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-This proposal answers §23 of [Prompt-completo.md](../Prompt-completo.md) ("§n" below refers to that file) and follows [AGENT-PROMPT.md](../AGENT-PROMPT.md). Everything here is **planned**. The only things verified are listed in "What was verified" at the end.
+This proposal answers §23 of [Prompt-completo.md](../specs/Prompt-completo.md) ("§n" below refers to that file) and follows [AGENT-PROMPT.md](../../../AGENT-PROMPT.md). Everything here is **planned**. The only things verified are listed in "What was verified" at the end.
 
 ## 0. Decisions needed from the owner
 
@@ -22,7 +22,7 @@ This proposal answers §23 of [Prompt-completo.md](../Prompt-completo.md) ("§n"
 
 ## 1. Solution structure
 
-All code is C# on `net11.0`. `bin` and `obj` go to `D:\Dev\BuildArtifacts\StoryPoint\<Project>\`.
+All code is C# on `net11.0`. `bin` and `obj` go to `artifacts/<Project>/`.
 
 | Project | Contents | References | Phase |
 |---|---|---|---|
@@ -56,7 +56,7 @@ The PySharp adapter is not rewritten: the suite already ships `PySharp.CodeSharp
 
 ## 2. Document model and XML format
 
-Format as implemented: [format/FORMAT.md](format/FORMAT.md), with a [sample](format/sample/story.yaml). The original XML sample covered sections, two slide aspects, mixed text runs, image, shape, line, group, code block with role and relation, description and notes, a rule, an animation, a continuity id and a page layout with a break.
+Format as implemented: [format/FORMAT.md](../format/FORMAT.md), with a [sample](../format/sample/story.yaml). The original XML sample covered sections, two slide aspects, mixed text runs, image, shape, line, group, code block with role and relation, description and notes, a rule, an animation, a continuity id and a page layout with a break.
 
 ### 2.1 Model
 

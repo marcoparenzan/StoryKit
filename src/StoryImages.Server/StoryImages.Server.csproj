@@ -3,7 +3,7 @@
     <!-- The same local secrets as StoryPoint, so that the services are configured once. -->
     <UserSecretsId>storypoint-server</UserSecretsId>
   </PropertyGroup>
-  <!-- The command "storyimages": see ops/InstallCommands.cs. -->
+  <!-- The command "storyimages": see USAGE.md. -->
   <PropertyGroup>
     <PackAsTool>true</PackAsTool>
     <IsPackable>true</IsPackable>

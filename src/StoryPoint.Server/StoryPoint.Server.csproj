@@ -2,7 +2,7 @@
   <PropertyGroup>
     <UserSecretsId>storypoint-server</UserSecretsId>
   </PropertyGroup>
-  <!-- The command "storypoint": see ops/InstallCommands.cs. -->
+  <!-- The command "storypoint": see USAGE.md. -->
   <PropertyGroup>
     <PackAsTool>true</PackAsTool>
     <IsPackable>true</IsPackable>

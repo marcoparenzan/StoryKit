@@ -9,7 +9,8 @@
     <TailwindVersion>4.3.5</TailwindVersion>
     <!-- The style sheet of the library, in Styles/. -->
     <StyleSheet Condition="'$(StyleSheet)' == ''">editor.css</StyleSheet>
-    <TailwindFolder>$([MSBuild]::NormalizeDirectory('$(ArtifactsPath)', '..', 'tools', 'tailwindcss', 'v$(TailwindVersion)'))</TailwindFolder>
+    <ToolsPath Condition="'$(ToolsPath)' == ''">$([MSBuild]::NormalizeDirectory('$(ArtifactsPath)', 'tools'))</ToolsPath>
+    <TailwindFolder>$([MSBuild]::NormalizeDirectory('$(ToolsPath)', 'tailwindcss', 'v$(TailwindVersion)'))</TailwindFolder>
   </PropertyGroup>
   <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('windows'))">
     <TailwindProgram>tailwindcss-windows-x64.exe</TailwindProgram>

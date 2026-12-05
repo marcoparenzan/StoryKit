@@ -3,7 +3,7 @@
     <!-- The same local secrets as StoryPoint, so that the assistant is configured once. -->
     <UserSecretsId>storypoint-server</UserSecretsId>
   </PropertyGroup>
-  <!-- The command "storywords": see ops/InstallCommands.cs. -->
+  <!-- The command "storywords": see USAGE.md. -->
   <PropertyGroup>
     <PackAsTool>true</PackAsTool>
     <IsPackable>true</IsPackable>

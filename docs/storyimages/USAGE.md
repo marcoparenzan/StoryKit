@@ -2,7 +2,7 @@
 
 ## Install the command
 
-`dotnet run --file ops/InstallCommands.cs -- storyimages` installs the command `storyimages`; see [installing the commands](../../USAGE.md#install-the-commands).
+The command `storyimages` can be installed; see [installing the commands](../../USAGE.md#install-as-commands).
 
 ## Installation
 
@@ -72,15 +72,3 @@ something else is not written over: **Read it again**. One set can be open in on
 dotnet test --project tests/StoryImages.Tests
 ```
 
-The browser check uses Edge and test models that cost nothing. Build, start the server on an empty folder, then in a
-second terminal:
-
-```text
-set ASPNETCORE_ENVIRONMENT=Development
-set StoryImages__TestModels=true
-set StoryImages__Library=<empty folder>
-set Urls=http://localhost:5231
-dotnet run --project src/StoryImages.Server --no-launch-profile
-
-dotnet run --file ops/ImagesSmoke.cs -- http://localhost:5231/ <the same folder> <outputFolder>
-```

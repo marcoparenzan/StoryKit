@@ -12,7 +12,7 @@ A tool to develop a character set: characters that stay themselves from one pict
 images and poses. New pictures are made **in a folder of their own**, starting from the references of an earlier
 result. It looks and behaves like StoryPoint, with the same technology and assistant, in this repository.
 
-Asked by the owner on 2026-11-30, with `D:\Dev\MarcoParenzan\MarcoParenzanComicsStyleContext\poses` as the model.
+Asked by the owner on 2026-11-30, with `a folder of character pictures of the owner` as the model.
 
 ## The folder as it is today
 

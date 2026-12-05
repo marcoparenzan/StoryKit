@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <!-- The desktop host: .NET MAUI with the editor in a BlazorWebView. Needs the maui-windows workload, so it is not
-       part of StoryPoint.slnx. -->
+       part of StoryKit.slnx. -->
   <PropertyGroup>
     <!-- MAUI needs the Windows flavour of .NET 11. It is still the only target. -->
     <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>

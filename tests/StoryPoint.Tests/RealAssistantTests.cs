@@ -46,7 +46,7 @@ public class RealAssistantTests(RenderingFixture fixture, ITestOutputHelper outp
     /// <summary>Keeps the result where it can be looked at.</summary>
     private void Keep(EditorController editor, string name)
     {
-        var folder = @"D:\Dev\BuildArtifacts\tmp\storypoint-ai";
+        var folder = Path.Combine(AppContext.BaseDirectory, "scratch", "storypoint-ai");
         Directory.CreateDirectory(folder);
         using var exporter = new PdfExporter(new PageRenderer(fixture.Renderer), fixture.Fonts);
         var result = exporter.Export(editor.Session.Story, editor.Session.Content);
