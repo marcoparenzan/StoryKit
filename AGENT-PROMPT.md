@@ -21,6 +21,9 @@ of a single user in new storage code; no paths of one computer.
 **The path between the applications** (storyboard, drawing the scenes, building the slides) must be functions of the
 applications, never external scripts. Design: [docs/storywords/DESIGN.md](docs/storywords/DESIGN.md).
 
+The principle that decides between designs: **what keeps the work consistent belongs to the project, as the person's
+files**, not to a model or a chat service ([docs/PRINCIPLES.md](docs/PRINCIPLES.md)).
+
 ## 2. Rules of the owner
 
 - All code in C#. JavaScript only as small interop modules where only the browser can do the job. PySharp is a

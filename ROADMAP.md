@@ -13,6 +13,13 @@
 - [ ] StoryPoint creates and updates the presentation from the storyboard
 - [ ] StoryWords edits the storyboard
 
+## Consistency belongs to the project ([principle](docs/PRINCIPLES.md))
+
+- [ ] A project file: the story, the sets it uses, the presentation
+- [ ] One style and one set of rules shared by the sets of a project
+- [ ] The instructions added to prompts can be read and changed in the project
+- [ ] Compare consistency across image models
+
 ## Deployment of every application
 
 - [ ] Blazor Hybrid hosts for StoryWords and StoryImages (StoryPoint has one, Windows only)

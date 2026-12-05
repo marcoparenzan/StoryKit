@@ -38,6 +38,7 @@ built yet**: see [docs/storywords/DESIGN.md](docs/storywords/DESIGN.md).
 
 | Document | Contents |
 |---|---|
+| [docs/PRINCIPLES.md](docs/PRINCIPLES.md) | Why StoryKit exists: consistency belongs to the project |
 | [USAGE.md](USAGE.md) | Installation first: prerequisites, build, run, configure |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Applications, shared libraries, deployment |
 | [ROADMAP.md](ROADMAP.md) · [OPENPOINTS.md](OPENPOINTS.md) | What is planned, what is missing or not tested |
