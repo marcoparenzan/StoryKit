@@ -145,6 +145,30 @@ No model is used. The originals are never changed.
   from the edges inwards: good with a closed outline, but it leaves white between arm and body and can eat white
   clothes. A plain coloured background chosen for removal is the second fallback.
 
+## The lesson
+
+Asked by the owner on 2026-12-05: at the end, a short lesson on **how to talk to a generative AI** to get these
+pictures and sprites, as a notebook run in JupyterSharp, with RalfAI prompts.
+
+| Step | What it shows |
+|---|---|
+| 1 | A character from words alone, twice: it changes |
+| 2 | The same with reference pictures: it holds |
+| 3 | What a prompt is made of: style, subject, pose, framing, background, what to avoid |
+| 4 | Style as traits; one scene in two styles |
+| 5 | Poses: words, pose picture, both |
+| 6 | Refining: say what to change and what to keep |
+| 7 | Choosing a master reference; why chains of corrections drift |
+| 8 | From approved pictures to a sprite sheet (no model) |
+| 9 | Limits, cost, rights |
+
+- Prompts shown are those that were really used, with their results, the failed ones too.
+- Results are saved with the notebook, so it can be read without paying; running a cell that generates is a choice.
+- Characters and pictures in it must be ones the owner may publish. No key or private path in the notebook.
+- **Obstacle:** JupyterSharp cannot load the Ralf kernel today (the plugin is still built for the old JupyterNet; suite
+  open point S4). It must be migrated first, in the RalfAI repository, or the lesson starts with C# cells and the Ralf
+  prompts written as text. RalfAI has an image notebook, `src/notebooks/ralf-images.ipynb`, to look at first.
+
 ## Moving from today
 
 The sets made so far are trials and need not be kept (the owner, 2026-12-05): **no conversion**. The new application
@@ -162,6 +186,7 @@ Each ends with something to try.
 | R3 | Style library with traits, style references, style test | some |
 | R4 | Pose catalog; import from a sheet or a file; batch | many: one per pose |
 | R5 | Refine, versions, promote and remove references | some |
+| R6 | The lesson, as a JupyterSharp notebook | some |
 
 R1 comes early because it needs no model and gives a usable result at once.
 
