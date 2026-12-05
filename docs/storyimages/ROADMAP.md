@@ -1,6 +1,6 @@
 # StoryImages — Roadmap
 
-Phases of the [proposal](PROPOSAL.md).
+Phases of the [proposal](PROPOSAL.md). A [redesign](DESIGN.md), with phases R0 to R5, is waiting for the owner's review.
 
 - [x] I1 — sets from a folder, references, poses, review, checks, index sheet, in the browser:
       **waiting for the owner's review**

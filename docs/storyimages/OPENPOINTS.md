@@ -1,5 +1,10 @@
 # StoryImages — Open points
 
+## Defects
+
+- The chat sends attachments only with the last message, so it cannot see a picture attached before and asks for it
+  again (seen by the owner on 2026-11-30). It does not see the reference pictures either.
+
 ## Known limits
 
 - Browser only; folders are chosen by writing their path.
@@ -16,9 +21,7 @@
 
 ## Not tested
 
-- **The real image service**: no picture has been made by StoryImages with it. Whether the deployed model accepts
-  reference pictures at the editing address, how faithful the results are and what they cost are unknown. The request
-  format was checked against a simulated server.
-- The real chat model with the tools of a set.
+- The real image service was used by the owner on 2026-11-30 (see [DESIGN.md](DESIGN.md)); not checked: cost, limits,
+  transparent backgrounds, pictures that are not square.
 - The owner's folder: reading it was designed on its structure, and tests use a copy of that shape.
 - Browsers other than Edge; narrow windows; large libraries.
