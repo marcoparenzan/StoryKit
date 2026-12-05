@@ -7,6 +7,10 @@
     <Modal Title="@(planned.Count == 1 ? "Generate 1 picture" : $"Generate {planned.Count} pictures")" Wide="true" Close="Images.CancelPlan">
         <ChildContent>
             <p><strong>@planned.Count request(s) to @Images.MakerName.</strong> Each one costs money. The words and pictures below are sent to the service.</p>
+            @if (planned.Any(p => !SetAssistant.ShowsSubject(p.References.Select(r => r.Role))))
+            {
+                <p class="si-warning" role="alert">⚠ <strong>No picture of the subject is sent.</strong> The result may look like somebody else, for example the one in the style picture. Cancel and switch on an identity picture, unless this is wanted.</p>
+            }
             @foreach (var item in planned)
             {
                 <details class="si-plan" open="@(planned.Count == 1)">
@@ -20,10 +24,6 @@
                             </figure>
                         }
                     </div>
-                    @if (item.References.Count == 0)
-                    {
-                        <p class="sp-message error">No reference picture: the character will be drawn from the words alone.</p>
-                    }
                     <pre>@item.Prompt</pre>
                 </details>
             }

@@ -119,6 +119,10 @@ public sealed class SetAssistant(IAssistant assistant)
         return new SetAnswer(Names.Clean(reply.Text).Trim(), requests, poses, similar);
     }
 
+    /// <summary>Whether a picture of the subject itself is among those sent: a style or a pose picture is not.</summary>
+    public static bool ShowsSubject(IEnumerable<ReferenceRole?> roles) =>
+        roles.Any(role => role is null or ReferenceRole.Identity or ReferenceRole.Body);
+
     /// <summary>The words sent to the image model for a picture.</summary>
     /// <param name="references">The references sent with it, in order.</param>
     public static string Prompt(ImageSet set, PictureRequest request, IReadOnlyList<(string Name, ReferenceRole? Role)> references)
@@ -136,10 +140,14 @@ public sealed class SetAssistant(IAssistant assistant)
                 ReferenceRole.Identity => "who the character is. Keep exactly the same face, hair and features.",
                 ReferenceRole.Body => "the body and proportions to keep.",
                 ReferenceRole.Clothes => "the clothes to keep.",
-                ReferenceRole.Style => "the drawing style to follow. Do not copy who is drawn in it.",
+                ReferenceRole.Style => "ONLY the drawing technique: lines, shading, colours. Do not copy who is drawn in it: "
+                    + "take nothing of that face, hair, glasses, body or clothes.",
                 ReferenceRole.Pose => "the pose to take. Do not copy who is drawn in it or its style.",
                 _ => "attached by the person with the request.",
             });
+        if (!ShowsSubject(references.Select(r => r.Role)) && references.Any(r => r.Role == ReferenceRole.Style))
+            text.Append("\nThere is no picture of ").Append(set.Name)
+                .Append(": draw from the words, and not as the one shown in the style picture.");
         text.Append("\nShow the whole subject, nothing cut by the edges. No written words unless asked.");
         return text.ToString();
     }

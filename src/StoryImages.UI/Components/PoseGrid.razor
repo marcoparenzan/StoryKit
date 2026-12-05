@@ -13,11 +13,20 @@
                 {
                     <figure @key="reference.Id" class="@(reference.Used ? "" : "unused")" title="@Path.GetFileName(reference.File)">
                         <img alt="@reference.Role" src="@Store.Url(session.PathOf(reference.File), small: true)" />
-                        <figcaption>@reference.Role.ToString().ToLowerInvariant()@(reference.Used ? "" : " (not sent)")</figcaption>
+                        <figcaption>@reference.Role.ToString().ToLowerInvariant()</figcaption>
+                        <button type="button" class="si-send @(reference.Used ? "on" : "")" aria-pressed="@(reference.Used ? "true" : "false")"
+                                title="Click to change whether this picture goes to the image model"
+                                @onclick="() => Images.ChangeReference(reference.Id, r => r with { Used = !r.Used })">
+                            @(reference.Used ? "✓ sent" : "not sent")
+                        </button>
                     </figure>
                 }
                 <label class="sp-file si-add">＋ Picture<InputFile OnChange="AddReferences" accept="image/png,image/jpeg,image/webp" multiple @key="inputs" /></label>
             </div>
+            @if (!set.References.IsEmpty && !SetAssistant.ShowsSubject(set.References.Where(r => r.Used).Select(r => (ReferenceRole?)r.Role)))
+            {
+                <p class="si-warning" role="alert">⚠ No picture of <strong>@set.Name</strong> is sent: the model will not know what the subject looks like. Switch on or add an <em>identity</em> picture.</p>
+            }
             @if (set.References.IsEmpty)
             {
                 <p class="sp-hint">Add the pictures that fix how the subject looks: they are sent with every picture to be made.</p>

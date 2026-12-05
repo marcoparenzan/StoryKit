@@ -11,7 +11,7 @@
         <div class="si-log" @ref="log" aria-live="polite">
             @if (set.Chat.IsEmpty)
             {
-                <p class="sp-hint">Describe the character and what you want: “a pose where she explains at a whiteboard”, “the same, 1536 × 1024”, “a colleague of the same style”. Attach pictures to show what you mean.</p>
+                <p class="sp-hint"><strong>1.</strong> On the left, check which pictures are <em>sent</em>. <strong>2.</strong> Below, say what you want. <strong>3.</strong> Press <strong>Generate…</strong> on the proposal.</p>
                 <p class="sp-hint">Messages and attached pictures go to the model service. A picture is made only when you confirm it.</p>
             }
             @foreach (var message in set.Chat)
@@ -107,12 +107,15 @@
                     @(Images.AssistantUnavailable is null ? "Send" : "Keep note")
                 </button>
             </div>
-            <div class="sp-row si-direct">
-                <span class="sp-hint">Or make a picture of what is written, without the assistant:</span>
+            <details class="si-direct">
+                <summary class="sp-hint">Without the assistant</summary>
+                <div class="sp-row">
+                <span class="sp-hint">Make a picture of what is written above:</span>
                 <input aria-label="Pose of the picture" placeholder="pose name" @bind="pose" @bind:event="oninput" />
                 <button type="button" disabled="@(pose.Trim().Length == 0 || Images.Making || Images.MakerUnavailable is not null)"
                         @onclick="Direct">Generate…</button>
-            </div>
+                </div>
+            </details>
             @if (Images.AssistantUnavailable is { } reason)
             {
                 <p class="sp-hint">@reason</p>

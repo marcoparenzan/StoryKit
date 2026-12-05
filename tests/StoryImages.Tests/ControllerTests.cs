@@ -213,6 +213,9 @@ public class ControllerTests
         Assert.Empty(set.Chat);
         Assert.NotEqual(original, images.Session!.Folder);
         Assert.Contains("Do not copy who is drawn", SetAssistant.Prompt(set, new PictureRequest("q", "saluta", "", 64, 64), [("a.png", ReferenceRole.Style)]));
+        Assert.Contains("There is no picture of", SetAssistant.Prompt(set, new PictureRequest("q", "saluta", "", 64, 64), [("a.png", ReferenceRole.Style)]));
+        Assert.False(SetAssistant.ShowsSubject([ReferenceRole.Style, ReferenceRole.Pose]));
+        Assert.True(SetAssistant.ShowsSubject([ReferenceRole.Style, ReferenceRole.Identity]));
     }
 
     [Fact]

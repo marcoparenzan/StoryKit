@@ -43,7 +43,9 @@
     .si-references { @apply flex flex-col gap-1.5; }
     .si-strip { @apply flex flex-wrap items-end gap-2; }
     .si-strip figure { @apply flex flex-col items-center gap-0.5 rounded-xs border border-line bg-white p-1 text-xs text-slate-500; }
-    .si-strip figure.unused { @apply opacity-45; }
+    .si-strip figure.unused img { @apply opacity-40; }
+    .si-send { @apply text-xs; }
+    .si-send.on { @apply font-semibold; }
     .si-strip img { @apply h-24 w-24 object-contain; }
     .si-add { @apply self-stretch content-center; }
     .si-toolbar { @apply flex flex-wrap items-center gap-2 border-t border-line pt-3; }
