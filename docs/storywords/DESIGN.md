@@ -48,6 +48,21 @@ so that StoryImages can draw them and StoryPoint can make one slide per slot. Th
 slots, as `StoryKit\StoryWords\storyboard.md`; StoryWords does not produce or read it yet. This takes the place of the
 free list of scenes in phase W-B.
 
+## In the applications, not in scripts (the owner, 2026-12-05)
+
+Preparing the cast, writing the storyboard, drawing the scenes and building the presentation are **functions of the
+applications**. The first story was made with one-off programs kept outside the repository; they only show what the
+functions must do, and are not part of the product.
+
+| Step | Application | What the person does |
+|---|---|---|
+| 1 | StoryWords | Edits the storyboard: slots with setting, positions, goal, cast, objects, words, story text |
+| 2 | StoryImages | Opens the storyboard, sees one entry per slot, draws it with the references of its cast and of earlier slots, approves |
+| 3 | StoryPoint | Creates the presentation from the storyboard and the approved pictures; updating keeps the person's changes |
+
+The storyboard is one file that the three applications read, defined in a shared library. Before drawing several slots,
+the application says how many paid requests will be made and waits for a yes.
+
 ## Phases
 
 | Phase | Result |
