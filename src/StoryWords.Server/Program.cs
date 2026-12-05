@@ -1,10 +1,11 @@
 using System.Net;
+using StoryKit.Hosting;
 using StoryWords;
 using StoryWords.Server;
 using StoryWords.Server.Components;
 using StoryWords.UI;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = AsCommand.Builder(args);
 // Static files of the UI libraries are also needed when running the build output outside the Development environment.
 builder.WebHost.UseStaticWebAssets();
 
@@ -53,4 +54,4 @@ app.Logger.LogInformation("Ideas are kept in {Folder}", folder);
 var assistant = app.Services.GetRequiredService<IAssistant>();
 if (assistant.Unavailable is { } reason) app.Logger.LogInformation("{Reason}", reason);
 else app.Logger.LogInformation("The assistant uses the model {Model}", assistant.Name);
-app.Run();
+AsCommand.Run(app, args, 5220);

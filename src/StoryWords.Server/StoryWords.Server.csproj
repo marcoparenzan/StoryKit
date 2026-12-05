@@ -3,6 +3,17 @@
     <!-- The same local secrets as StoryPoint, so that the assistant is configured once. -->
     <UserSecretsId>storypoint-server</UserSecretsId>
   </PropertyGroup>
+  <!-- The command "storywords": see ops/InstallCommands.cs. -->
+  <PropertyGroup>
+    <PackAsTool>true</PackAsTool>
+    <IsPackable>true</IsPackable>
+    <ToolCommandName>storywords</ToolCommandName>
+    <PackageId>StoryWords.Tool</PackageId>
+    <Description>StoryWords: starts its local server and opens the browser.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/AsCommand.cs" Link="AsCommand.cs" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../StoryWords.UI/StoryWords.UI.csproj" />
     <ProjectReference Include="../StoryKit.AI.AgentFramework/StoryKit.AI.AgentFramework.csproj" />

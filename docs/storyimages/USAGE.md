@@ -1,5 +1,9 @@
 # StoryImages — Usage
 
+## Install the command
+
+`dotnet run --file ops/InstallCommands.cs -- storyimages` installs the command `storyimages`; see [installing the commands](../../USAGE.md#install-the-commands).
+
 ## Installation
 
 StoryImages is built and run from this repository. It needs the .NET 11 SDK; the first build also downloads the

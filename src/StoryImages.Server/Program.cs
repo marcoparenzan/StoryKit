@@ -1,10 +1,11 @@
 using System.Net;
+using StoryKit.Hosting;
 using StoryImages;
 using StoryImages.Server;
 using StoryImages.Server.Components;
 using StoryImages.UI;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = AsCommand.Builder(args);
 // Static files of the UI libraries are also needed when running the build output outside the Development environment.
 builder.WebHost.UseStaticWebAssets();
 
@@ -64,4 +65,4 @@ else app.Logger.LogInformation("The assistant uses the model {Model}", assistant
 var maker = app.Services.GetRequiredService<IImageMaker>();
 if (maker.Unavailable is { } blank) app.Logger.LogInformation("{Reason}", blank);
 else app.Logger.LogInformation("Pictures are made by the model {Model}", maker.Name);
-app.Run();
+AsCommand.Run(app, args, 5230);

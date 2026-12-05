@@ -1,10 +1,11 @@
 using System.Net;
+using StoryKit.Hosting;
 using Microsoft.AspNetCore.Components;
 using StoryPoint.Hosting;
 using StoryPoint.Server.Components;
 using StoryPoint.UI;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = AsCommand.Builder(args);
 // Static files of the UI library are also needed when running the build output outside the Development environment.
 builder.WebHost.UseStaticWebAssets();
 
@@ -45,7 +46,7 @@ app.MapRazorComponents<App>()
     .AddAdditionalAssemblies(typeof(EditorController).Assembly);
 
 StoryPointHost.Describe(app.Services, app.Configuration, app.Logger);
-app.Run();
+AsCommand.Run(app, args, 5210);
 
 static IResult Serve(string path, PageFiles files, HttpResponse response)
 {

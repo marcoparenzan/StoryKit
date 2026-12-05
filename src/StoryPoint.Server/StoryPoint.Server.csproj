@@ -2,6 +2,17 @@
   <PropertyGroup>
     <UserSecretsId>storypoint-server</UserSecretsId>
   </PropertyGroup>
+  <!-- The command "storypoint": see ops/InstallCommands.cs. -->
+  <PropertyGroup>
+    <PackAsTool>true</PackAsTool>
+    <IsPackable>true</IsPackable>
+    <ToolCommandName>storypoint</ToolCommandName>
+    <PackageId>StoryPoint.Tool</PackageId>
+    <Description>StoryPoint: starts its local server and opens the browser.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/AsCommand.cs" Link="AsCommand.cs" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../StoryPoint.Hosting/StoryPoint.Hosting.csproj" />
     <ProjectReference Include="../StoryPoint.ScriptWorker/StoryPoint.ScriptWorker.csproj" />

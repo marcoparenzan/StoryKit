@@ -1,5 +1,17 @@
 # StoryPoint — Usage
 
+## Install the commands
+
+```powershell
+dotnet run --file ops/InstallCommands.cs          # all three; run again to update
+```
+
+installs the global .NET tools `storypoint`, `storywords` and `storyimages`. Each starts its local server (ports 5210,
+5220, 5230) and opens the browser; Ctrl+C stops it. `--no-browser` and `--urls` are accepted, and settings can be given
+as arguments, for example `storywords --StoryWords:Folder=D:\Ideas`. Installed commands do not read user secrets: they
+find the services through `RALFAI_CONFIG_PATH` (see below) or environment variables.
+`dotnet run --file ops/InstallCommands.cs -- --uninstall` removes them.
+
 ## Installation
 
 1. Install the **.NET 11 SDK**. Nothing else is needed for the server host.
