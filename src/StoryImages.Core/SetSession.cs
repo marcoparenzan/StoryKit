@@ -1,6 +1,6 @@
 namespace StoryImages;
 
-public sealed record SetEntry(string Folder, string Name, int Pictures);
+public sealed record SetEntry(string Folder, string Name, int Pictures, ImmutableArray<string> Tags);
 
 /// <summary>A folder that holds image sets, one folder each.</summary>
 public sealed class ImageLibrary
@@ -17,9 +17,22 @@ public sealed class ImageLibrary
         {
             if (!File.Exists(Path.Combine(folder, SetFormat.FileName))) continue;
             var poses = Path.Combine(folder, "poses");
-            found.Add(new SetEntry(folder, Path.GetFileName(folder), Directory.Exists(poses) ? Directory.EnumerateFiles(poses, "*.png").Count() : 0));
+            found.Add(new SetEntry(folder, Path.GetFileName(folder), Directory.Exists(poses) ? Directory.EnumerateFiles(poses, "*.png").Count() : 0, TagsOf(folder)));
         }
         return found;
+    }
+
+    /// <summary>A set that cannot be read is still listed, without tags: opening it says why.</summary>
+    private static ImmutableArray<string> TagsOf(string folder)
+    {
+        try
+        {
+            return SetSession.Open(folder).Set.Tags;
+        }
+        catch (Exception e) when (e is DocumentFormatException or IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     /// <summary>A folder for a new set called so, not used yet.</summary>

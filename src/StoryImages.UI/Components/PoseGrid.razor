@@ -47,7 +47,46 @@
                 <input aria-label="Name of a new pose" placeholder="new pose" @bind="pose" @bind:event="oninput" />
                 <button type="submit">Add pose</button>
             </form>
+            <button type="button" aria-expanded="@(copying ? "true" : "false")" @onclick="ToggleCopy">Copy poses…</button>
         </div>
+        @if (copying)
+        {
+            var others = Images.Library.List().Where(e => !string.Equals(e.Folder, session.Folder, StringComparison.OrdinalIgnoreCase))
+                .Select(e => (e.Folder, e.Name, Poses: Images.PosesOf(e.Folder).Count)).Where(e => e.Poses > 0).ToList();
+            <section class="si-copy" aria-label="Copy poses">
+                @if (others.Count == 0)
+                {
+                    <p class="sp-hint">No other set lists any pose.</p>
+                }
+                else
+                {
+                    <label>From
+                        <select aria-label="Set to copy from" value="@from" @onchange="ChooseSource">
+                            <option value="">choose a set</option>
+                            @foreach (var other in others)
+                            {
+                                <option value="@other.Folder">@other.Name (@other.Poses)</option>
+                            }
+                        </select>
+                    </label>
+                }
+                @if (offered.Count > 0)
+                {
+                    <div class="sp-row">
+                        <button type="button" @onclick="() => chosen = [.. offered]">All</button>
+                        <button type="button" @onclick="() => chosen = []">None</button>
+                        <button type="button" class="primary" disabled="@(chosen.Count == 0)" @onclick="Copy">Copy @chosen.Count pose(s)</button>
+                    </div>
+                    <p class="sp-hint">Only the names and descriptions are copied. No picture is made until you press <strong>Generate…</strong> in the chat.</p>
+                    <div class="si-choices">
+                        @foreach (var name in offered)
+                        {
+                            <label @key="name"><input type="checkbox" checked="@chosen.Contains(name)" @onchange="() => Flip(name)" /> @name</label>
+                        }
+                    </div>
+                }
+            </section>
+        }
         <ul class="si-poses">
             @foreach (var name in set.Poses)
             {
@@ -94,6 +133,35 @@
     private string show = "all";
     private string pose = "";
     private int inputs;
+    private bool copying;
+    private string from = "";
+    private IReadOnlyList<string> offered = [];
+    private HashSet<string> chosen = [];
+
+    private void ToggleCopy()
+    {
+        copying = !copying;
+        Source("");
+    }
+
+    private void ChooseSource(ChangeEventArgs e) => Source((string?)e.Value ?? "");
+
+    private void Source(string folder)
+    {
+        from = folder;
+        offered = folder.Length > 0 ? Images.PosesOf(folder) : [];
+        chosen = [.. offered.Where(p => Images.Set?.Poses.Contains(p) != true)];
+    }
+
+    private void Flip(string name)
+    {
+        if (!chosen.Remove(name)) chosen.Add(name);
+    }
+
+    private void Copy()
+    {
+        if (Images.CopyPoses(from, chosen)) copying = false;
+    }
 
     private void AddPose()
     {

@@ -231,7 +231,7 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
             var session = SetSession.Create(Library.NewFolder(title), new ImageSet
             {
                 Name = title, Description = Names.Clean(description).Trim(), Style = set.Style, Rules = set.Rules,
-                Width = set.Width, Height = set.Height, Poses = set.Poses,
+                Width = set.Width, Height = set.Height, Poses = set.Poses, Tags = set.Tags,
             });
             var files = set.References.Where(r => r.Used && r.Role is ReferenceRole.Identity or ReferenceRole.Body or ReferenceRole.Style)
                 .Select(r => r.File).Take(3);
@@ -254,6 +254,9 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
         Width = Math.Clamp(width, Names.MinSide, Names.MaxSide), Height = Math.Clamp(height, Names.MinSide, Names.MaxSide),
     });
 
+    /// <param name="text">Tags separated by commas.</param>
+    public bool SetTags(string text) => Edit(set => set with { Tags = Names.Tags(text.Split(',')) });
+
     public bool SetSize(int width, int height) => Edit(set => set with
     {
         Width = Math.Clamp(width, Names.MinSide, Names.MaxSide), Height = Math.Clamp(height, Names.MinSide, Names.MaxSide),
@@ -264,6 +267,35 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
         var pose = Names.Slug(name);
         return pose.Length > 0 && Edit(set => set.Poses.Contains(pose) ? set : set with { Poses = set.Poses.Add(pose) });
     }
+
+    /// <summary>The poses listed by another set of the library, which is only read.</summary>
+    public IReadOnlyList<string> PosesOf(string folder)
+    {
+        IReadOnlyList<string> poses = [];
+        Try(() => poses = SetSession.Open(folder).Set.Poses);
+        return poses;
+    }
+
+    /// <summary>
+    /// Copies poses from another set: their names, not their pictures. Those without a picture here are also asked for in
+    /// the chat, with the words used there, so that they can be made one by one or all together.
+    /// </summary>
+    public bool CopyPoses(string folder, IReadOnlyCollection<string> poses) => Do(session =>
+    {
+        var source = SetSession.Open(folder).Set;
+        var set = session.Set;
+        var chosen = source.Poses.Where(poses.Contains).ToList();
+        if (chosen.Count == 0) return;
+        var requests = chosen.Where(p => set.Pictures.All(i => i.Pose != p))
+            .Select(p => new PictureRequest(Names.NewId("q"), p,
+                source.Chat.SelectMany(m => m.Requests).LastOrDefault(r => r.Pose == p)?.Description ?? "", set.Width, set.Height))
+            .ToImmutableArray();
+        var chat = requests.IsEmpty ? set.Chat : set.Chat.Add(new ChatMessage
+        {
+            Id = Names.NewId("m"), FromUser = true, Text = $"Poses copied from {source.Name}.", At = time.GetUtcNow(), Requests = requests,
+        });
+        session.Save(set with { Poses = [.. set.Poses.Union(chosen)], Chat = chat });
+    });
 
     /// <summary>Takes a pose off the list; only one without any picture.</summary>
     public bool RemovePose(string pose) =>

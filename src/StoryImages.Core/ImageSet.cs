@@ -11,6 +11,8 @@ public sealed record ImageSet
 {
     public string Name { get; init; } = "";
     public string Description { get; init; } = "";
+    /// <summary>What the set is, to find it in the library: "character", "background", "object" or any other word.</summary>
+    public ImmutableArray<string> Tags { get; init; } = [];
     /// <summary>The drawing technique, given with every picture.</summary>
     public string Style { get; init; } = "";
     /// <summary>What must always hold, such as "a discreet moustache".</summary>
@@ -99,6 +101,10 @@ public static class Names
         // Names Windows keeps for itself cannot name files.
         return slug.Length > 0 && !PackagePath.IsSafe(slug) ? slug + "-x" : slug;
     }
+
+    /// <summary>Tags as they are stored: one line each, lower case, without repetitions.</summary>
+    public static ImmutableArray<string> Tags(IEnumerable<string> tags) =>
+        [.. tags.Select(t => Line(t).ToLowerInvariant()).Where(t => t.Length > 0).Distinct()];
 
     public static string Line(string text) => Clean(text).Replace('\n', ' ').Replace('\t', ' ').Trim();
 

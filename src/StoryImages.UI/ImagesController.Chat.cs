@@ -38,6 +38,12 @@ public sealed partial class ImagesController
         }
     }
 
+    /// <summary>Makes an attached picture a reference of the set, and takes it off the message.</summary>
+    public void KeepAsReference(PendingFile file)
+    {
+        if (AddReference(file.Name, file.Bytes, ReferenceRole.Identity)) RemovePending(file);
+    }
+
     public void RemovePending(PendingFile file)
     {
         if (pending.Remove(file)) Notify();

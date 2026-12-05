@@ -35,6 +35,11 @@ money**; words and pictures are sent to the service.
 | Choose where the sets are | On the first page, write the full path, **Use this folder** |
 | Start from pictures you have | **From a folder…**: the full path, **Look**, tick the characters, choose the reference picture of each, **Create** |
 | Start empty | Write a name, **New set** |
+| Sort the sets | **Set…** → **Tags**, separated by commas; on the first page click a tag to list only those sets |
+| Paste a picture | **Ctrl+V** attaches the picture in the clipboard to the message |
+| Capture the screen | **Capture screen…**, choose a screen or window in the browser's list |
+| Keep an attached picture without sending it | **use as reference** beside its name |
+| Take the poses of another set | **Copy poses…**: names and descriptions are copied; they appear in the chat with **Generate…** |
 | Add reference pictures | **＋ Picture**, or **use as reference** under a picture attached in the chat |
 | Say what a picture is for | **Set…**: the role (identity, body, clothes, style, pose) and whether it is sent |
 | Describe the subject | **Set…**: description, drawing style, rules, size of new pictures |

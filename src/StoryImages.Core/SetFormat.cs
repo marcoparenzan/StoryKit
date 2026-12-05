@@ -14,6 +14,7 @@ public static class SetFormat
         .Add("formatVersion", Version)
         .Add("name", set.Name)
         .Add("description", Optional(set.Description))
+        .Add("tags", set.Tags.IsEmpty ? null : List(set.Tags, t => t))
         .Add("style", Optional(set.Style))
         .Add("rules", Optional(set.Rules))
         .Add("size", new Inline([set.Width, set.Height]))
@@ -60,6 +61,7 @@ public static class SetFormat
         {
             Name = m.String("name"),
             Description = m.String("description", ""),
+            Tags = Names.Tags(m.Items("tags").Select(n => MapReader.Text(n, "tag"))),
             Style = m.String("style", ""),
             Rules = m.String("rules", ""),
             Width = width, Height = height,

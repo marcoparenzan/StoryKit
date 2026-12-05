@@ -12,7 +12,8 @@
             @if (set.Chat.IsEmpty)
             {
                 <p class="sp-hint"><strong>1.</strong> On the left, check which pictures are <em>sent</em>. <strong>2.</strong> Below, say what you want. <strong>3.</strong> Press <strong>Generate…</strong> on the proposal.</p>
-                <p class="sp-hint">Messages and attached pictures go to the model service. A picture is made only when you confirm it.</p>
+                <p class="sp-hint">Paste a picture with <strong>Ctrl+V</strong>, or capture the screen.</p>
+                <p class="sp-hint">Messages, attached pictures and the references marked <em>sent</em> go to the model service. A picture is made only when you confirm it.</p>
             }
             @foreach (var message in set.Chat)
             {
@@ -82,14 +83,23 @@
                 <ul class="si-pending">
                     @foreach (var file in Images.Pending)
                     {
-                        <li>📎 @file.Name <button type="button" aria-label="@($"Remove {file.Name}")" @onclick="() => Images.RemovePending(file)">✕</button></li>
+                        <li @key="file">
+                            📎 @file.Name
+                            @if (Attachments.KindOf(file.Name) == AttachmentKind.Image)
+                            {
+                                <button type="button" title="Keep it as a picture of the subject, without sending a message"
+                                        @onclick="() => Images.KeepAsReference(file)">use as reference</button>
+                            }
+                            <button type="button" aria-label="@($"Remove {file.Name}")" @onclick="() => Images.RemovePending(file)">✕</button>
+                        </li>
                     }
                 </ul>
             }
             <textarea rows="3" aria-label="Message" data-composer placeholder="Describe… (Enter sends, Shift+Enter new line)"
                       @bind="Images.Draft" @bind:event="oninput"></textarea>
             <div class="sp-row">
-                <label class="sp-file">📎 Attach…<InputFile OnChange="Attach" multiple @key="inputs" /></label>
+                <label class="sp-file">📎 Attach…<InputFile OnChange="Attach" multiple data-attach @key="inputs" /></label>
+                <button type="button" data-capture title="Choose a screen or a window and attach a picture of it">Capture screen…</button>
                 <label>Size
                     <select aria-label="Size" value="@Preset(set)" @onchange="ChooseSize">
                         @foreach (var (label, width, height) in Sizes)

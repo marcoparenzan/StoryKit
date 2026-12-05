@@ -51,12 +51,23 @@
                 {
                     <p>No set yet. Start one, or use <strong>From a folder…</strong> on pictures you already have.</p>
                 }
+                @{ var tags = entries.SelectMany(e => e.Tags).Distinct().Order().ToList(); }
+                @if (tags.Count > 0)
+                {
+                    <div class="si-tags" role="group" aria-label="Show the sets with a tag">
+                        <button type="button" aria-pressed="@(tag is null ? "true" : "false")" @onclick="() => tag = null">all (@entries.Count)</button>
+                        @foreach (var each in tags)
+                        {
+                            <button type="button" @key="each" aria-pressed="@(tag == each ? "true" : "false")" @onclick="() => tag = each">@each (@entries.Count(e => e.Tags.Contains(each)))</button>
+                        }
+                    </div>
+                }
                 <ul class="sp-list">
-                    @foreach (var entry in entries)
+                    @foreach (var entry in entries.Where(e => tag is null || !tags.Contains(tag) || e.Tags.Contains(tag)))
                     {
                         <li @key="entry.Folder">
                             <button type="button" @onclick="() => Images.Open(entry.Folder)">
-                                <strong>@entry.Name</strong> <span>@entry.Pictures approved picture(s)</span>
+                                <strong>@entry.Name</strong> <small>@string.Join(" · ", entry.Tags)</small> <span>@entry.Pictures approved picture(s)</span>
                             </button>
                         </li>
                     }
@@ -131,6 +142,9 @@
 </div>
 
 @code {
+    /// <summary>The tag whose sets are listed; null lists all.</summary>
+    private string? tag;
+
     [Inject] private PictureStore Store { get; set; } = default!;
 
     private ElementReference root;

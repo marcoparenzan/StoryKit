@@ -76,6 +76,10 @@
     .si-request span, .si-request small { @apply text-faint text-xs; }
     .si-work { @apply flex items-center gap-2; }
     .si-work strong { @apply flex-1; }
+    .si-copy { @apply flex flex-col items-start gap-2 rounded-xs border border-line bg-white p-3; }
+    .si-choices { @apply grid max-h-64 w-full grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-x-3 gap-y-1 overflow-auto text-xs; }
+    .si-tags { @apply flex flex-wrap gap-1.5; }
+    .si-tags button[aria-pressed="true"] { @apply bg-slate-800 text-white; }
     .si-composer { @apply flex flex-col gap-2 border-t border-line bg-white px-3 py-2.5; }
     .si-composer textarea { @apply resize-y text-[14px]; }
     .si-composer .sp-row label:not(.sp-file) { @apply flex items-center gap-1.5 text-slate-500; }

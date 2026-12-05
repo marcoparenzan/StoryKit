@@ -35,6 +35,36 @@ public class ControllerTests
     }
 
     [Fact]
+    public void Poses_are_copied_from_another_set_and_asked_for_in_the_chat()
+    {
+        var images = WithReference(out _, out var maker);
+        Assert.True(images.AddPose("waves"), images.Message);
+        Assert.True(images.AddPose("sits"), images.Message);
+        var source = images.Session!.Folder;
+        var before = File.ReadAllText(Path.Combine(source, "set.yaml"));
+        Assert.True(images.NewSet("Piero"), images.Message);
+        Assert.True(images.AddPose("sits"), images.Message);
+
+        Assert.Equal(["waves", "sits"], images.PosesOf(source));
+        Assert.True(images.CopyPoses(source, ["waves", "sits"]), images.Message);
+
+        Assert.Equal(["sits", "waves"], images.Set!.Poses);
+        Assert.Equal(["waves", "sits"], images.Set.Chat.Single().Requests.Select(r => r.Pose));
+        Assert.Equal(before, File.ReadAllText(Path.Combine(source, "set.yaml")));
+        Assert.Empty(maker.Requests);
+    }
+
+    [Fact]
+    public void Tags_are_stored_with_the_set_and_listed_in_the_library()
+    {
+        var images = WithReference(out _, out _);
+
+        Assert.True(images.SetTags(" Character, speaker,character, "), images.Message);
+
+        Assert.Equal(["character", "speaker"], images.Library.List().Single().Tags);
+    }
+
+    [Fact]
     public void Nothing_is_made_inside_the_source_folder()
     {
         var source = Support.Source();

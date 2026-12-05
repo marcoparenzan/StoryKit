@@ -15,6 +15,7 @@ library/                         the folder of the sets
 |---|---|
 | `format`, `formatVersion` | `storyimages`, `1` |
 | `name`, `description`, `style`, `rules` | The subject and how it is drawn |
+| `tags` | Optional. Lower case words to find the set: `character`, `background`, `object` or any other |
 | `size` | `[width, height]` of new pictures, 64 to 4096 |
 | `poses` | Names of the wanted poses: lower case words joined by hyphens |
 | `references` | `id`, `file`, `role` (identity, body, clothes, style, pose), `used` |
