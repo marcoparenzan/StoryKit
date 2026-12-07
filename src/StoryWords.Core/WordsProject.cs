@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace StoryWords;
 
@@ -59,8 +60,73 @@ public sealed record WordsProject
         ],
     };
 
-    public WordsProject Add(Node node) =>
-        Find(node.Id) is null && (node.Parent is null || Find(node.Parent) is not null) ? this with { Nodes = Nodes.Add(node) } : this;
+    /// <summary>The nodes under one, or all of them, in the order of the tree, with how deep each lies.</summary>
+    public IEnumerable<(Node Node, int Depth)> Branch(string? id)
+    {
+        IEnumerable<(Node, int)> Walk(string? parent, int depth)
+        {
+            foreach (var node in Children(parent))
+            {
+                yield return (node, depth);
+                // A tree read from a file has no loop; the limit only keeps the walk bounded.
+                if (depth < 32)
+                    foreach (var below in Walk(node.Id, depth + 1)) yield return below;
+            }
+        }
+        return Walk(id, 0);
+    }
+
+    /// <summary>The titles from the top down to the node.</summary>
+    public string PathOf(string id)
+    {
+        var titles = new List<string>();
+        for (var node = Find(id); node is not null && titles.Count < 32; node = Find(node.Parent)) titles.Insert(0, node.Title);
+        return string.Join(" / ", titles);
+    }
+
+    // Before a brother when one is named, else last.
+    private ImmutableArray<Node> Put(ImmutableArray<Node> nodes, Node node, string? before) =>
+        before is not null && nodes.FirstOrDefault(n => n.Id == before && n.Parent == node.Parent) is { } brother
+            ? nodes.Insert(nodes.IndexOf(brother), node)
+            : nodes.Add(node);
+
+    /// <param name="before">The brother it goes before; last when null or not a brother.</param>
+    public WordsProject Add(Node node, string? before = null) =>
+        Find(node.Id) is null && (node.Parent is null || Find(node.Parent) is not null)
+            ? this with { Nodes = Put(Nodes, node, before) }
+            : this;
+
+    /// <summary>Copies a node with what it holds. The conversations are not copied.</summary>
+    /// <param name="newId">The id of the copy; those below get it followed by a number.</param>
+    public WordsProject Copy(string id, string newId, string? parent, string? before = null)
+    {
+        if (Find(id) is not { } node || Find(newId) is not null || (parent is not null && Find(parent) is null)) return this;
+        var below = Branch(id).Select(b => b.Node).ToList();
+        var ids = below.Select((n, i) => (n.Id, New: $"{newId}-{i + 1}")).ToDictionary(x => x.Id, x => x.New);
+        ids[id] = newId;
+        var nodes = Put(Nodes, node with { Id = newId, Parent = parent }, before);
+        return this with { Nodes = nodes.AddRange(below.Select(n => n with { Id = ids[n.Id], Parent = ids[n.Parent!] })) };
+    }
+
+    /// <summary>
+    /// Replaces a word or a passage in the titles and texts, as written and only where it is not part of a longer word.
+    /// </summary>
+    /// <param name="under">Only in this node and below it; everywhere when null.</param>
+    public WordsProject ReplaceWords(string find, string replacement, string? under = null)
+    {
+        if (find.Length == 0) return this;
+        var pattern = (char.IsLetterOrDigit(find[0]) ? @"(?<![\p{L}\p{N}])" : "") + Regex.Escape(find)
+            + (char.IsLetterOrDigit(find[^1]) ? @"(?![\p{L}\p{N}])" : "");
+        string In(string value) => Regex.Replace(value, pattern, _ => replacement, RegexOptions.CultureInvariant);
+        return this with
+        {
+            Nodes =
+            [
+                .. Nodes.Select(n => under is not null && !Within(n.Id, under) ? n
+                    : n with { Title = Line(In(n.Title)) is { Length: > 0 } title ? title : n.Title, Text = Clean(In(n.Text)).Trim() }),
+            ],
+        };
+    }
 
     public WordsProject Change(string id, Func<Node, Node> change) =>
         this with { Nodes = [.. Nodes.Select(n => n.Id == id ? change(n) with { Id = n.Id, Parent = n.Parent } : n)] };
@@ -73,11 +139,14 @@ public sealed record WordsProject
         return false;
     }
 
-    /// <summary>Puts a node, with what it holds, last under another; unchanged when that would make a loop.</summary>
-    public WordsProject Move(string id, string? parent)
+    /// <summary>
+    /// Puts a node, with what it holds, under another; unchanged when that would make a loop.
+    /// </summary>
+    /// <param name="before">The brother it goes before; last when null or not a brother.</param>
+    public WordsProject Move(string id, string? parent, string? before = null)
     {
-        if (Find(id) is not { } node || (parent is not null && (Find(parent) is null || Within(parent, id)))) return this;
-        return this with { Nodes = Nodes.Remove(node).Add(node with { Parent = parent }) };
+        if (Find(id) is not { } node || before == id || (parent is not null && (Find(parent) is null || Within(parent, id)))) return this;
+        return this with { Nodes = Put(Nodes.Remove(node), node with { Parent = parent }, before) };
     }
 
     /// <summary>Moves a node before or after its brother.</summary>
@@ -147,7 +216,8 @@ public sealed record WordsProject
             m.Done();
             if (project.Nodes.Select(n => n.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != project.Nodes.Length)
                 throw m.Fail("Two objects have the same id.");
-            if (project.Nodes.Any(n => !PackagePath.IsSafe(n.Id) || n.Id.Contains('/'))) throw m.Fail("An id cannot name a file.");
+            if (project.Nodes.Any(n => !PackagePath.IsSafe(n.Id) || n.Id.Contains('/') || n.Id == WordsSession.ProjectChat))
+                throw m.Fail("An id cannot name a file.");
             // Every node must reach the top: no missing parent and no loop.
             var reached = new HashSet<string>(StringComparer.Ordinal);
             void Walk(string? parent)

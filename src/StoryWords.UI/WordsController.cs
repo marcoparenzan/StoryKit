@@ -2,6 +2,22 @@ namespace StoryWords.UI;
 
 public sealed record PendingFile(string Name, byte[] Bytes);
 
+/// <summary>What one chat of the window holds: the messages shown and what is being written.</summary>
+public sealed class Conversation
+{
+    internal readonly List<PendingFile> Files = [];
+
+    public ImmutableArray<Message> Chat { get; internal set; } = [];
+    public string Draft { get; set; } = "";
+    public IReadOnlyList<PendingFile> Pending => Files;
+
+    internal void Forget()
+    {
+        Draft = "";
+        Files.Clear();
+    }
+}
+
 /// <summary>
 /// The state and the actions of one window of StoryWords, independent of the browser. Every change is saved at once;
 /// changes of the tree can be undone while the window is open.
@@ -14,7 +30,6 @@ public sealed partial class WordsController(string home, WordsAssistant assistan
 
     private readonly TimeProvider time = time ?? TimeProvider.System;
     private readonly List<WordsProject> earlier = [];
-    private readonly List<PendingFile> pending = [];
     private CancellationTokenSource? asking;
     private string? taken;
 
@@ -25,15 +40,25 @@ public sealed partial class WordsController(string home, WordsAssistant assistan
     /// <summary>The object shown and talked about.</summary>
     public string? Current { get; private set; }
     public Node? CurrentNode => Project?.Find(Current);
-    public ImmutableArray<Message> Chat { get; private set; } = [];
+    /// <summary>The chat about the open object.</summary>
+    public Conversation ObjectTalk { get; } = new();
+    /// <summary>The assistant at the side, about the whole project.</summary>
+    public Conversation ProjectTalk { get; } = new();
 
-    public string Draft { get; set; } = "";
-    public IReadOnlyList<PendingFile> Pending => pending;
+    // The chat about the open object.
+    public ImmutableArray<Message> Chat => ObjectTalk.Chat;
+    public string Draft { get => ObjectTalk.Draft; set => ObjectTalk.Draft = value; }
+    public IReadOnlyList<PendingFile> Pending => ObjectTalk.Pending;
+
     public bool Asking => asking is not null;
+    /// <summary>The chat that is being answered.</summary>
+    public Conversation? Answering { get; private set; }
     public string Streamed { get; private set; } = "";
     public string? AssistantUnavailable => assistant.Unavailable;
     public string AssistantName => assistant.Name;
-    public bool CanSend => CurrentNode is not null && !Asking && (Draft.Trim().Length > 0 || pending.Count > 0);
+    public bool CanSend => CanSendIn(ObjectTalk);
+    public bool CanSendIn(Conversation talk) => (talk == ProjectTalk ? Project is not null : CurrentNode is not null) && !Asking
+        && (talk.Draft.Trim().Length > 0 || talk.Files.Count > 0);
     public bool CanUndo => earlier.Count > 0;
 
     public string? Message { get; private set; }
@@ -95,6 +120,7 @@ public sealed partial class WordsController(string home, WordsAssistant assistan
         Close();
         Session = session;
         locks?.TryHold(this, session.Folder);
+        Try(() => ProjectTalk.Chat = session.Chat(WordsSession.ProjectChat));
         Select(session.Project.Nodes.FirstOrDefault()?.Id);
     }
 
@@ -104,8 +130,10 @@ public sealed partial class WordsController(string home, WordsAssistant assistan
         asking = null;
         Session = null;
         locks?.Release(this);
-        (Current, Chat, Draft, Streamed, Message, MessageIsError) = (null, [], "", "", null, false);
-        pending.Clear();
+        (Current, Streamed, Answering, Message, MessageIsError) = (null, "", null, null, false);
+        (ObjectTalk.Chat, ProjectTalk.Chat) = ([], []);
+        ObjectTalk.Forget();
+        ProjectTalk.Forget();
         earlier.Clear();
         Notify();
     }
@@ -130,14 +158,10 @@ public sealed partial class WordsController(string home, WordsAssistant assistan
 
     public void Select(string? id)
     {
-        if (id != Current)
-        {
-            Draft = "";
-            pending.Clear();
-        }
+        if (id != Current) ObjectTalk.Forget();
         Current = Project?.Find(id)?.Id;
-        Chat = [];
-        if (Current is { } node) Try(() => Chat = Session!.Chat(node));
+        ObjectTalk.Chat = [];
+        if (Current is { } node) Try(() => ObjectTalk.Chat = Session!.Chat(node));
         Notify();
     }
 
@@ -181,59 +205,71 @@ public sealed partial class WordsController(string home, WordsAssistant assistan
 
     // ───── the chat ─────
 
-    public void Attach(string name, byte[] bytes)
+    public void Attach(string name, byte[] bytes, Conversation? talk = null)
     {
+        talk ??= ObjectTalk;
         if (bytes.Length > Attachments.MaxBytes) Report($"'{name}' is too large.", error: true);
-        else if (pending.Count >= MaxPendingFiles) Report($"At most {MaxPendingFiles} files with one message.", error: true);
+        else if (talk.Files.Count >= MaxPendingFiles) Report($"At most {MaxPendingFiles} files with one message.", error: true);
         else
         {
-            pending.Add(new PendingFile(WordsProject.Line(Path.GetFileName(name)), bytes));
+            talk.Files.Add(new PendingFile(WordsProject.Line(Path.GetFileName(name)), bytes));
             Notify();
         }
     }
 
-    public void RemovePending(PendingFile file)
+    public void RemovePending(PendingFile file, Conversation? talk = null)
     {
-        if (pending.Remove(file)) Notify();
+        if ((talk ?? ObjectTalk).Files.Remove(file)) Notify();
     }
 
-    /// <summary>Sends the message about the current object. Without an assistant it is kept as a note.</summary>
-    public async Task SendAsync()
+    /// <summary>
+    /// Sends the message written in a chat: that about the open object, or the assistant at the side. Without a model
+    /// it is kept as a note.
+    /// </summary>
+    public async Task SendAsync(Conversation? talk = null)
     {
-        if (!CanSend || Session is not { } session || Current is not { } node) return;
+        talk ??= ObjectTalk;
+        var whole = talk == ProjectTalk;
+        if (!CanSendIn(talk) || Session is not { } session) return;
+        var node = whole ? WordsSession.ProjectChat : Current!;
+        // The chat of the object may be showing another one by the time the answer arrives.
+        void Show()
+        {
+            if (whole || Current == node) talk.Chat = session.Chat(node);
+        }
         var sent = Try(() =>
         {
-            var files = pending.Select(f => session.Put(f.Name, f.Bytes)).ToImmutableArray();
-            session.Add(node, new Message(WordsProject.NewId(), true, time.GetUtcNow(), WordsProject.Clean(Draft).Trim()) { Files = files });
-            Chat = session.Chat(node);
+            var files = talk.Files.Select(f => session.Put(f.Name, f.Bytes)).ToImmutableArray();
+            session.Add(node, new Message(WordsProject.NewId(), true, time.GetUtcNow(), WordsProject.Clean(talk.Draft).Trim()) { Files = files });
+            Show();
         });
         if (!sent) return;
-        Draft = "";
-        pending.Clear();
+        talk.Forget();
         if (assistant.Unavailable is { } reason)
         {
             Report($"Kept as a note. {reason}");
             return;
         }
         var cancellation = new CancellationTokenSource();
-        asking = cancellation;
-        Streamed = "";
+        (asking, Answering, Streamed) = (cancellation, talk, "");
         Notify();
         try
         {
-            var answer = await assistant.AskAsync(session.Project, node, Chat, session.Content, session.Chat, arrived =>
-            {
-                if (!ReferenceEquals(asking, cancellation) || arrived is not ReplyText words) return;
-                Streamed += words.Added;
-                Progressed?.Invoke();
-            }, cancellation.Token);
+            var answer = await assistant.AskAsync(session.Project, (whole ? Current : node) ?? "", session.Chat(node), session.Content,
+                session.Chat, arrived =>
+                {
+                    if (!ReferenceEquals(asking, cancellation) || arrived is not ReplyText words) return;
+                    Streamed += words.Added;
+                    Progressed?.Invoke();
+                }, cancellation.Token, whole);
             if (!ReferenceEquals(session, Session)) return;
             if (answer.Steps.Count > 0)
             {
                 session.Remember(time.GetUtcNow());
                 Edit(p => answer.Steps.Aggregate(p, (project, step) => step.Apply(project)));
             }
-            var said = answer.Text.Length > 0 ? answer.Text : answer.Steps.Count > 0 ? "Done." : "";
+            if (answer.Open is { } shown && session.Project.Find(shown) is not null) Select(shown);
+            var said = answer.Text.Length > 0 ? answer.Text : answer.Steps.Count > 0 || answer.Open is not null ? "Done." : "";
             if (said.Length == 0)
             {
                 Report("The assistant gave an empty answer.", error: true);
@@ -243,7 +279,7 @@ public sealed partial class WordsController(string home, WordsAssistant assistan
             {
                 Changes = [.. answer.Steps.Select(s => s.Said)],
             });
-            if (Current == node) Chat = session.Chat(node);
+            Show();
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -252,13 +288,11 @@ public sealed partial class WordsController(string home, WordsAssistant assistan
         // A provider can fail in many ways; none of them may end the window.
         catch (Exception e)
         {
-            var text = e.Message.ReplaceLineEndings(" ");
-            if (ReferenceEquals(session, Session))
-                Report($"The assistant could not answer. {(text.Length > 300 ? text[..300] + "…" : text)}", error: true);
+            if (ReferenceEquals(session, Session)) Report($"The assistant could not answer. {Short(e)}", error: true);
         }
         finally
         {
-            if (ReferenceEquals(asking, cancellation)) (asking, Streamed) = (null, "");
+            if (ReferenceEquals(asking, cancellation)) (asking, Answering, Streamed) = (null, null, "");
             Notify();
         }
     }

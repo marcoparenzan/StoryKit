@@ -4,6 +4,7 @@
 XmasStory2026/
 ├─ words.yaml          every object, UTF-8
 ├─ chat/<id>.yaml      the conversation of each object
+├─ chat/_project.yaml  the conversation of the assistant at the side
 ├─ files/              attached files
 └─ .storywords/history copies taken before the chat changes the tree
 ```

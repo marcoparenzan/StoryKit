@@ -244,3 +244,4 @@
 - Title and closing slides have no picture.
 - A picture of a scene can show a character twice, or an extra that looks like one: draw it again saying so.
 - Earlier pictures of a scene are not kept, only what Undo can bring back.
+- Bringing a story again does not follow a new order of its scenes: slides already there stay where they are.

@@ -51,6 +51,11 @@
     .sw-title { @apply flex-1 truncate; }
     .sw-icon { @apply flex-none text-xs; }
 
+    /* ───── assistant at the side ───── */
+    .sw-assistant { @apply flex min-h-0 w-[360px] flex-none flex-col border-l border-line bg-slate-50 max-[1100px]:w-[290px]; }
+    .sw-assistant > header { @apply flex items-baseline gap-2 border-b border-line bg-white px-3 py-2; }
+    .sw-assistant > header small { @apply text-faint; }
+
     /* ───── object above, chat below ───── */
     .sw-main { @apply flex min-h-0 min-w-0 flex-1 flex-col; }
     .sw-object { @apply flex min-h-0 flex-1 flex-col gap-2 border-b-2 border-line bg-white p-3; }

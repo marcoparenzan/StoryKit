@@ -19,6 +19,8 @@ public sealed class ProjectChangedException(string folder)
 public sealed class WordsSession
 {
     public const long MaxFileBytes = 20 * 1024 * 1024;
+    /// <summary>The name of the conversation about the whole project, beside those of the objects.</summary>
+    public const string ProjectChat = "_project";
     private string? stored;
 
     private WordsSession(string folder) => Folder = folder;

@@ -36,7 +36,7 @@ public sealed partial class WordsController
                 if (!SetText(scene.Id, SceneText.WithTold(session.Project.Find(scene.Id)!.Text, text))) break;
                 session.Add(scene.Id, new Message(WordsProject.NewId(), true, time.GetUtcNow(), "Tell the scene."));
                 session.Add(scene.Id, new Message(WordsProject.NewId(), false, time.GetUtcNow(), text) { Changes = [$"told “{scene.Title}”"] });
-                if (Current == scene.Id) Chat = session.Chat(scene.Id);
+                if (Current == scene.Id) ObjectTalk.Chat = session.Chat(scene.Id);
                 told++;
             }
             Report($"{told} scene(s) told.");

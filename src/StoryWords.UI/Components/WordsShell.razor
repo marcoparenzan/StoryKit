@@ -15,6 +15,8 @@
             <span class="sp-spacer"></span>
             <strong>@project.Name</strong>
             <span class="sp-spacer"></span>
+            <button type="button" aria-pressed="@(assistant ? "true" : "false")" title="The assistant at the side, about the whole project"
+                    @onclick="() => assistant = !assistant">✦ Assistant</button>
         }
     </header>
 
@@ -52,6 +54,13 @@
                 <ObjectPane Revision="++revision" />
                 <ChatPane Revision="++revision" />
             </main>
+            @if (assistant)
+            {
+                <aside class="sw-assistant" aria-label="Assistant">
+                    <header><strong>Assistant</strong><small>whole project</small></header>
+                    <ChatPane Side="true" Revision="++revision" />
+                </aside>
+            }
         </div>
     }
 
@@ -69,6 +78,7 @@
     private IJSObjectReference? binding;
     private readonly Tree.Drag dragged = new();
     private string name = "";
+    private bool assistant = true;
     private int revision;
 
     protected override void OnInitialized()
