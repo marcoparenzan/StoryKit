@@ -3,7 +3,7 @@ namespace StoryImages.UI;
 /// <summary>The tree of the items: adding, naming, moving and removing them.</summary>
 public sealed partial class ImagesController
 {
-    public static readonly IReadOnlyList<string> Kinds = ["personaggio", "sfondo", "oggetto", "altro"];
+    public static readonly IReadOnlyList<string> Kinds = ["personaggio", "sfondo", "oggetto", StoryScenes.Kind, "altro"];
 
     /// <summary>The kind of an item: the first of its tags that is one; "altro" when none is.</summary>
     public static string KindOf(IEnumerable<string> tags) => tags.FirstOrDefault(Kinds.Contains) ?? "altro";

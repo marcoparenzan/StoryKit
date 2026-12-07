@@ -24,31 +24,37 @@ public sealed partial class EditorController
         var words = WordsProject.Read(File.ReadAllText(Path.Combine(folder, WordsProject.FileName)));
         var (command, result) = FromWords.Bring(Session.Story, words);
         if (!Execute("From StoryWords", command)) return false;
-        Report($"{result.Added} slide(s) added, {result.Updated} brought up to date."
+        var drawn = "";
+        // The story says where its pictures are, or there is only one place: they come with it.
+        var projects = PictureProjects();
+        if ((projects.FirstOrDefault(p => Path.GetFileName(p) == words.PictureProject) ?? (projects is [var only] ? only : null)) is { } pictures)
+        {
+            var (batch, filled) = FromImages.Fill(Session, FromImages.Match(Session.Story, FromImages.Read(pictures)));
+            if (filled.Placed > 0 && Execute(batch)) drawn = $" {filled.Placed} picture(s) placed.";
+        }
+        Report($"{result.Added} slide(s) added, {result.Updated} brought up to date.{drawn}"
             + (result.Gone > 0 ? $" {result.Gone} slide(s) have no scene any more and were left." : "") + " Save it to keep it.");
         return true;
     });
 
-    /// <summary>What a project has for each slide, to be looked at and corrected before filling.</summary>
-    public (IReadOnlyList<Drawing> All, IReadOnlyList<SlidePictures> Slides) ProposePictures(string folder)
+    /// <summary>The illustration a project has for each slide of a scene, to be looked at before placing.</summary>
+    public IReadOnlyList<SlidePicture> ScenePictures(string folder)
     {
-        IReadOnlyList<Drawing> all = [];
-        IReadOnlyList<SlidePictures> slides = [];
+        IReadOnlyList<SlidePicture> slides = [];
         Reading(() =>
         {
-            all = FromImages.Read(folder);
-            slides = FromImages.Propose(Session.Story, all);
+            slides = FromImages.Match(Session.Story, FromImages.Read(folder));
             return true;
         });
-        return (all, slides);
+        return slides;
     }
 
-    public bool FillPictures(IReadOnlyList<Drawing> all, IReadOnlyList<SlidePictures> chosen) => Reading(() =>
+    public bool FillPictures(IReadOnlyList<SlidePicture> chosen) => Reading(() =>
     {
-        var (batch, result) = FromImages.Fill(Session, all, chosen);
+        var (batch, result) = FromImages.Fill(Session, chosen);
         if (!Execute(batch)) return false;
-        Report($"{result.Placed} picture(s) on {result.Slides} slide(s)."
-            + (result.Missing.IsEmpty ? "" : $" No picture yet for: {string.Join(", ", result.Missing)}."));
+        Report($"{result.Placed} picture(s) placed."
+            + (result.Missing.IsEmpty ? "" : $" Not drawn yet: {string.Join(", ", result.Missing)}."));
         return true;
     });
 

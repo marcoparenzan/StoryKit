@@ -25,23 +25,6 @@ public static class FromWords
     private const string TitleSlide = Prefix + "title";
     private const string EndSlide = Prefix + "end";
 
-    /// <summary>The scenes, in the order of the tree.</summary>
-    public static IReadOnlyList<Node> Scenes(WordsProject words)
-    {
-        var found = new List<Node>();
-        void Walk(string? parent, int depth)
-        {
-            foreach (var node in words.Children(parent))
-            {
-                if (node.Kind == NodeKind.Scene && node.Id != "scenes" && words.Children(node.Id).All(c => c.Kind != NodeKind.Scene))
-                    found.Add(node);
-                if (depth < 32) Walk(node.Id, depth + 1);
-            }
-        }
-        Walk(null, 0);
-        return found;
-    }
-
     // The settings that are not inside another one name the parts of the story, such as the two worlds.
     private static List<string> Worlds(WordsProject words) =>
     [
@@ -60,7 +43,7 @@ public static class FromWords
 
     public static (ICommand Command, Brought Result) Bring(Story story, WordsProject words)
     {
-        var scenes = Scenes(words);
+        var scenes = SceneText.ScenesOf(words);
         if (scenes.Count == 0) throw new CommandException("The story has no scene.");
         var known = story.Slides.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         var added = scenes.Count(s => !known.Contains(Prefix + s.Id));
@@ -104,7 +87,7 @@ public static class FromWords
             world = worlds.Select(w => (Name: w, At: text.Setting.IndexOf(w, StringComparison.OrdinalIgnoreCase)))
                 .Where(w => w.At >= 0).OrderBy(w => w.At).Select(w => w.Name).FirstOrDefault() ?? world;
             var id = Prefix + scene.Id;
-            var line = text.Line.Length > 0 ? text.Line : scene.Title;
+            var line = text.Told.Length > 0 ? text.Told.ReplaceLineEndings(" ") : text.Line.Length > 0 ? text.Line : scene.Title;
             var description = text.Rest.Length > 0 ? RichText.Plain(text.Rest) : null;
             var notes = text.Action.Length > 0 ? RichText.Plain(text.Action) : null;
             var (at, index) = Find(id);
@@ -160,7 +143,10 @@ public static class FromWords
         var index = objects.ToList().FindIndex(o => o.Id == made.Id);
         if (index < 0) return objects.Add(made);
         if (objects[index] is not TextObject old || old.Body.PlainText == made.Body.PlainText) return objects;
-        return objects.SetItem(index, old with { Body = made.Body });
+        // A box the person did not move takes the height of the new words.
+        var untouched = made.Semantics?.Role == "caption" && old.Frame.X == made.Frame.X && old.Frame.Width == made.Frame.Width
+            && Math.Abs(old.Frame.Bottom - made.Frame.Bottom) < 0.5;
+        return objects.SetItem(index, old with { Body = made.Body, Frame = untouched ? made.Frame : old.Frame });
     }
 
     private static RichText Centered(string text) => new()
@@ -168,14 +154,25 @@ public static class FromWords
         Paragraphs = [new Paragraph { Align = TextAlign.Center, Runs = [new Run { Text = text }] }],
     };
 
+    // A sentence is written large; a scene as told, smaller, in a box as high as its lines need.
+    private static Rect CaptionFrame(Size size, string text)
+    {
+        var letter = CaptionLetter(size, text);
+        var lines = Math.Max(1, Math.Ceiling(text.Length * letter * 0.52 / (size.Width * 0.88)));
+        var height = Math.Min(size.Height * 0.45, Math.Max(size.Height * 0.17, lines * letter * 1.3 + letter * 1.2));
+        return new Rect(size.Width * 0.04, size.Height * 0.97 - height, size.Width * 0.92, height);
+    }
+
+    private static double CaptionLetter(Size size, string text) => Math.Round(size.Height * (text.Length > 160 ? 0.035 : 0.043));
+
     private static TextObject Caption(string slide, Size size, string text) => new()
     {
         Id = slide + "-line",
-        Name = "Line for the audience",
-        Frame = new Rect(size.Width * 0.04, size.Height * 0.80, size.Width * 0.92, size.Height * 0.17),
+        Name = "Words of the scene",
+        Frame = CaptionFrame(size, text),
         Body = Centered(text),
         VerticalAlign = VerticalAlign.Middle,
-        Props = new TextProps { Size = Math.Round(size.Height * 0.043), Color = "#FFFFFF" },
+        Props = new TextProps { Size = CaptionLetter(size, text), Color = "#FFFFFF" },
         Paint = new Paint { Fill = "#000000B8", CornerRadius = 10 },
         Semantics = new Semantics { Role = "caption" },
     };

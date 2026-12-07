@@ -239,6 +239,6 @@
 - `PySharp.CodeSharp` cannot cancel a running script and has no separate error stream.
 - PySharp scripts can load .NET assemblies through `clr`: isolation must be at process or OS level.
 
-- From a story: the scene lines are recognised by their names (Italian or English), and the background of a scene by
-  the scene numbers written in its description. Other wordings are matched by hand in the dialog.
-- A plain background is made transparent from the edges: areas of it enclosed by the drawing stay.
+- From a story: the scene lines are recognised by their names, in Italian or English.
+- The box of a long text is sized by an estimate of its lines: check the slides with much text.
+- Title and closing slides have no picture.

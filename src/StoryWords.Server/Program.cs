@@ -25,10 +25,19 @@ builder.Services.AddSingleton<DocumentLocks>();
 var test = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("StoryWords:TestAssistant");
 builder.Services.AddSingleton<IAssistant>(_ => test ? new TestAssistant() : FoundryAssistant.Create(builder.Configuration, "StoryWords"));
 builder.Services.AddSingleton<WordsAssistant>();
+// The pictures of the scenes are kept in a project of StoryImages and made by its image model.
+var pictures = builder.Configuration["StoryImages:Library"] is { Length: > 0 } library
+    ? library
+    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "StoryImages");
+if (!test) builder.Services.AddSingleton<IImageMaker>(_ => FoundryImageMaker.Create(builder.Configuration));
 // One controller per window.
 builder.Services.AddScoped(provider =>
 {
-    var controller = new WordsController(folder, provider.GetRequiredService<WordsAssistant>(), provider.GetRequiredService<DocumentLocks>());
+    var controller = new WordsController(folder, provider.GetRequiredService<WordsAssistant>(), provider.GetRequiredService<DocumentLocks>())
+    {
+        PicturesHome = pictures,
+        Painter = provider.GetService<IImageMaker>(),
+    };
     if (project is { Length: > 0 }) controller.Open(Path.Combine(folder, project));
     return controller;
 });

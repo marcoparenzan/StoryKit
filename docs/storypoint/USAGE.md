@@ -169,24 +169,17 @@ The words of a rule are only a note for now: what is applied is the list of plac
 
 ## From a story and its pictures
 
-A presentation can be made from a [StoryWords](../storywords/USAGE.md) story and filled with the pictures of a
-[StoryImages](../storyimages/USAGE.md) project. Neither project is changed.
+The story is written, told and drawn in [StoryWords](../storywords/USAGE.md#telling-and-drawing-the-scenes); StoryPoint
+lays it out. Neither project is changed.
 
-| Step | Do |
-|---|---|
-| 1. Slides and texts | File: **From StoryWords…**, choose the story |
-| 2. Pictures | File: **From StoryImages…**, choose the project, correct the matching, **Place the pictures** |
+File: **From StoryWords…** and choose the story. It makes one slide for each scene, with a title slide and a closing
+one, in a section for each top setting (such as the two worlds of a story). The words of a scene as told are on the
+slide (else its `Frase per il pubblico`), `Azione` goes to the notes, the other lines to the description of the slide.
+The picture of each drawn scene covers the slide, behind the words.
 
-**Step 1** makes one slide for each scene, with a title slide and a closing one, in a section for each top setting
-(such as the two worlds of a story). The scene lines `Ambientazione`, `Presenti`, `Oggetti` go to the description of
-the slide, `Azione` to the notes, and `Frase per il pubblico` is the text on the slide. Doing it again updates those
-texts and leaves everything else; slides of scenes that are gone are left and counted.
-
-**Step 2** proposes for each slide a background (the one whose description says it is for that scene number), the
-characters named in `Presenti` (a group stands for its members) and the objects named in `Oggetti`. The approved
-picture of an item is used, else its latest candidate. Backgrounds are cut to the shape of the slide; the plain
-background of the other pictures becomes transparent. Doing it again replaces only the pictures placed this way and
-keeps their places.
+Do it again after changing the story or drawing more: texts and pictures are brought up to date and everything else
+stays, also the places you gave to them. Slides of scenes that are gone are left and counted. **From StoryImages…**
+places only the pictures, from a project you choose.
 
 The projects are looked for where the other applications keep them: the settings `StoryWords:Folder` and
 `StoryImages:Library` (default `%USERPROFILE%\StoryWords` and `%USERPROFILE%\StoryImages`).

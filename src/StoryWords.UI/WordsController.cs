@@ -6,7 +6,7 @@ public sealed record PendingFile(string Name, byte[] Bytes);
 /// The state and the actions of one window of StoryWords, independent of the browser. Every change is saved at once;
 /// changes of the tree can be undone while the window is open.
 /// </summary>
-public sealed class WordsController(string home, WordsAssistant assistant, DocumentLocks? locks = null, TimeProvider? time = null)
+public sealed partial class WordsController(string home, WordsAssistant assistant, DocumentLocks? locks = null, TimeProvider? time = null)
     : IDisposable, IDocumentOwner
 {
     public const int MaxPendingFiles = 6;
@@ -101,6 +101,7 @@ public sealed class WordsController(string home, WordsAssistant assistant, Docum
     public void Close()
     {
         asking?.Cancel();
+        drawing?.Cancel();
         asking = null;
         Session = null;
         locks?.Release(this);
@@ -146,7 +147,7 @@ public sealed class WordsController(string home, WordsAssistant assistant, Docum
         if (Session is not { } session) return false;
         var before = session.Project;
         var next = change(before);
-        if (next.Nodes.SequenceEqual(before.Nodes) && next.Name == before.Name) return false;
+        if (next.Nodes.SequenceEqual(before.Nodes) && next.Name == before.Name && next.PictureProject == before.PictureProject) return false;
         if (!Try(() => session.Save(next))) return false;
         earlier.Add(before);
         if (earlier.Count > MaxUndo) earlier.RemoveAt(0);
@@ -268,6 +269,7 @@ public sealed class WordsController(string home, WordsAssistant assistant, Docum
     public void Dispose()
     {
         asking?.Cancel();
+        drawing?.Cancel();
         locks?.Release(this);
     }
 }

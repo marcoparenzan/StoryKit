@@ -60,7 +60,7 @@ public sealed partial class ImagesController
     }
 
     // A description of an item may list several views or states; the base picture is only the first of them.
-    private static string BaseDescription(ImmutableArray<string> tags) => KindOf(tags) switch
+    private static string BaseDescription(ImmutableArray<string> tags) => KindOf(tags) == StoryScenes.Kind ? "" : KindOf(tags) switch
     {
         "personaggio" => "Standing, whole figure, seen from the front, relaxed and cheerful.",
         "sfondo" => "The whole setting in one wide view, as its main backdrop, with no people in it.",

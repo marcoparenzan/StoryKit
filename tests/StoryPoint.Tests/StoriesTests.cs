@@ -28,38 +28,33 @@ public sealed class StoriesTests : IDisposable
         ],
     };
 
-    // A drawing on a light background, as the pictures of figures are.
-    private static byte[] Drawn()
+    private static byte[] Drawn(SkiaSharp.SKColor color)
     {
-        using var bitmap = new SkiaSharp.SKBitmap(40, 40);
-        using (var canvas = new SkiaSharp.SKCanvas(bitmap))
-        {
-            canvas.Clear(new SkiaSharp.SKColor(247, 247, 247));
-            using var paint = new SkiaSharp.SKPaint { Color = SkiaSharp.SKColors.DarkRed, IsAntialias = false };
-            canvas.DrawRect(10, 5, 10, 30, paint);
-        }
+        using var bitmap = new SkiaSharp.SKBitmap(96, 64);
+        using (var canvas = new SkiaSharp.SKCanvas(bitmap)) canvas.Clear(color);
         using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
         return data.ToArray();
     }
 
+    // Two friends, one of whom has no picture yet, and a lamp.
     private string Pictures()
     {
         var project = Path.Combine(folder, "pictures");
         StoryImages.StoryProject.Open(project);
-        void Item(string id, string name, string kind, string parent, string description, bool drawn)
+        void Item(string id, string name, string kind, string parent, bool drawn)
         {
             var session = SetSession.Create(Path.Combine(project, StoryImages.StoryProject.Resources, id),
-                new ImageSet { Name = name, Tags = [kind], Parent = parent, Description = description });
-            if (drawn) session.AddCandidate("base", Drawn(), 64, 64, "", null, DateTimeOffset.UnixEpoch);
+                new ImageSet { Name = name, Tags = [kind], Parent = parent });
+            if (drawn) session.AddCandidate("base", Drawn(SkiaSharp.SKColors.DarkRed), 96, 64, "", null, DateTimeOffset.UnixEpoch);
         }
-        Item("friends", "Friends", "personaggio", "", "", false);
-        Item("ann", "Ann", "personaggio", "friends", "", true);
-        Item("bob", "Bob", "personaggio", "friends", "", false);
-        Item("lamp", "Lamp", "oggetto", "", "", true);
-        Item("square", "Square", "sfondo", "", "Uso: scene 01–02.", true);
-        Item("shop", "Shop", "sfondo", "", "Backdrop for scena 02.", true);
+        Item("friends", "Friends", "personaggio", "", false);
+        Item("ann", "Ann", "personaggio", "friends", true);
+        Item("bob", "Bob", "personaggio", "friends", false);
+        Item("lamp", "Lamp", "oggetto", "", true);
         return project;
     }
+
+    private static SetSession Open(string project, string id) => SetSession.Open(Path.Combine(project, StoryImages.StoryProject.Resources, id));
 
     [Fact]
     public void A_story_becomes_slides_and_bringing_it_again_changes_only_its_words()
@@ -89,36 +84,59 @@ public sealed class StoriesTests : IDisposable
     }
 
     [Fact]
-    public void Pictures_are_matched_with_the_scenes_placed_and_replaced_where_they_are()
+    public void Scenes_are_made_things_to_draw_with_the_pictures_of_who_is_in_them()
+    {
+        var project = Pictures();
+
+        var first = StoryScenes.Bring(project, Words());
+
+        Assert.Equal((2, 0), (first.Added, first.Updated));
+        Assert.Equal(["Bob"], first.Without);
+        var two = Open(project, "scene-n-two").Set;
+        Assert.Equal(("02 · Gift", first.Group, 1536, 1024), (two.Name, two.Parent, two.Width, two.Height));
+        Assert.Contains("Azione: A gift.", two.Description);
+        Assert.Equal(["ann.png", "lamp.png"], two.References.Select(r => Path.GetFileName(r.File)));
+        // The lamp of the first scene is only part of its background.
+        Assert.Equal(["ann.png"], Open(project, "scene-n-one").Set.References.Select(r => Path.GetFileName(r.File)));
+
+        var prompt = SetAssistant.Prompt(two, new PictureRequest("q", "base", "", 1536, 1024), [.. two.References.Select(r => (r.File, (ReferenceRole?)r.Role))]);
+        Assert.Contains("Reference picture 2: Lamp.", prompt);
+        Assert.Contains("Azione: A gift.", prompt);
+
+        var again = StoryScenes.Bring(project, Words("«A new line.»"));
+
+        Assert.Equal((0, 1), (again.Added, again.Updated));
+        Assert.Contains("«A new line.»", Open(project, "scene-n-one").Set.Description);
+    }
+
+    [Fact]
+    public void The_picture_of_a_scene_goes_behind_the_words_of_its_slide_and_is_replaced_where_it_is()
     {
         var session = DocumentSession.New();
         Assert.True(session.Execute(new("From StoryWords", [FromWords.Bring(session.Story, Words()).Command])).Success);
-        var all = FromImages.Read(Pictures());
+        var project = Pictures();
+        StoryScenes.Bring(project, Words());
+        Open(project, "scene-n-two").AddCandidate("base", Drawn(SkiaSharp.SKColors.Navy), 96, 64, "", null, DateTimeOffset.UnixEpoch);
 
-        var proposed = FromImages.Propose(session.Story, all);
-
-        Assert.Equal(["square", "shop"], proposed.Select(p => p.Background));
-        Assert.Equal(["ann", "bob"], proposed[0].Figures);
-        Assert.Equal(["ann", "bob", "lamp"], proposed[1].Figures);
-
-        var (batch, filled) = FromImages.Fill(session, all, proposed);
+        var matched = FromImages.Match(session.Story, FromImages.Read(project));
+        var (batch, filled) = FromImages.Fill(session, matched);
         Assert.True(session.Execute(batch).Success);
 
-        Assert.Equal(5, filled.Placed);
-        Assert.Equal(["Bob"], filled.Missing);
+        Assert.Equal(1, filled.Placed);
+        Assert.Equal(["01 · Start"], filled.Missing);
         var objects = session.Story.FindSlide("words-n-two")!.Objects;
-        Assert.Equal(["Shop", "Ann", "Lamp", "Line for the audience"], objects.Select(o => o.Name));
+        Assert.Equal(["02 · Gift", "Words of the scene"], objects.Select(o => o.Name));
         Assert.Equal(new Rect(0, 0, 960, 540), objects[0].Frame);
-        // The light background is gone and the figure is as narrow as what is drawn.
-        Assert.Equal(3, Math.Round(objects[1].Frame.Height / objects[1].Frame.Width));
 
-        var moved = objects[1] with { Frame = new Rect(5, 6, 30, 90) };
-        Assert.True(session.Execute(new("Move", [new Rewrite(s => s.ReplaceSlide("words-n-two", x => x with { Objects = x.Objects.SetItem(1, moved) }))])).Success);
-        var (again, _) = FromImages.Fill(session, all, proposed);
+        var moved = objects[0] with { Frame = new Rect(5, 6, 300, 200) };
+        Assert.True(session.Execute(new("Move", [new Rewrite(s => s.ReplaceSlide("words-n-two", x => x with { Objects = x.Objects.SetItem(0, moved) }))])).Success);
+        Open(project, "scene-n-two").AddCandidate("base", Drawn(SkiaSharp.SKColors.Green), 96, 64, "", null, DateTimeOffset.UnixEpoch.AddDays(1));
+        var (again, _) = FromImages.Fill(session, FromImages.Match(session.Story, FromImages.Read(project)));
         Assert.True(session.Execute(again).Success);
 
         var after = session.Story.FindSlide("words-n-two")!.Objects;
-        Assert.Equal(4, after.Length);
-        Assert.Equal((moved.Id, new Rect(5, 6, 30, 90)), (after[1].Id, after[1].Frame));
+        Assert.Equal(2, after.Length);
+        Assert.Equal((moved.Id, new Rect(5, 6, 300, 200)), (after[0].Id, after[0].Frame));
+        Assert.NotEqual(((ImageObject)moved).Resource, ((ImageObject)after[0]).Resource);
     }
 }

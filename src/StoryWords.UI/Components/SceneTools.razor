@@ -1,0 +1,68 @@
+@* Telling and drawing: for one scene, or for all those held by the object shown. *@
+@inject WordsController Words
+
+@{ var scenes = Words.ScenesAt(Node.Id); }
+@if (scenes.Count > 0)
+{
+    var one = scenes.Count == 1 && scenes[0].Id == Node.Id;
+    var untold = scenes.Where(s => SceneText.Read(s.Text).Told.Length == 0).ToList();
+    var undrawn = scenes.Where(s => Words.PictureFile(s.Id) is null).ToList();
+    var projects = Words.PictureProjects();
+
+    <div class="sw-scene">
+        @if (one)
+        {
+            <button type="button" class="primary" disabled="@Words.Asking" title="Write how the scene is told, with its characters" @onclick="() => Words.TellAsync(scenes)">📖 Tell the scene</button>
+            <button type="button" class="primary" disabled="@(Words.Drawing || Words.PictureProject.Length == 0)" title="One paid request to the image model" @onclick="DrawOne">🎨 @(undrawn.Count == 0 ? "Draw it again" : "Draw the scene")</button>
+            <input class="sw-wanted" aria-label="What should be in the picture" placeholder="What should be different (optional)" @bind="wanted" />
+        }
+        else
+        {
+            <button type="button" disabled="@(Words.Asking || untold.Count == 0)" @onclick="() => Words.TellAsync(untold)">📖 Tell the @untold.Count untold scene(s)</button>
+            <button type="button" disabled="@(Words.Drawing || undrawn.Count == 0 || Words.PictureProject.Length == 0)" title="One paid request to the image model for each" @onclick="() => Words.DrawAsync(undrawn)">🎨 Draw the @undrawn.Count missing picture(s)</button>
+        }
+        <span class="sp-spacer"></span>
+        <label>Pictures in
+            <select aria-label="Project of pictures" value="@Words.PictureProject" @onchange="e => Words.SetPictureProject((string)e.Value!)">
+                <option value="">choose a project of StoryImages</option>
+                @foreach (var project in projects)
+                {
+                    <option value="@project">@project</option>
+                }
+            </select>
+        </label>
+    </div>
+}
+
+@if (Words.Drawing || Words.Telling)
+{
+    <Modal Title="@(Words.Telling ? "Telling the story" : $"Drawing with {Words.PainterName}")" Close="@(() => { })">
+        <ChildContent>
+            <p class="sw-working"><span class="sp-spinner" aria-hidden="true"></span> <strong>@Words.Work.Title</strong> — @Words.Work.Current of @Words.Work.Total</p>
+        </ChildContent>
+        <Buttons>
+            <button type="button" @onclick="Stop">Stop</button>
+        </Buttons>
+    </Modal>
+}
+
+@code {
+    [Parameter, EditorRequired] public Node Node { get; set; } = default!;
+    /// <summary>Changes at every render of the window, so that this is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private string wanted = "";
+
+    private async Task DrawOne()
+    {
+        var asked = wanted;
+        wanted = "";
+        await Words.DrawAsync(Words.ScenesAt(Node.Id), asked);
+    }
+
+    private void Stop()
+    {
+        if (Words.Telling) Words.Stop();
+        else Words.StopDrawing();
+    }
+}

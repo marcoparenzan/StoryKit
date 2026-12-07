@@ -56,7 +56,12 @@
     .sw-object { @apply flex min-h-0 flex-1 flex-col gap-2 border-b-2 border-line bg-white p-3; }
     .sw-object > header { @apply flex items-center gap-1.5; }
     .sw-object-title { @apply min-w-0 flex-1 py-1 text-[16px] font-semibold; }
-    .sw-object textarea { @apply min-h-0 flex-1 resize-none text-[14px] leading-relaxed; }
+    .sw-object textarea { @apply min-h-0 min-w-0 flex-1 resize-none text-[14px] leading-relaxed; }
+    .sw-scene { @apply flex flex-wrap items-center gap-1.5; }
+    .sw-wanted { @apply w-[280px] max-[1100px]:w-[180px]; }
+    .sw-content { @apply flex min-h-0 flex-1 gap-3; }
+    .sw-picture { @apply max-h-full w-1/2 flex-none self-start rounded-xs border border-line object-contain; }
+    .sw-working { @apply flex items-center gap-2; }
     .sw-chat { @apply flex min-h-0 flex-1 flex-col; }
     .sw-log { @apply flex flex-1 flex-col gap-3 overflow-auto p-3; }
     .sw-message { @apply flex w-full max-w-[860px] flex-none flex-col gap-1.5 self-center rounded-xs border border-line bg-white px-3.5 py-2; }

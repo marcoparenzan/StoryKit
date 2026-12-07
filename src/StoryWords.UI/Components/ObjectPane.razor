@@ -18,8 +18,15 @@
             <button type="button" title="Later among its brothers" aria-label="Move down" @onclick="() => Words.Shift(node.Id, 1)">↓</button>
             <button type="button" title="Remove it with what it holds; Undo brings it back" aria-label="Remove" @onclick="() => Words.Remove(node.Id)">🗑</button>
         </header>
-        <textarea @key="node.Id" aria-label="Text" value="@node.Text" @onchange="e => Words.SetText(node.Id, (string)e.Value!)"
-                  placeholder="Describe it here, or in the chat below."></textarea>
+        <SceneTools @key="@($"tools-{node.Id}")" Node="node" Revision="Revision" />
+        <div class="sw-content">
+            <textarea @key="node.Id" aria-label="Text" value="@node.Text" @onchange="e => Words.SetText(node.Id, (string)e.Value!)"
+                      placeholder="Describe it here, or in the chat below."></textarea>
+            @if (node.Kind == NodeKind.Scene && Words.PictureUrl(node.Id) is { } picture)
+            {
+                <img class="sw-picture" src="@picture" alt="@($"The picture of {node.Title}")" />
+            }
+        </div>
     }
     else
     {
