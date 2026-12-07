@@ -4,12 +4,16 @@ using StoryPoint.AI;
 
 namespace StoryPoint.UI;
 
+/// <summary>A file attached in the chat. Like the conversation, it is kept while the window is open.</summary>
+public sealed record ChatFile(string Name, ImmutableArray<byte> Bytes);
+
 /// <summary>A message shown in the chat. The history belongs to the window, not to the document.</summary>
 public sealed record ChatEntry(bool FromUser, string Text)
 {
     /// <summary>The changes that were applied because of this answer.</summary>
     public IReadOnlyList<string> Actions { get; init; } = [];
     public bool Failed { get; init; }
+    public ImmutableArray<ChatFile> Files { get; init; } = [];
     public bool OfferPdf { get; init; }
     public bool OfferPowerPoint { get; init; }
     /// <summary>Pictures the assistant proposes and that have not been drawn yet.</summary>
@@ -30,6 +34,29 @@ public sealed partial class EditorController
 
     private readonly List<ChatEntry> chat = [];
     private CancellationTokenSource? asking;
+    private readonly List<ChatFile> attached = [];
+    /// <summary>How many files, the latest ones, go with a message.</summary>
+    public const int MaxChatFiles = 6;
+
+    /// <summary>The files that will go with the next message.</summary>
+    public IReadOnlyList<ChatFile> Attached => attached;
+    public bool CanAsk => !AssistantBusy && AssistantUnavailable is null && (ChatDraft.Trim().Length > 0 || attached.Count > 0);
+
+    public void AttachToChat(string name, byte[] bytes)
+    {
+        name = Path.GetFileName(name);
+        if (bytes.Length > Attachments.MaxBytes) Report($"'{name}' is larger than {Attachments.MaxBytes / 1024 / 1024} MB.", error: true);
+        else if (Attachments.Content(name, bytes) is null)
+            Report($"'{name}' cannot be read by the assistant: attach pictures, PDF, text, Word or PowerPoint files.", error: true);
+        else if (attached.Count >= MaxChatFiles) Report($"At most {MaxChatFiles} files with one message.", error: true);
+        else attached.Add(new ChatFile(name, [.. bytes]));
+        Notify();
+    }
+
+    public void RemoveAttached(ChatFile file)
+    {
+        if (attached.Remove(file)) Notify();
+    }
 
     public IReadOnlyList<ChatEntry> Chat => chat;
     public bool AssistantBusy => asking is not null;
@@ -58,7 +85,8 @@ public sealed partial class EditorController
     public async Task AskAsync(string message)
     {
         message = message.Trim();
-        if (message.Length == 0 || AssistantBusy || AssistantUnavailable is not null) return;
+        if ((message.Length == 0 && attached.Count == 0) || AssistantBusy || AssistantUnavailable is not null) return;
+        if (message.Length == 0) message = "Look at the attached files.";
         if (message.Length > MessageLimit)
         {
             Report("The message is too long.", error: true);
@@ -68,7 +96,13 @@ public sealed partial class EditorController
         var session = Session;
         var context = new AssistantContext(Mode.ToString().ToLowerInvariant(), HasSlide ? Slide.Id : null, [.. selection], [.. slideSelection]);
         var history = chat.Where(e => !e.Failed).Select(e => new ChatTurn(e.FromUser, e.Text)).ToList();
-        chat.Add(new ChatEntry(true, message));
+        // The model keeps nothing between messages: what was attached before goes again, the latest files first to stay.
+        var files = chat.Where(e => !e.Failed).SelectMany(e => e.Files).Concat(attached).TakeLast(MaxChatFiles).ToList();
+        chat.Add(new ChatEntry(true, message) { Files = [.. attached] });
+        attached.Clear();
+        var sent = files.Count == 0 ? message
+            : $"{message}\n[Files with this message, in order: {string.Join(", ", files.Select(f => f.Name))}]";
+        var contents = files.Select(f => Attachments.Content(f.Name, f.Bytes.ToArray())!).ToImmutableArray();
         using var cancellation = asking = new CancellationTokenSource();
         AssistantActivity = "Thinking";
         (AssistantSteps, AssistantDraftText, askedAt) = ([], "", Stopwatch.GetTimestamp());
@@ -76,7 +110,7 @@ public sealed partial class EditorController
         try
         {
             var (story, version) = (session.Story, session.Version);
-            var result = await assistant!.RunAsync(story, version, context, history, message, step =>
+            var result = await assistant!.RunAsync(story, version, context, history, sent, step =>
             {
                 if (!ReferenceEquals(asking, cancellation)) return;
                 // A tool takes no time: after it the model thinks again.
@@ -86,7 +120,7 @@ public sealed partial class EditorController
             }, cancellation.Token, arrived =>
             {
                 if (ReferenceEquals(asking, cancellation)) Show(arrived);
-            });
+            }, contents);
             // Another document was opened meanwhile: the answer is about one that is gone.
             if (!ReferenceEquals(session, Session)) return;
 
@@ -154,6 +188,7 @@ public sealed partial class EditorController
     public void ClearChat()
     {
         chat.Clear();
+        attached.Clear();
         Notify();
     }
 

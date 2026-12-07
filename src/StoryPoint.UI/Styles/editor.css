@@ -179,6 +179,9 @@
     .sp-quick { @apply flex flex-wrap gap-1 px-3 pt-1.5; }
     .sp-chat-input { @apply flex items-end gap-1.5 px-3 pt-2 pb-3; }
     .sp-chat-input textarea { @apply flex-1 resize-y; }
+    .sp-chat-files { @apply flex flex-wrap gap-1.5 px-3 pt-2; }
+    .sp-chat-files li { @apply flex items-center gap-1.5 rounded-xs border border-line bg-white px-2 py-0.5 text-xs; }
+    .sp-chat-files li button { @apply border-0 bg-transparent px-0.5; }
     .sp-listening { @apply px-3 py-1; }
     .sp-listening span { @apply text-red-600; }
     button.sp-microphone.on, button.sp-microphone.on:hover:not(:disabled) { @apply border-red-600 bg-red-600 text-white; }

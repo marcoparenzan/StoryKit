@@ -4,7 +4,7 @@
 <Modal Title="From StoryWords" Close="Close">
     <ChildContent>
         @{ var projects = Editor.WordsProjects(); }
-        <p class="sp-hint">One slide for each scene, with the sentence for the audience on it and the action in the notes. Doing it again updates those texts and leaves the rest.</p>
+        <p class="sp-hint">One slide for each scene, with the scene as told on it (or its sentence for the audience) and the action in the notes. Doing it again updates those texts and leaves the rest.</p>
         @if (projects.Count == 0)
         {
             <p class="sp-hint">No story was found. The folder of the stories is the setting <code>StoryWords:Folder</code>.</p>

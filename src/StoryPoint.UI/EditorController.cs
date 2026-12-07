@@ -109,6 +109,7 @@ public sealed partial class EditorController
         asking?.Cancel();
         asking = null;
         chat.Clear();
+        attached.Clear();
         drawing?.Cancel();
         drawing = null;
         AbandonListening();

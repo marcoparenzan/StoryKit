@@ -327,6 +327,9 @@ native format remains the complete one: do not expect a document to survive expo
 Open **✦ Assistant**. Write what you want; Enter sends, Shift+Enter starts a new line.
 
 - It knows the view, the current slide, the selection and the page layout.
+- **📎** attaches pictures, PDF, text, Word and PowerPoint files (up to 6, 20 MB each): they are sent to the model
+  service with the message, and again with the following ones until **Clear**. They are material to read: the
+  assistant cannot put an attached picture on a slide. Like the conversation, they are not saved.
 - It can read and search the document; add, change, arrange and delete slides, sections and objects; set meanings,
   descriptions, notes, rules, styles and the page layout; and offer the PDF as a download button.
 - Everything one answer changes is applied together when it finishes, as **one undo step** (also from the chat).

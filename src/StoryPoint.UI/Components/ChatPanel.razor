@@ -27,6 +27,10 @@
         {
             <div class="sp-message-bubble @(entry.FromUser ? "user" : "") @(entry.Failed ? "failed" : "")">
                 <div class="sp-message-text">@entry.Text</div>
+                @foreach (var file in entry.Files)
+                {
+                    <small>📎 @file.Name</small>
+                }
                 @if (entry.Actions.Count > 0)
                 {
                     <details>
@@ -158,14 +162,24 @@
         {
             <p class="sp-listening sp-message error" role="alert">@speechError</p>
         }
+        @if (Editor.Attached.Count > 0)
+        {
+            <ul class="sp-chat-files" aria-label="Attached files">
+                @foreach (var file in Editor.Attached)
+                {
+                    <li>📎 @file.Name <button type="button" aria-label="@($"Remove {file.Name}")" @onclick="() => Editor.RemoveAttached(file)">✕</button></li>
+                }
+            </ul>
+        }
         <div class="sp-chat-input">
             <textarea rows="3" aria-label="Message to the assistant" placeholder="Ask for a change… (Enter sends, Shift+Enter new line)"
                       @bind="Editor.ChatDraft" @bind:event="oninput"></textarea>
+            <label class="sp-file" title="Attach pictures or documents: they are sent to the model with the message">📎<InputFile OnChange="Attach" multiple aria-label="Attach files" @key="inputs" /></label>
             <button type="button" class="sp-microphone @(Editor.IsListening ? "on" : "")" aria-pressed="@(Editor.IsListening ? "true" : "false")"
                     aria-label="@(Editor.IsListening ? "Stop listening" : "Speak")"
                     title="@(Editor.SpeechUnavailable ?? (Editor.IsListening ? "Stop listening" : $"Speak ({Editor.SpeechLanguage}). Your voice is sent to the speech service; the words appear here and are not sent to the assistant until you press Send."))"
                     disabled="@(Editor.SpeechUnavailable is not null || Editor.SpeechBusy || toggling)" @onclick="ToggleMicrophone">@(Editor.IsListening ? "■" : "🎤")</button>
-            <button type="button" class="primary" data-send disabled="@(Editor.AssistantBusy || string.IsNullOrWhiteSpace(Editor.ChatDraft))" @onclick="Send">Send</button>
+            <button type="button" class="primary" data-send disabled="@(!Editor.CanAsk)" @onclick="Send">Send</button>
         </div>
     }
 </aside>
@@ -220,12 +234,34 @@
 
     private async Task Send()
     {
-        if (Editor.AssistantBusy || string.IsNullOrWhiteSpace(Editor.ChatDraft)) return;
+        if (!Editor.CanAsk) return;
         // The words still being recognized belong to the message.
         await StopSpeaking();
         var text = Editor.ChatDraft;
         Editor.ChatDraft = "";
         await Run(() => Editor.AskAsync(text));
+    }
+
+    private int inputs;
+
+    private async Task Attach(InputFileChangeEventArgs e)
+    {
+        foreach (var file in e.GetMultipleFiles(Math.Max(1, e.FileCount)))
+        {
+            try
+            {
+                using var stream = file.OpenReadStream(Attachments.MaxBytes);
+                using var memory = new MemoryStream();
+                await stream.CopyToAsync(memory);
+                Editor.AttachToChat(file.Name, memory.ToArray());
+            }
+            catch (IOException)
+            {
+                Editor.Report($"'{file.Name}' is too large or could not be read.", error: true);
+            }
+        }
+        // A new box, so that the same file can be chosen again.
+        inputs++;
     }
 
     // ───── pictures ─────
