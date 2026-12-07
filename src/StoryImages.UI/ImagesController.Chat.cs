@@ -100,11 +100,17 @@ public sealed partial class ImagesController
             if (!ReferenceEquals(session, Session)) return;
             var text = answer.Text;
             if (text.Length == 0 && (answer.Requests.Count > 0 || answer.Similar.Count > 0 || answer.Poses.Count > 0)) text = "Here is what I propose.";
+            var removing = answer.RemovedPoses.Count > 0 || answer.RemovedReferences.Count > 0;
+            if (text.Length == 0 && removing) text = "Done.";
             if (text.Length == 0)
             {
                 Report("The assistant gave an empty answer.", error: true);
                 return;
             }
+            // What is taken off goes first, so that a pose asked for again in the same answer stays.
+            if (answer.RemovedPoses.Count > 0 && RemovePoses(answer.RemovedPoses) is var gone and > 0) text += $"\n[Poses removed: {gone}]";
+            if (answer.RemovedReferences.Count > 0 && RemoveReferences(answer.RemovedReferences) is var taken and > 0)
+                text += $"\n[References removed: {taken}]";
             if (answer.Poses.Count > 0) text += $"\n[Poses added: {string.Join(", ", answer.Poses)}]";
             var reply = new ChatMessage
             {

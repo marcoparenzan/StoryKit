@@ -7,7 +7,21 @@
     {
         var set = session.Set;
         <section class="si-references" aria-label="References" data-paste-zone>
-            <h3>References</h3>
+            <div class="sp-row">
+                <h3>References</h3>
+                @if (set.References.Length > 1)
+                {
+                    @if (sure == "references")
+                    {
+                        <button type="button" class="primary" @onclick="() => { Images.RemoveReferences([.. set.References.Select(r => r.Id)]); sure = null; }">Remove all @set.References.Length references</button>
+                        <button type="button" @onclick="() => sure = null">Keep them</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="si-drop" title="Take every reference off; the files stay" @onclick='() => sure = "references"'>Remove all…</button>
+                    }
+                }
+            </div>
             <div class="si-strip">
                 @foreach (var reference in set.References)
                 {
@@ -64,6 +78,18 @@
             </form>
             <button type="button" aria-expanded="@(copying ? "true" : "false")" @onclick="ToggleCopy">Copy poses…</button>
             <button type="button" title="Sprite sheets of the approved pictures" @onclick="() => Images.MakeSpriteSheets()">Sprite sheets</button>
+            @if (!set.Poses.IsEmpty)
+            {
+                @if (sure == "poses")
+                {
+                    <button type="button" class="primary" @onclick="() => { Images.RemovePoses([.. set.Poses]); sure = null; }">Remove all @set.Poses.Length poses</button>
+                    <button type="button" @onclick="() => sure = null">Keep them</button>
+                }
+                else
+                {
+                    <button type="button" title="Take every pose off; the pictures are put aside" @onclick='() => sure = "poses"'>Remove all…</button>
+                }
+            }
         </div>
         @if (copying)
         {
@@ -150,6 +176,8 @@
     private string pose = "";
     private int inputs;
     private bool copying;
+    /// <summary>What waits to be confirmed before it is removed.</summary>
+    private string? sure;
     private string from = "";
     private IReadOnlyList<string> offered = [];
     private HashSet<string> chosen = [];

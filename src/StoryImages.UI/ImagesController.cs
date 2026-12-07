@@ -248,9 +248,31 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
         session.Save(set with { Poses = [.. set.Poses.Union(chosen)], Chat = chat });
     });
 
-    /// <summary>Takes a pose off the list; only one without any picture.</summary>
-    public bool RemovePose(string pose) =>
-        Set?.Pictures.Any(p => p.Pose == pose) == false && Edit(set => set with { Poses = set.Poses.Remove(pose) });
+    /// <summary>Takes poses off the open item, with their pictures, which are kept aside.</summary>
+    /// <returns>How many were taken off.</returns>
+    public int RemovePoses(IReadOnlyCollection<string> poses)
+    {
+        var count = 0;
+        Do(s => count = s.RemovePoses(poses).Count);
+        if (count > 0) (Selected, About) = (null, About is { } about && poses.Contains(about) ? null : About);
+        Notify();
+        return count;
+    }
+
+    /// <summary>Takes reference pictures off the open item; their files stay in the folder.</summary>
+    /// <returns>How many were taken off.</returns>
+    public int RemoveReferences(IReadOnlyCollection<string> ids)
+    {
+        var count = 0;
+        Do(s =>
+        {
+            count = s.Set.References.Count(r => ids.Contains(r.Id));
+            if (count == 0) return;
+            StoryProject.Keep(s.Project, "before-removing-references");
+            s.Save(s.Set with { References = s.Set.References.RemoveAll(r => ids.Contains(r.Id)) });
+        });
+        return count;
+    }
 
     public bool AddReference(string name, byte[] bytes, ReferenceRole role) => Do(session =>
     {

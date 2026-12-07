@@ -249,5 +249,26 @@ public sealed class SetSession
         Save(Set with { Pictures = Set.Pictures.Replace(picture, picture with { State = PictureState.Candidate, File = file }) });
     }
 
+    /// <summary>
+    /// Takes poses off the item with their pictures, which are moved aside, and with the requests not yet made. A copy
+    /// of the project is kept first.
+    /// </summary>
+    /// <returns>The poses taken off.</returns>
+    public IReadOnlyList<string> RemovePoses(IReadOnlyCollection<string> poses)
+    {
+        var gone = Set.Poses.Concat(Set.Pictures.Select(p => p.Pose)).Distinct().Where(poses.Contains).ToList();
+        if (gone.Count == 0) return [];
+        StoryProject.Keep(Project, "before-removing-poses");
+        foreach (var picture in Set.Pictures.Where(p => gone.Contains(p.Pose) && File.Exists(PathOf(p.File))))
+            Move(picture.File, $"{Aside}/removed", picture.Pose);
+        Save(Set with
+        {
+            Poses = Set.Poses.RemoveAll(gone.Contains),
+            Pictures = Set.Pictures.RemoveAll(p => gone.Contains(p.Pose)),
+            Chat = [.. Set.Chat.Select(m => m with { Requests = m.Requests.RemoveAll(r => !r.Done && gone.Contains(r.Pose)) })],
+        });
+        return gone;
+    }
+
     private Picture Find(string id) => Set.Pictures.FirstOrDefault(p => p.Id == id) ?? throw new IOException("The picture is not in the set.");
 }

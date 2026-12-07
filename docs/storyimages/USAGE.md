@@ -53,6 +53,8 @@ The order of work: a project, its style, the items, their poses, the sprite shee
 | Revise one pose | In it, **Discuss in chat**: the chat is about that pose and sends its picture |
 | Make the sprite sheets | **Sprite sheets** in an item, or **Sprite sheets of all items** in **Project style** |
 | Take the poses of another item | **Copy poses…** |
+| Remove poses | Ask in the chat (“delete all the poses”), or **Remove pose** in one, or **Remove all…**. Pictures are put aside |
+| Remove many references | Ask in the chat, or **Remove all…** beside **References**. The files stay |
 
 ### What is sent for a picture
 

@@ -59,6 +59,32 @@ public class ControllerTests
     }
 
     [Fact]
+    public async Task The_chat_takes_off_poses_and_references_when_asked_and_keeps_the_files()
+    {
+        var images = WithReference(out var assistant, out _);
+        Assert.True(images.AddPose("waves"), images.Message);
+        Assert.True(images.AddPose("sits"), images.Message);
+        var candidate = images.Session!.AddCandidate("waves", Support.Picture(), 128, 96, "", null, DateTimeOffset.UnixEpoch);
+        assistant.Answer = async (request, token) =>
+        {
+            await FakeAssistant.Call(request, "remove_poses", new() { ["names"] = Array.Empty<string>(), ["all"] = true }, token);
+            await FakeAssistant.Call(request, "remove_references", new() { ["files"] = new[] { "face.png" } }, token);
+            return "";
+        };
+        images.Draft = "elimina tutte le pose e la foto";
+
+        await images.SendAsync();
+
+        Assert.Empty(images.Set!.Poses);
+        Assert.Empty(images.Set.Pictures);
+        Assert.Empty(images.Set.References);
+        Assert.Contains("[Poses removed: 2]", images.Set.Chat[^1].Text);
+        Assert.False(File.Exists(images.Session.PathOf(candidate.File)));
+        Assert.True(File.Exists(images.Session.PathOf(".storyimages/removed/waves.png")));
+        Assert.True(File.Exists(images.Session.PathOf("references/face.png")));
+    }
+
+    [Fact]
     public void Poses_are_copied_from_another_set_and_asked_for_in_the_chat()
     {
         var images = WithReference(out _, out var maker);
