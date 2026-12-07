@@ -1,0 +1,119 @@
+@* The conversation about the object above; it can change the whole tree. *@
+@implements IAsyncDisposable
+@inject WordsController Words
+@inject IJSRuntime Js
+
+<section class="sw-chat" aria-label="Chat">
+    <div class="sw-log" @ref="log" aria-live="polite">
+        @if (Words.Chat.IsEmpty && !Words.Asking)
+        {
+            <p class="sp-hint">Talk about this object. The assistant writes it and creates, renames and moves the others: for example “split the story into scenes” or “create the characters of this scene”.</p>
+        }
+        @foreach (var message in Words.Chat)
+        {
+            <article @key="message.Id" class="sw-message @(message.FromUser ? "user" : "")">
+                <div class="sw-text">@message.Text</div>
+                @foreach (var file in message.Files)
+                {
+                    <small>📎 @Path.GetFileName(file)</small>
+                }
+                @if (!message.Changes.IsEmpty)
+                {
+                    <ul class="sw-changes">
+                        @foreach (var change in message.Changes)
+                        {
+                            <li>✓ @change</li>
+                        }
+                    </ul>
+                }
+            </article>
+        }
+        @if (Words.Asking)
+        {
+            <article class="sw-message">
+                <div class="sw-work"><span class="sp-spinner" aria-hidden="true"></span><strong role="status">Working…</strong><button type="button" @onclick="Words.Stop">Stop</button></div>
+                <div class="sw-text" aria-live="off">@Words.Streamed</div>
+            </article>
+        }
+    </div>
+    <div class="sw-composer">
+        @if (Words.Pending.Count > 0)
+        {
+            <ul class="sw-files">
+                @foreach (var file in Words.Pending)
+                {
+                    <li>📎 @file.Name <button type="button" aria-label="@($"Remove {file.Name}")" @onclick="() => Words.RemovePending(file)">✕</button></li>
+                }
+            </ul>
+        }
+        <textarea rows="2" aria-label="Message" data-composer placeholder="Write… (Enter sends, Shift+Enter new line)"
+                  @bind="Words.Draft" @bind:event="oninput" disabled="@(Words.CurrentNode is null)"></textarea>
+        <div class="sp-row">
+            <label class="sp-file">📎 Attach…<InputFile OnChange="Attach" multiple @key="inputs" /></label>
+            <span class="sp-spacer"></span>
+            <button type="button" class="primary" data-send disabled="@(!Words.CanSend)" @onclick="Words.SendAsync">
+                @(Words.AssistantUnavailable is null ? "Send" : "Keep note")
+            </button>
+        </div>
+    </div>
+</section>
+
+@code {
+    /// <summary>Changes at every render of the window, so that the chat is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private ElementReference log;
+    private IJSObjectReference? module;
+    private (int Messages, int Written, string? Node) shown;
+    private int inputs;
+
+    protected override void OnInitialized() => Words.Progressed += Refresh;
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task Attach(InputFileChangeEventArgs e)
+    {
+        foreach (var file in e.GetMultipleFiles(WordsController.MaxPendingFiles))
+        {
+            try
+            {
+                using var stream = file.OpenReadStream(Attachments.MaxBytes);
+                using var memory = new MemoryStream();
+                await stream.CopyToAsync(memory);
+                Words.Attach(file.Name, memory.ToArray());
+            }
+            catch (IOException)
+            {
+                Words.Report($"'{file.Name}' is too large or could not be read.", error: true);
+            }
+        }
+        inputs++;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            var now = (Words.Chat.Length, Words.Streamed.Length, Words.Current);
+            if (now == shown) return;
+            shown = now;
+            module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryWords.UI/words.js");
+            await module.InvokeVoidAsync("scrollToEnd", log);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Words.Progressed -= Refresh;
+        try
+        {
+            if (module is not null) await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

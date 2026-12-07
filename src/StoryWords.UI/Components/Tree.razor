@@ -1,0 +1,62 @@
+@* The objects of the project under one node. *@
+@inject WordsController Words
+
+<ul class="sw-tree-list" role="group">
+    @if (Words.Project is { } project)
+    {
+        @foreach (var node in project.Children(Parent))
+        {
+            var children = project.Children(node.Id).Any();
+            <li @key="node.Id">
+                <div class="sw-node @(node.Id == Words.Current ? "current" : "")" draggable="true"
+                     @ondragstart="() => Dragged.Id = node.Id" @ondrop="() => Drop(node.Id)" @ondrop:stopPropagation
+                     ondragover="event.preventDefault()" style="padding-left: @(Depth * 14)px">
+                    <button type="button" class="sw-fold" disabled="@(!children)" aria-label="Open or close" @onclick="() => Fold(node.Id)">
+                        @(children ? closed.Contains(node.Id) ? "▸" : "▾" : "·")
+                    </button>
+                    <button type="button" class="sw-name" data-node="@node.Id" @onclick="() => Words.Select(node.Id)">
+                        <span class="sw-icon" aria-hidden="true">@Icon(node.Kind)</span><span class="sw-title">@node.Title</span>
+                    </button>
+                </div>
+                @if (children && !closed.Contains(node.Id))
+                {
+                    <Tree Parent="node.Id" Depth="Depth + 1" Dragged="Dragged" Revision="Revision" />
+                }
+            </li>
+        }
+    }
+</ul>
+
+@code {
+    /// <summary>What is being dragged, shared by every level of the tree.</summary>
+    public sealed class Drag { public string? Id { get; set; } }
+
+    [Parameter] public string? Parent { get; set; }
+    [Parameter] public int Depth { get; set; }
+    [Parameter, EditorRequired] public Drag Dragged { get; set; } = default!;
+    /// <summary>Changes at every render of the window, so that every level is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private readonly HashSet<string> closed = [];
+
+    public static string Icon(NodeKind kind) => kind switch
+    {
+        NodeKind.Story => "📖",
+        NodeKind.Scene => "🎬",
+        NodeKind.Character => "🧑",
+        NodeKind.Setting => "🏞",
+        NodeKind.Object => "📦",
+        _ => "📁",
+    };
+
+    private void Fold(string id)
+    {
+        if (!closed.Remove(id)) closed.Add(id);
+    }
+
+    private void Drop(string target)
+    {
+        if (Dragged.Id is { } id && id != target) Words.Move(id, target);
+        Dragged.Id = null;
+    }
+}

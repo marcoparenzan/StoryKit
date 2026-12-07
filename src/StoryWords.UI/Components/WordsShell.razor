@@ -1,119 +1,113 @@
 @page "/"
 @implements IAsyncDisposable
-@inject IdeaController Ideas
+@inject WordsController Words
 @inject IJSRuntime Js
 
-<PageTitle>@(Ideas.Idea is { } open ? $"{open.Title} — StoryWords" : "StoryWords")</PageTitle>
+<PageTitle>@(Words.Project is { } open ? $"{open.Name} — StoryWords" : "StoryWords")</PageTitle>
 
 <div class="sp-app" @ref="root">
     <header class="sp-titlebar">
         <span class="sp-brand"><img src="_content/StoryWords.UI/appicon.svg" alt="" draggable="false" /><strong>StoryWords</strong></span>
-        @if (Ideas.Idea is { } idea)
+        @if (Words.Project is { } project)
         {
-            <button type="button" title="Back to the list of ideas" @onclick="Ideas.Close">Ideas</button>
-            <button type="button" disabled="@(Ideas.Session!.UndoLabel is null)" title="@($"Undo {Ideas.Session.UndoLabel} (Ctrl+Z)")" @onclick="Ideas.Undo">↶ Undo</button>
-            <button type="button" disabled="@(Ideas.Session.RedoLabel is null)" title="@($"Redo {Ideas.Session.RedoLabel} (Ctrl+Y)")" @onclick="Ideas.Redo">↷ Redo</button>
+            <button type="button" title="Back to the projects" @onclick="Words.Close">Projects</button>
+            <button type="button" disabled="@(!Words.CanUndo)" title="Undo the last change of the tree" @onclick="Words.Undo">↶ Undo</button>
             <span class="sp-spacer"></span>
-            <input class="sp-title" aria-label="Title of the idea" value="@idea.Title" @onchange="e => Ideas.SetTitle((string)e.Value!)" />
+            <strong>@project.Name</strong>
             <span class="sp-spacer"></span>
-            <button type="button" @onclick="() => classes = true">Classes…</button>
         }
     </header>
 
-    @if (Ideas.Idea is null)
+    @if (Words.Project is null)
     {
         <main class="sw-welcome">
-            @if (Ideas.HeldElsewhere is { } held)
-            {
-                <section class="sw-held" role="alert">
-                    <h2>“@Path.GetFileName(held)” is open in another window</h2>
-                    <p>Go on there, or open it here: the other window goes back to its list. What was written is saved.</p>
-                    <div class="sp-row">
-                        <button type="button" class="primary" @onclick="() => Ideas.OpenHere()">Open it here</button>
-                        <button type="button" @onclick="Ideas.LeaveElsewhere">Cancel</button>
-                    </div>
-                </section>
-            }
             <section>
-                <h2>A new idea</h2>
-                <form @onsubmit="Create">
-                    <input aria-label="What is the idea about?" placeholder="What is the idea about?" @bind="title" @bind:event="oninput" />
-                    <button type="submit" class="primary">Start</button>
+                <h2>Folder of the projects</h2>
+                <form @onsubmit="() => Words.UseHome(home)">
+                    <input aria-label="Folder of the projects" @bind="home" @bind:event="oninput" />
+                    <button type="submit">Use this folder</button>
                 </form>
             </section>
             <section>
-                <h2>Your ideas</h2>
-                <p class="sp-hint">In @Ideas.Folder.Root</p>
-                @{ var entries = Ideas.Folder.List(); }
-                @if (entries.Count == 0)
-                {
-                    <p>No idea yet.</p>
-                }
+                <h2>Projects</h2>
                 <ul class="sp-list">
-                    @foreach (var entry in entries)
+                    @foreach (var folder in Words.Projects())
                     {
-                        <li @key="entry.Name">
-                            <button type="button" @onclick="() => Ideas.Open(entry.Name, entry.Kind)">
-                                <strong>@entry.Name</strong> <span>@entry.Modified.ToString("g")</span>
-                            </button>
-                        </li>
+                        <li @key="folder"><button type="button" @onclick="() => Words.Open(folder)"><strong>@Path.GetFileName(folder)</strong></button></li>
                     }
                 </ul>
+                <form @onsubmit="Create">
+                    <input aria-label="Name of a new project" placeholder="Name of a new story" @bind="name" @bind:event="oninput" />
+                    <button type="submit" class="primary">New project</button>
+                </form>
             </section>
         </main>
     }
     else
     {
         <div class="sw-body">
-            <ThemeTree Revision="++revision" />
-            <Conversation Revision="++revision" />
-            <ThemePanel Revision="++revision" />
+            <nav class="sw-side" aria-label="Objects">
+                <div class="sw-actions">
+                    <button type="button" disabled="@(Words.CurrentNode is null)" @onclick="() => Add(Words.Current)">＋ Inside</button>
+                    <button type="button" @onclick="() => Add(Words.CurrentNode?.Parent)">＋ Beside</button>
+                </div>
+                <div class="sw-scroll" @ondrop="DropOnTop" ondragover="event.preventDefault()">
+                    <Tree Parent="null" Dragged="dragged" Revision="++revision" />
+                </div>
+            </nav>
+            <main class="sw-main">
+                <ObjectPane Revision="++revision" />
+                <ChatPane Revision="++revision" />
+            </main>
         </div>
     }
 
     <footer class="sp-status">
-        @if (Ideas.Session is { } session)
-        {
-            <span title="@session.Location">@session.Name</span>
-            <span>@(Ideas.ChangedOnDisk || !session.IsSaved ? "not saved" : "saved")</span>
-            <span>@session.Idea.Themes.Length theme(s)</span>
-        }
-        @if (Ideas.ChangedOnDisk)
-        {
-            <button type="button" class="on" @onclick="() => Ideas.Reload()">Read it again</button>
-            <button type="button" class="on" @onclick="Ideas.Overwrite">Write over it</button>
-        }
-        <span class="sp-message @(Ideas.MessageIsError ? "error" : "")" role="status" title="@Ideas.Message">@Ideas.Message</span>
+        <span title="@(Words.Session?.Folder ?? Words.Home)">@(Words.Session?.Folder ?? Words.Home)</span>
+        <span class="sp-message @(Words.MessageIsError ? "error" : "")" role="status" title="@Words.Message">@Words.Message</span>
         <span class="sp-spacer"></span>
-        <span>@(Ideas.AssistantUnavailable is null ? Ideas.AssistantName : "no assistant")</span>
+        <span>@(Words.AssistantUnavailable is null ? Words.AssistantName : "no assistant")</span>
     </footer>
-
-    @if (classes && Ideas.Idea is not null)
-    {
-        <ClassesDialog Close="() => classes = false" />
-    }
 </div>
 
 @code {
     private ElementReference root;
     private IJSObjectReference? module;
     private IJSObjectReference? binding;
-    private DotNetObjectReference<WordsShell>? self;
-    private string title = "";
-    private bool classes;
+    private readonly Tree.Drag dragged = new();
+    private string home = "";
+    private string name = "";
     private int revision;
 
-    protected override void OnInitialized() => Ideas.Changed += Refresh;
+    protected override void OnInitialized()
+    {
+        home = Words.Home;
+        Words.Changed += Refresh;
+    }
 
     private void Refresh() => InvokeAsync(() =>
     {
-        Ideas.LeaveIfTaken();
+        Words.LeaveIfTaken();
         StateHasChanged();
     });
 
     private void Create()
     {
-        if (Ideas.New(title)) title = "";
+        if (Words.NewProject(name)) name = "";
+    }
+
+    // A new object is of the kind of those already there.
+    private void Add(string? parent)
+    {
+        var kind = Words.Project!.Children(parent).Select(n => (NodeKind?)n.Kind).LastOrDefault()
+            ?? Words.Project.Find(parent)?.Kind ?? NodeKind.Folder;
+        Words.AddNode(parent, kind, "New");
+    }
+
+    private void DropOnTop()
+    {
+        if (dragged.Id is { } id) Words.Move(id, null);
+        dragged.Id = null;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -122,8 +116,7 @@
         try
         {
             module = await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryWords.UI/words.js");
-            self = DotNetObjectReference.Create(this);
-            binding = await module.InvokeAsync<IJSObjectReference>("attach", root, self);
+            binding = await module.InvokeAsync<IJSObjectReference>("attach", root);
         }
         catch (JSDisconnectedException)
         {
@@ -131,17 +124,9 @@
         }
     }
 
-    [JSInvokable]
-    public void OnUndo(bool redo)
-    {
-        if (classes) return;
-        if (redo) Ideas.Redo();
-        else Ideas.Undo();
-    }
-
     public async ValueTask DisposeAsync()
     {
-        Ideas.Changed -= Refresh;
+        Words.Changed -= Refresh;
         try
         {
             if (binding is not null) await binding.InvokeVoidAsync("dispose");
@@ -150,6 +135,5 @@
         catch (JSDisconnectedException)
         {
         }
-        self?.Dispose();
     }
 }

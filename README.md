@@ -5,7 +5,7 @@ step. C#, .NET 11, Blazor. One repository, three applications.
 
 | Application | What it is for | Command | Documents |
 |---|---|---|---|
-| **StoryWords** | Develop an idea in a tree of conversations; write the story | `storywords` | [docs/storywords](docs/storywords/README.md) |
+| **StoryWords** | Write a story as a tree of objects: story, scenes, sprites; the chat builds it | `storywords` | [docs/storywords](docs/storywords/README.md) |
 | **StoryImages** | Characters, objects and backgrounds: reference pictures, poses, generation, approval | `storyimages` | [docs/storyimages](docs/storyimages/README.md) |
 | **StoryPoint** | Compose and present: slides, comic-like pages, animations, scripts, PDF and PowerPoint | `storypoint` | [docs/storypoint](docs/storypoint/USAGE.md) |
 

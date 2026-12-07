@@ -18,15 +18,20 @@ ServiceSettings.Add(builder.Configuration, FoundryAssistant.Section);
 var folder = builder.Configuration["StoryWords:Folder"] is { Length: > 0 } configured
     ? configured
     : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "StoryWords");
-builder.Services.AddSingleton(new IdeaFolder(folder));
+// The project to open at start, a full path or the name of a folder of projects.
+var project = builder.Configuration["StoryWords:Project"];
 builder.Services.AddSingleton<DocumentLocks>();
 // For checking the interface without a model and without cost; never outside development.
 var test = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("StoryWords:TestAssistant");
 builder.Services.AddSingleton<IAssistant>(_ => test ? new TestAssistant() : FoundryAssistant.Create(builder.Configuration, "StoryWords"));
-builder.Services.AddSingleton<IdeaAssistant>();
+builder.Services.AddSingleton<WordsAssistant>();
 // One controller per window.
-builder.Services.AddScoped(provider => new IdeaController(provider.GetRequiredService<IdeaFolder>(),
-    provider.GetRequiredService<IdeaAssistant>(), provider.GetRequiredService<DocumentLocks>()));
+builder.Services.AddScoped(provider =>
+{
+    var controller = new WordsController(folder, provider.GetRequiredService<WordsAssistant>(), provider.GetRequiredService<DocumentLocks>());
+    if (project is { Length: > 0 }) controller.Open(Path.Combine(folder, project));
+    return controller;
+});
 
 var app = builder.Build();
 
@@ -48,9 +53,9 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
-    .AddAdditionalAssemblies(typeof(IdeaController).Assembly);
+    .AddAdditionalAssemblies(typeof(WordsController).Assembly);
 
-app.Logger.LogInformation("Ideas are kept in {Folder}", folder);
+app.Logger.LogInformation("Projects are kept in {Folder}", folder);
 var assistant = app.Services.GetRequiredService<IAssistant>();
 if (assistant.Unavailable is { } reason) app.Logger.LogInformation("{Reason}", reason);
 else app.Logger.LogInformation("The assistant uses the model {Model}", assistant.Name);

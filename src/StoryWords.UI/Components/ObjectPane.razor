@@ -1,0 +1,32 @@
+@* The object clicked: its name, kind and text. *@
+@inject WordsController Words
+
+<section class="sw-object" aria-label="Object">
+    @if (Words.CurrentNode is { } node)
+    {
+        <header>
+            <span aria-hidden="true">@Tree.Icon(node.Kind)</span>
+            <input class="sw-object-title" aria-label="Title" value="@node.Title" @onchange="e => Words.SetTitle(node.Id, (string)e.Value!)" />
+            <select aria-label="Kind" value="@node.Kind" @onchange="e => Words.SetKind(node.Id, Enum.Parse<NodeKind>((string)e.Value!))">
+                @foreach (var kind in Enum.GetValues<NodeKind>())
+                {
+                    <option value="@kind">@kind.ToString().ToLowerInvariant()</option>
+                }
+            </select>
+            <button type="button" title="Earlier among its brothers" aria-label="Move up" @onclick="() => Words.Shift(node.Id, -1)">↑</button>
+            <button type="button" title="Later among its brothers" aria-label="Move down" @onclick="() => Words.Shift(node.Id, 1)">↓</button>
+            <button type="button" title="Remove it with what it holds; Undo brings it back" aria-label="Remove" @onclick="() => Words.Remove(node.Id)">🗑</button>
+        </header>
+        <textarea @key="node.Id" aria-label="Text" value="@node.Text" @onchange="e => Words.SetText(node.Id, (string)e.Value!)"
+                  placeholder="Describe it here, or in the chat below."></textarea>
+    }
+    else
+    {
+        <p class="sp-hint">Choose an object on the left.</p>
+    }
+</section>
+
+@code {
+    /// <summary>Changes at every render of the window, so that the object is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+}

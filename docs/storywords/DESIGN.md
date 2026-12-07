@@ -1,5 +1,7 @@
 # StoryWords — From an idea to a story that can be staged
 
+> Written for the first version of StoryWords, replaced on 2026-12-07 by a tree of objects (see [README.md](README.md)).
+
 **Status: proposed on 2026-12-05 from the owner's description. Nothing here is built.**
 
 StoryWords develops an idea in a tree of conversations. It should then turn it into what the other applications need:

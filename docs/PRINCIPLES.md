@@ -23,7 +23,7 @@ model is a prompt.
 | What | Today |
 |---|---|
 | Description, rules, references of a subject | In `project.yaml` and `resources/` of the project |
-| What was asked and answered | In `chat/` of the project and in StoryWords themes |
+| What was asked and answered | In `chat/` of the project and in the chats of StoryWords |
 | The words sent for each picture, and the model | Stored with the picture |
 | Reusing poses | Copied between items of a project; **not yet between projects** |
 | One style for a whole story | In `project.yaml`: words, rules and pictures |

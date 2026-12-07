@@ -1,5 +1,7 @@
 # StoryWords — Proposal
 
+> Written for the first version of StoryWords, replaced on 2026-12-07 by a tree of objects (see [README.md](README.md)).
+
 **Status: approved on 2026-11-29 ("procedi con StoryWords"), without picture generation.** What is built differs in
 one point: there are no recovery copies, because every change is saved at once. See [ROADMAP.md](ROADMAP.md).
 

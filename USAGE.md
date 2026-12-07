@@ -77,7 +77,7 @@ Development environment, user secrets (the three servers share them).
 | Setting | Meaning | Default |
 |---|---|---|
 | `StoryPoint:Workspace` | Folder of the documents | `<user folder>/StoryPoint` |
-| `StoryWords:Folder` | Folder of the ideas | `<user folder>/StoryWords` |
+| `StoryWords:Folder` | Folder of the StoryWords projects | `<user folder>/StoryWords` |
 | `StoryImages:Library` | Folder of the StoryImages projects | see [StoryImages](docs/storyimages/USAGE.md) |
 | `StoryKit:AiConfigFile` | A JSON file with the `AzureAIFoundry` section | — |
 | `RALFAI_CONFIG_PATH` | A RalfAI configuration file or folder, used when no file is named | — |

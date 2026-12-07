@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- An idea as a tree of themes with their conversations: model, commands, document and what the model is told. -->
+  <!-- A story as a tree of objects with their conversations: model, document and the chat that works on the tree. -->
   <ItemGroup>
     <ProjectReference Include="../StoryKit.Packages/StoryKit.Packages.csproj" />
     <ProjectReference Include="../StoryKit.AI/StoryKit.AI.csproj" />
