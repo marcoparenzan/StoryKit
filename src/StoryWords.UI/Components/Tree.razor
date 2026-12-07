@@ -20,7 +20,7 @@
                 </div>
                 @if (children && !closed.Contains(node.Id))
                 {
-                    <Tree Parent="node.Id" Depth="Depth + 1" Dragged="Dragged" Revision="Revision" />
+                    <Tree Parent="@node.Id" Depth="Depth + 1" Dragged="Dragged" Revision="Revision" />
                 }
             </li>
         }
