@@ -85,6 +85,28 @@ public class ControllerTests
     }
 
     [Fact]
+    public async Task The_assistant_is_not_reminded_of_the_pictures_of_removed_poses()
+    {
+        var images = WithReference(out var assistant, out _);
+        assistant.Answer = async (request, token) =>
+        {
+            await FakeAssistant.Call(request, "request_picture", new() { ["pose"] = "juggles", ["description"] = "Juggling." }, token);
+            return "Ready.";
+        };
+        images.Draft = "make one";
+        await images.SendAsync();
+        Assert.Equal(1, images.RemovePoses(["juggles"]));
+        assistant.Answer = (_, _) => Task.FromResult("Which ones?");
+        images.Draft = "make the poses";
+
+        await images.SendAsync();
+
+        var asked = assistant.Requests[^1];
+        Assert.Contains("Poses: none yet.", asked.Instructions);
+        Assert.DoesNotContain(asked.Conversation, turn => turn.Text.Contains("juggles"));
+    }
+
+    [Fact]
     public void Poses_are_copied_from_another_set_and_asked_for_in_the_chat()
     {
         var images = WithReference(out _, out var maker);
@@ -112,6 +134,21 @@ public class ControllerTests
         Assert.True(images.SetTags(" Character, speaker,character, "), images.Message);
 
         Assert.Equal(["character", "speaker"], images.Library.List().Single().Tags);
+    }
+
+    [Fact]
+    public async Task The_pictures_of_the_style_are_not_shown_to_the_chat()
+    {
+        var images = WithReference(out var assistant, out _);
+        Assert.True(images.AddStyleImage("ink.png", Support.Picture()), images.Message);
+        images.Draft = "make the poses";
+
+        await images.SendAsync();
+
+        var asked = assistant.Requests.Single();
+        Assert.DoesNotContain("ink.png", asked.Instructions);
+        Assert.DoesNotContain("ink.png", asked.Conversation[^1].Text);
+        Assert.Single(asked.Conversation[^1].Files);
     }
 
     [Fact]
