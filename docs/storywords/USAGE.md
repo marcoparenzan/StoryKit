@@ -32,6 +32,7 @@ Then open <http://localhost:5220>. To install the command `storywords`, see
 | Add by hand | **＋ Inside** or **＋ Beside**, then name it |
 | Move | Drag onto another object, or onto the empty space for the top; ↑ ↓ among brothers |
 | Remove | 🗑 |
+| Pass it to StoryImages | **🖼 For StoryImages…** on an object: choose what to draw below it, **Copy**, then in StoryImages **From StoryWords…** |
 | Go back | **↶ Undo**: the last changes of the tree, yours and the chat's, while the window is open |
 
 Each object has its own conversation, saved in the project. The model is sent the last 20 messages of the open object and

@@ -11,6 +11,8 @@ public sealed record ImageSet
 {
     public string Name { get; init; } = "";
     public string Description { get; init; } = "";
+    /// <summary>The id of the item that holds this one, such as the group of a character; empty at the top.</summary>
+    public string Parent { get; init; } = "";
     /// <summary>What the set is, to find it in the library: "character", "background", "object" or any other word.</summary>
     public ImmutableArray<string> Tags { get; init; } = [];
     /// <summary>The drawing technique, given with every picture.</summary>

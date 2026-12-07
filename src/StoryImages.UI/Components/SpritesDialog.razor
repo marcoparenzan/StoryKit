@@ -1,0 +1,72 @@
+@* Items from the list copied in StoryWords. *@
+@inject ImagesController Images
+
+<Modal Title="From StoryWords" Wide="true" Close="Close">
+    <ChildContent>
+        <label class="sp-block">Paste here what StoryWords copied
+            <textarea rows="10" aria-label="List from StoryWords" value="@text" @oninput="e => Read((string)e.Value!)"></textarea>
+        </label>
+        @if (problem is not null)
+        {
+            <p class="si-warning" role="alert">⚠ @problem</p>
+        }
+        @if (rows.Count > 0)
+        {
+            var entries = Images.Library.List();
+            <p class="sp-hint">For each one say what to do. Bringing an item up to date replaces its description; pictures, references and poses stay.</p>
+            <div class="si-found">
+                @foreach (var row in rows)
+                {
+                    <div class="si-reference" @key="row">
+                        <span class="sp-grow">@row.Sprite.Name <small class="sp-hint">@row.Sprite.Kind@(row.Sprite.Inside.Length > 0 ? $" · {row.Sprite.Inside}" : "")</small></span>
+                        <select aria-label="@($"What to do with {row.Sprite.Name}")" @bind="row.Choice">
+                            <option value="@New">new item</option>
+                            <option value="@Skip">skip</option>
+                            @foreach (var entry in entries)
+                            {
+                                <option value="@entry.Id">update “@entry.Title”</option>
+                            }
+                        </select>
+                    </div>
+                }
+            </div>
+        }
+    </ChildContent>
+    <Buttons>
+        <button type="button" class="primary" disabled="@(rows.All(r => r.Choice == Skip))" @onclick="Apply">Create @rows.Count(r => r.Choice == New) · update @rows.Count(r => r.Choice != New && r.Choice != Skip)</button>
+        <button type="button" @onclick="Close">Cancel</button>
+    </Buttons>
+</Modal>
+
+@code {
+    // Ids of items are made of letters, digits and hyphens: these cannot be one.
+    private const string New = "+new";
+    private const string Skip = "+skip";
+
+    private sealed class Row(Sprite sprite, string choice)
+    {
+        public Sprite Sprite { get; } = sprite;
+        public string Choice { get; set; } = choice;
+    }
+
+    [Parameter] public EventCallback Close { get; set; }
+
+    private string text = "";
+    private string? problem;
+    private List<Row> rows = [];
+
+    private void Read(string value)
+    {
+        text = value;
+        (rows, problem) = ([], null);
+        if (value.Trim().Length == 0) return;
+        if (Images.ReadSprites(value) is { } sprites) rows = [.. sprites.Select(s => new Row(s, Images.ItemNamed(s.Name) ?? New))];
+        else problem = Images.Message;
+    }
+
+    private async Task Apply()
+    {
+        Images.ImportSprites([.. rows.Where(r => r.Choice != Skip).Select(r => (r.Sprite, r.Choice == New ? null : r.Choice))]);
+        await Close.InvokeAsync();
+    }
+}

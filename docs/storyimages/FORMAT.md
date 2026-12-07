@@ -44,3 +44,11 @@ XmasStory2026/
 
 Files of an item are relative paths inside `resources/<item>/`. A pose may have several approved pictures. Unknown
 properties are refused; the YAML rules are those of [StoryPoint](../format/FORMAT.md#yaml-rules).
+
+## Items inside items, and the list from StoryWords
+
+An item may have `parent`, the id of the item that holds it. Versions before 0.1.0-net11-preview.7 refuse a project that
+has it.
+
+The list copied in StoryWords is YAML: `format: storykit-sprites` and `items`, each with `name`, `kind` (personaggio,
+sfondo, oggetto), `inside` (the name of the holder, optional) and `description` (optional).

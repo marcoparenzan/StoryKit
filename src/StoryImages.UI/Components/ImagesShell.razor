@@ -24,6 +24,7 @@
         }
         @if (Images.Project is not null)
         {
+            <button type="button" title="Make items from what StoryWords copied" @onclick="() => pasting = true">From StoryWords…</button>
             <button type="button" title="Make items from a folder of pictures made earlier" @onclick="() => importing = true">From a folder…</button>
         }
     </header>
@@ -82,11 +83,12 @@
                         </div>
                     }
                     <ul class="sp-list">
-                        @foreach (var entry in entries.Where(e => tag is null || !tags.Contains(tag) || e.Tags.Contains(tag)))
+                        @{ var all = tag is null || !tags.Contains(tag); }
+                        @foreach (var (entry, depth) in Images.Library.Tree().Where(e => all || e.Entry.Tags.Contains(tag!)))
                         {
-                            <li @key="entry.Folder">
-                                <button type="button" @onclick="() => Images.Open(entry.Folder)">
-                                    <strong>@entry.Name</strong> <small>@string.Join(" · ", entry.Tags)</small> <span>@entry.Pictures approved picture(s)</span>
+                            <li @key="entry.Folder" style="padding-left: @(all ? depth * 20 : 0)px">
+                                <button type="button" data-item="@entry.Id" @onclick="() => Images.Open(entry.Folder)">
+                                    <strong>@entry.Title</strong> <small>@string.Join(" · ", entry.Tags)</small> <span>@entry.Pictures approved picture(s)</span>
                                 </button>
                             </li>
                         }
@@ -146,6 +148,10 @@
     {
         <ImportDialog Close="() => importing = false" />
     }
+    @if (pasting)
+    {
+        <SpritesDialog Close="() => pasting = false" />
+    }
     @if (Images.Selected is not null && Images.Set is not null)
     {
         <PoseDialog Close="() => Images.Select(null)" />
@@ -181,7 +187,7 @@
     private string library = "";
     private string name = "";
     private string? sheet;
-    private bool properties, importing;
+    private bool properties, importing, pasting;
     private int revision;
 
     protected override void OnInitialized()

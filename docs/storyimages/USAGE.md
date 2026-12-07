@@ -79,3 +79,15 @@ Sprite sheets keep empty cells transparent; the pictures themselves keep their w
 dotnet test --project tests/StoryImages.Tests
 ```
 
+## Items from StoryWords
+
+In StoryWords press **🖼 For StoryImages…** on a branch and **Copy**. Here, in a project, press **From StoryWords…** and
+paste. For each entry choose **new item**, **update** an item you have, or **skip**; an item with the same name is proposed
+for update. Updating replaces the description and keeps pictures, references, poses and chat. The hierarchy is kept: a
+character of a group, a background of a world. By hand: **Add** on the project page, then **Item…** → **Inside**.
+
+## Pictures from the clipboard or the screen
+
+References and style have **📋 Paste** and **⛶ Capture screen…** beside **＋ Picture**; the chat has the capture button.
+**Ctrl+V** gives the picture to the references or the style under the pointer, otherwise to the chat. To take only a part
+of the screen, use **Win+Shift+S** and then paste. The role of each reference is chosen under its picture.

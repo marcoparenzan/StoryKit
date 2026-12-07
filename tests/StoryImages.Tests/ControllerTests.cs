@@ -35,6 +35,33 @@ public class ControllerTests
     }
 
     [Fact]
+    public void Items_are_made_from_a_list_of_StoryWords_and_existing_ones_are_brought_up_to_date()
+    {
+        var images = WithReference(out _, out _);
+        images.Close();
+        var list = SpriteList.Write(
+        [
+            new Sprite("Dev Boys", "personaggio", "Six of them."),
+            new Sprite("Marco P.", "personaggio", "Tells the story.\nWears glasses.", "Dev Boys"),
+            new Sprite("Basement", "sfondo"),
+        ]);
+
+        var sprites = images.ReadSprites("```yaml\n" + list + "```\n")!;
+        var made = images.ImportSprites([(sprites[0], null), (sprites[1], images.ItemNamed("Marco")), (sprites[2], null)]);
+
+        Assert.Equal(3, made);
+        Assert.Equal([("basement", 0), ("dev-boys", 0), ("marco", 1)], images.Library.Tree().Select(e => (e.Entry.Id, e.Depth)));
+        Assert.True(images.Open(images.Library.FolderOf("marco")), images.Message);
+        Assert.Equal("Tells the story.\nWears glasses.", images.Set!.Description);
+        Assert.Equal("dev-boys", images.Set.Parent);
+        Assert.Single(images.Set.References);
+        // Nothing can be put inside what it holds.
+        Assert.True(images.Open(images.Library.FolderOf("dev-boys")), images.Message);
+        Assert.False(images.SetParent("marco"));
+        Assert.Null(images.ReadSprites("not a list"));
+    }
+
+    [Fact]
     public void Poses_are_copied_from_another_set_and_asked_for_in_the_chat()
     {
         var images = WithReference(out _, out var maker);

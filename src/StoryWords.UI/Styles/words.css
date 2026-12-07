@@ -70,4 +70,9 @@
     .sw-work strong { @apply flex-1; }
     .sw-composer { @apply flex flex-col gap-2 border-t border-line bg-white px-3 py-2.5; }
     .sw-composer textarea { @apply resize-y text-[14px]; }
+
+    /* ───── for StoryImages ───── */
+    .sw-choices { @apply grid max-h-56 grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-x-3 gap-y-1 overflow-auto; }
+    .sw-choices small { @apply text-faint; }
+    .sw-export { @apply w-full font-mono text-xs; }
 }

@@ -6,14 +6,20 @@
     @if (Images.Session is { } session)
     {
         var set = session.Set;
-        <section class="si-references" aria-label="References">
+        <section class="si-references" aria-label="References" data-paste-zone>
             <h3>References</h3>
             <div class="si-strip">
                 @foreach (var reference in set.References)
                 {
                     <figure @key="reference.Id" class="@(reference.Used ? "" : "unused")" title="@Path.GetFileName(reference.File)">
                         <img alt="@reference.Role" src="@Store.Url(session.PathOf(reference.File), small: true)" />
-                        <figcaption>@reference.Role.ToString().ToLowerInvariant()</figcaption>
+                        <select aria-label="Role of the picture" title="What the picture is for" value="@reference.Role"
+                                @onchange="e => Images.ChangeReference(reference.Id, r => r with { Role = Enum.Parse<ReferenceRole>((string)e.Value!) })">
+                            @foreach (var role in Enum.GetValues<ReferenceRole>())
+                            {
+                                <option value="@role">@role.ToString().ToLowerInvariant()</option>
+                            }
+                        </select>
                         <button type="button" class="si-send @(reference.Used ? "on" : "")" aria-pressed="@(reference.Used ? "true" : "false")"
                                 title="Click to change whether this picture goes to the image model"
                                 @onclick="() => Images.ChangeReference(reference.Id, r => r with { Used = !r.Used })">
@@ -21,7 +27,11 @@
                         </button>
                     </figure>
                 }
-                <label class="sp-file si-add">＋ Picture<InputFile OnChange="AddReferences" accept="image/png,image/jpeg,image/webp" multiple @key="inputs" /></label>
+                <label class="sp-file si-add">＋ Picture<InputFile OnChange="AddReferences" accept="image/png,image/jpeg,image/webp" multiple data-picture @key="inputs" /></label>
+                <span class="si-take">
+                    <button type="button" data-paste title="Take the picture in the clipboard">📋 Paste</button>
+                    <button type="button" data-capture title="Choose a window or the screen and take a picture of it">⛶ Capture screen…</button>
+                </span>
             </div>
             @if (Images.Project is { StyleImages.Length: > 0 } story)
             {

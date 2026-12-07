@@ -48,6 +48,8 @@
     .si-send.on { @apply font-semibold; }
     .si-strip img { @apply h-24 w-24 object-contain; }
     .si-add { @apply self-stretch content-center; }
+    .si-take { @apply flex flex-col justify-center gap-1; }
+    .si-strip figure select { @apply text-xs; }
     .si-toolbar { @apply flex flex-wrap items-center gap-2 border-t border-line pt-3; }
     .si-toolbar form { @apply flex gap-1.5; }
     .si-poses { @apply grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] content-start gap-2.5; }

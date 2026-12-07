@@ -6,6 +6,15 @@
     <ChildContent>
         <label>Name <input @bind="name" aria-label="Name" /></label>
         <label class="sp-block">Tags <input @bind="tags" aria-label="Tags" placeholder="character, background, object… separated by commas" /></label>
+        <label class="sp-block">Inside
+            <select aria-label="Inside" @bind="parent">
+                <option value="">— (at the top)</option>
+                @foreach (var entry in Images.Library.List().Where(e => Images.Session is { } s && !Images.Holds(s.Slug, e.Id)))
+                {
+                    <option value="@entry.Id">@entry.Title</option>
+                }
+            </select>
+        </label>
         <label class="sp-block">Description <textarea rows="3" @bind="description" aria-label="Description" placeholder="Who it is and what makes it recognisable"></textarea></label>
         @if (Images.Project is { Style.Length: > 0 } story)
         {
@@ -57,19 +66,20 @@
 @code {
     [Parameter] public EventCallback Close { get; set; }
 
-    private string name = "", tags = "", description = "", style = "", rules = "", similar = "";
+    private string name = "", parent = "", tags = "", description = "", style = "", rules = "", similar = "";
     private int width, height;
 
     protected override void OnInitialized()
     {
         var set = Images.Set!;
         tags = string.Join(", ", set.Tags);
+        parent = set.Parent;
         (name, description, style, rules, width, height) = (set.Name, set.Description, set.Style, set.Rules, set.Width, set.Height);
     }
 
     private async Task Apply()
     {
-        if (Images.SetProperties(name, description, style, rules, width, height) && Images.SetTags(tags)) await Close.InvokeAsync();
+        if (Images.SetProperties(name, description, style, rules, width, height) && Images.SetTags(tags) && Images.SetParent(parent)) await Close.InvokeAsync();
     }
 
     private async Task Similar()

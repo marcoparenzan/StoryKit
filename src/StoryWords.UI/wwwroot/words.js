@@ -12,6 +12,10 @@ export function attach(root) {
     return { dispose: () => root.removeEventListener('keydown', onKeyDown) };
 }
 
+export function copy(text) {
+    return navigator.clipboard.writeText(text);
+}
+
 // Keeps the newest message in sight.
 export function scrollToEnd(element) {
     if (element) element.scrollTop = element.scrollHeight;

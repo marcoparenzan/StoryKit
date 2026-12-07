@@ -19,6 +19,7 @@ public static class SetFormat
     internal static Map ItemMap(Map map, ImageSet set) => map
         .Add("name", set.Name)
         .Add("description", Optional(set.Description))
+        .Add("parent", Optional(set.Parent))
         .Add("tags", set.Tags.IsEmpty ? null : List(set.Tags, t => t))
         .Add("style", Optional(set.Style))
         .Add("rules", Optional(set.Rules))
@@ -85,6 +86,7 @@ public static class SetFormat
         {
             Name = m.String("name"),
             Description = m.String("description", ""),
+            Parent = m.String("parent", ""),
             Tags = Names.Tags(m.Items("tags").Select(n => MapReader.Text(n, "tag"))),
             Style = m.String("style", ""),
             Rules = m.String("rules", ""),

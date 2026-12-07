@@ -1,6 +1,10 @@
 namespace StoryImages;
 
-public sealed record SetEntry(string Folder, string Name, int Pictures, ImmutableArray<string> Tags);
+/// <param name="Name">The id of the item; <paramref name="Title"/> is its name as written.</param>
+public sealed record SetEntry(string Folder, string Name, int Pictures, ImmutableArray<string> Tags, string Title, string Parent)
+{
+    public string Id => Name;
+}
 
 /// <summary>The items of one project, each addressed by its folder under <c>resources/</c>.</summary>
 public sealed class ImageLibrary
@@ -15,8 +19,27 @@ public sealed class ImageLibrary
     public IReadOnlyList<SetEntry> List() => !StoryProject.Exists(Root) ? [] :
     [
         .. StoryProject.Open(Root).Items.OrderBy(i => i.Id, StringComparer.OrdinalIgnoreCase).Select(i =>
-            new SetEntry(FolderOf(i.Id), i.Id, i.Set.Pictures.Count(p => p.State == PictureState.Approved), i.Set.Tags)),
+            new SetEntry(FolderOf(i.Id), i.Id, i.Set.Pictures.Count(p => p.State == PictureState.Approved), i.Set.Tags, i.Set.Name, i.Set.Parent)),
     ];
+
+    /// <summary>The items with those each one holds right after it, and how deep they are.</summary>
+    public IReadOnlyList<(SetEntry Entry, int Depth)> Tree()
+    {
+        var entries = List();
+        var ids = entries.Select(e => e.Id).ToHashSet();
+        var placed = new HashSet<string>();
+        var tree = new List<(SetEntry, int)>();
+        void Place(SetEntry entry, int depth)
+        {
+            if (!placed.Add(entry.Id)) return;
+            tree.Add((entry, depth));
+            foreach (var child in entries.Where(e => e.Parent == entry.Id)) Place(child, depth + 1);
+        }
+        foreach (var entry in entries.Where(e => !ids.Contains(e.Parent))) Place(entry, 0);
+        // Items that hold one another, which only a change by hand can cause, are still listed.
+        foreach (var entry in entries) Place(entry, 0);
+        return tree;
+    }
 
     /// <summary>The projects found in the folders below this one.</summary>
     public IReadOnlyList<string> Projects() => !Directory.Exists(Root) ? [] :

@@ -3,6 +3,7 @@
 | Project | Contents |
 |---|---|
 | `StoryWords.Core` | `WordsProject` (the tree and its YAML), `WordsSession` (the folder), `WordsAssistant` (the chat's tools) |
+| `StoryKit.Packages` | `SpriteList`, the text that passes to StoryImages; no model is used to write it |
 | `StoryWords.UI` | `WordsController` (state and actions, testable without a browser) and the three panes |
 | `StoryWords.Server` | The local web host |
 

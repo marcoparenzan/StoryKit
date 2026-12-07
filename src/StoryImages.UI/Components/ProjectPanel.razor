@@ -4,7 +4,7 @@
 
 @if (Images.Project is { } project)
 {
-    <section>
+    <section data-paste-zone>
         <h2>Style of @project.Name</h2>
         <label class="sp-block">Description <textarea rows="3" @bind="style" aria-label="Description of the style" placeholder="How everything in the project is drawn"></textarea></label>
         <label class="sp-block">Rules <textarea rows="2" @bind="rules" aria-label="Rules of the project" placeholder="What always holds"></textarea></label>
@@ -18,7 +18,11 @@
                             @onclick="() => Images.ChangeProject(p => p with { StyleImages = p.StyleImages.Remove(file) })">✕</button>
                 </figure>
             }
-            <label class="sp-file si-add">＋ Picture<InputFile OnChange="AddStyle" accept="image/png,image/jpeg,image/webp" multiple @key="inputs" /></label>
+            <label class="sp-file si-add">＋ Picture<InputFile OnChange="AddStyle" accept="image/png,image/jpeg,image/webp" multiple data-picture @key="inputs" /></label>
+                <span class="si-take">
+                    <button type="button" data-paste title="Take the picture in the clipboard">📋 Paste</button>
+                    <button type="button" data-capture title="Choose a window or the screen and take a picture of it">⛶ Capture screen…</button>
+                </span>
         </div>
         <div class="sp-row">
             <label>Pictures <input type="number" class="si-side" @bind="width" aria-label="Width of the pictures" /> × <input type="number" class="si-side" @bind="height" aria-label="Height of the pictures" /></label>

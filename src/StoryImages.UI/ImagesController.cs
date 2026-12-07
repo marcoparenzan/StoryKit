@@ -237,7 +237,7 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
             var session = SetSession.Create(Library.NewFolder(title), new ImageSet
             {
                 Name = title, Description = Names.Clean(description).Trim(), Style = set.Style, Rules = set.Rules,
-                Width = set.Width, Height = set.Height, Poses = set.Poses, Tags = set.Tags,
+                Width = set.Width, Height = set.Height, Poses = set.Poses, Tags = set.Tags, Parent = set.Parent,
             });
             var files = set.References.Where(r => r.Used && r.Role is ReferenceRole.Identity or ReferenceRole.Body or ReferenceRole.Style)
                 .Select(r => r.File).Take(3);

@@ -13,6 +13,7 @@
                     <option value="@kind">@kind.ToString().ToLowerInvariant()</option>
                 }
             </select>
+            <button type="button" title="What to draw here, as a text for StoryImages" @onclick="() => exporting = node.Id">🖼 For StoryImages…</button>
             <button type="button" title="Earlier among its brothers" aria-label="Move up" @onclick="() => Words.Shift(node.Id, -1)">↑</button>
             <button type="button" title="Later among its brothers" aria-label="Move down" @onclick="() => Words.Shift(node.Id, 1)">↓</button>
             <button type="button" title="Remove it with what it holds; Undo brings it back" aria-label="Remove" @onclick="() => Words.Remove(node.Id)">🗑</button>
@@ -26,7 +27,14 @@
     }
 </section>
 
+@if (exporting is not null)
+{
+    <SpritesDialog @key="exporting" Node="@exporting" Close="() => exporting = null" />
+}
+
 @code {
+    private string? exporting;
+
     /// <summary>Changes at every render of the window, so that the object is drawn again.</summary>
     [Parameter] public int Revision { get; set; }
 }

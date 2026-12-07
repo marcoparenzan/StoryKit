@@ -105,6 +105,23 @@ public class WordsTests
     }
 
     [Fact]
+    public void What_to_draw_is_taken_from_a_branch_with_what_holds_each_one()
+    {
+        var project = WordsProject.Start("Xmas")
+            .Add(new Node("boys", "characters", NodeKind.Character, "Dev Boys", "Six of them."))
+            .Add(new Node("marco", "boys", NodeKind.Character, "Marco"))
+            .Add(new Node("pc", "objects", NodeKind.Object, "Computer"));
+
+        var all = Sprites.Of(project, "sprites").Select(f => f.Sprite).ToList();
+
+        Assert.Equal([("Dev Boys", "personaggio", ""), ("Marco", "personaggio", "Dev Boys"), ("Computer", "oggetto", "")],
+            all.Select(s => (s.Name, s.Kind, s.Inside)));
+        Assert.Equal(all, SpriteList.Read(SpriteList.Write(all)));
+        Assert.Equal("Dev Boys", Assert.Single(Sprites.Of(project, "marco")).Sprite.Inside);
+        Assert.Empty(Sprites.Of(project, "scenes"));
+    }
+
+    [Fact]
     public void A_project_changed_outside_is_not_written_over()
     {
         var (words, _) = Support.Window();

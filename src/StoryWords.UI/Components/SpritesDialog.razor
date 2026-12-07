@@ -1,0 +1,99 @@
+@* The things to draw of one object, as a text to copy into StoryImages. *@
+@implements IAsyncDisposable
+@inject WordsController Words
+@inject IJSRuntime Js
+
+<Modal Title="For StoryImages" Wide="true" Close="Close">
+    <ChildContent>
+        @if (found.Count == 0)
+        {
+            <p class="sp-hint">There is no character, setting or object here. Choose one of them, or a holder of them.</p>
+        }
+        else
+        {
+            <p class="sp-hint">Choose what to draw, copy, then in StoryImages press <strong>From StoryWords…</strong> and paste.</p>
+            <div class="sp-row">
+                <button type="button" @onclick="All">All</button>
+                <button type="button" @onclick="None">None</button>
+                <span class="sp-hint">@chosen.Count of @found.Count</span>
+            </div>
+            <div class="sw-choices">
+                @foreach (var (node, sprite) in found)
+                {
+                    <label @key="node.Id">
+                        <input type="checkbox" checked="@chosen.Contains(node.Id)" @onchange="() => Flip(node.Id)" />
+                        @sprite.Name
+                        <small>@sprite.Kind@(sprite.Inside.Length > 0 ? $" · {sprite.Inside}" : "")@(sprite.Description.Length == 0 ? " · no description" : "")</small>
+                    </label>
+                }
+            </div>
+            <textarea class="sw-export" rows="14" readonly aria-label="Text to copy" value="@Text"></textarea>
+        }
+    </ChildContent>
+    <Buttons>
+        <span class="sp-hint" role="status">@said</span>
+        <button type="button" class="primary" disabled="@(chosen.Count == 0)" @onclick="Copy">Copy</button>
+        <button type="button" @onclick="Close">Close</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public string Node { get; set; } = "";
+    [Parameter] public EventCallback Close { get; set; }
+
+    private IReadOnlyList<(Node Node, Sprite Sprite)> found = [];
+    private readonly HashSet<string> chosen = [];
+    private IJSObjectReference? module;
+    private string said = "";
+
+    private string Text => SpriteList.Write(found.Where(f => chosen.Contains(f.Node.Id)).Select(f => f.Sprite));
+
+    protected override void OnInitialized()
+    {
+        if (Words.Project is { } project) found = Sprites.Of(project, Node);
+        All();
+    }
+
+    private void All()
+    {
+        foreach (var (node, _) in found) chosen.Add(node.Id);
+        said = "";
+    }
+
+    private void None()
+    {
+        chosen.Clear();
+        said = "";
+    }
+
+    private void Flip(string id)
+    {
+        if (!chosen.Remove(id)) chosen.Add(id);
+        said = "";
+    }
+
+    private async Task Copy()
+    {
+        try
+        {
+            module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/StoryWords.UI/words.js");
+            await module.InvokeVoidAsync("copy", Text);
+            said = "Copied.";
+        }
+        catch (JSException)
+        {
+            said = "The browser did not allow it: select the text and press Ctrl+C.";
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (module is not null) await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}
