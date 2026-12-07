@@ -186,7 +186,7 @@
 
     private async Task AddReferences(InputFileChangeEventArgs e)
     {
-        foreach (var file in e.GetMultipleFiles(ImagesController.MaxPendingFiles))
+        foreach (var file in e.GetMultipleFiles(Math.Max(1, e.FileCount)))
         {
             try
             {
