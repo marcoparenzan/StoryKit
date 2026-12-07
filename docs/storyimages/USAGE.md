@@ -52,6 +52,8 @@ The order of work: a project, its style, the items, their poses, the sprite shee
 | Look at a pose, keep or reject | Click its tile: **Approve**, **Reject**. A pose can keep several |
 | Revise one pose | In it, **Discuss in chat**: the chat is about that pose and sends its picture |
 | Make the sprite sheets | **Sprite sheets** in an item, or **Sprite sheets of all items** in **Project style** |
+| Make all that is missing | **Generate missing pictures…** in **Project style**, or **Generate missing…** on an item: it covers the items below that hold no other. Choose, then confirm. An item without poses gets one called `base` |
+| Give all pictures the same pixels | **Project style**, **Pixel grid**: such as 256; new pictures only |
 | Take the poses of another item | **Copy poses…** |
 | Remove poses | Ask in the chat (“delete all the poses”), or **Remove pose** in one, or **Remove all…**. Pictures are put aside |
 | Take a picture the project already has | **🖼 From the project…** beside **References**: pictures made for any item and references of the others. They are copied |

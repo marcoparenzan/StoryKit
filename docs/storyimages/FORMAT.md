@@ -27,7 +27,7 @@ before 0.1.0-net11-preview.11 do not read version 3.
 |---|---|
 | `format`, `formatVersion` | `storykit-project`, `3` |
 | `name` | Name of the project |
-| `style` | `description` (replaces the style of each item), `rules` (added to those of each item), `images` (files in `resources/style/`, sent with every picture) |
+| `style` | `description` (replaces the style of each item), `rules` (added to those of each item), `images` (files in `resources/style/`, sent with every picture), `pixelGrid` (optional, 16–1024: new pictures are redrawn with that many large pixels on the longer side) |
 | `size` | `[width, height]` of the pictures of new items; default 1024 × 1024 |
 | `spritesheet` | `size` (default 4096 × 4096) and `cell` (default 512 × 512) |
 | `items` | One entry per character, background or thing (below) |

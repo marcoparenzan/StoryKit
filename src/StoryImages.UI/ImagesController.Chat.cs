@@ -15,6 +15,8 @@ public sealed partial class ImagesController
     private readonly List<PendingFile> pending = [];
     private CancellationTokenSource? asking;
     private CancellationTokenSource? making;
+    /// <summary>The series being made goes over many items.</summary>
+    private bool spanning;
 
     public string Draft { get; set; } = "";
     public IReadOnlyList<PendingFile> Pending => pending;
@@ -190,21 +192,24 @@ public sealed partial class ImagesController
             Report(reason, error: true);
             return;
         }
-        var planned = new List<Planned>();
-        var chat = session.Set.Chat;
-        for (var i = 0; i < chat.Length; i++)
-            foreach (var request in chat[i].Requests.Where(r => requestIds.Contains(r.Id)))
-            {
-                // The pictures attached to the request, or to the message it answers, come first.
-                var asked = chat[i].FromUser ? chat[i] : chat.Take(i).LastOrDefault(m => m.FromUser);
-                var attached = (asked?.Files ?? []).Where(f => Attachments.KindOf(f) == AttachmentKind.Image).Select(f => (f, (ReferenceRole?)null));
-                var drawn = Drawn(session.Set);
-                var references = drawn.References.Where(r => r.Used).OrderBy(r => r.Role).Select(r => (r.File, (ReferenceRole?)r.Role))
-                    .Concat(attached).Where(r => File.Exists(session.PathOf(r.Item1))).Take(MaxReferencesSent).ToList();
-                planned.Add(new Planned(request, SetAssistant.Prompt(drawn, request, [.. references.Select(r => (r.Item1, r.Item2))]), references));
-            }
+        var planned = session.Set.Chat.SelectMany(m => m.Requests).Where(r => requestIds.Contains(r.Id))
+            .Select(r => Prepare(session, r)).ToList();
         Waiting = planned.Count > 0 ? planned : null;
         Notify();
+    }
+
+    /// <summary>The words and pictures that making one request of an item sends.</summary>
+    private Planned Prepare(SetSession session, PictureRequest request)
+    {
+        // The pictures attached to the request, or to the message it answers, come first.
+        var chat = session.Set.Chat;
+        var at = chat.Index().FirstOrDefault(m => m.Item.Requests.Any(r => r.Id == request.Id));
+        var asked = at.Item is null ? null : at.Item.FromUser ? at.Item : chat.Take(at.Index).LastOrDefault(m => m.FromUser);
+        var attached = (asked?.Files ?? []).Where(f => Attachments.KindOf(f) == AttachmentKind.Image).Select(f => (f, (ReferenceRole?)null));
+        var drawn = Drawn(session.Set);
+        var references = drawn.References.Where(r => r.Used).OrderBy(r => r.Role).Select(r => (r.File, (ReferenceRole?)r.Role))
+            .Concat(attached).Where(r => File.Exists(session.PathOf(r.Item1))).Take(MaxReferencesSent).ToList();
+        return new Planned(request, SetAssistant.Prompt(drawn, request, [.. references.Select(r => (r.Item1, r.Item2))]), references);
     }
 
     public void CancelPlan()
@@ -213,55 +218,82 @@ public sealed partial class ImagesController
         Notify();
     }
 
+    /// <summary>One picture to be made: where it goes, how it is called while it is made, and what is sent.</summary>
+    private sealed record Job(string Folder, string Label, Planned Planned, bool IsNew = false);
+
     /// <summary>Makes the pictures that were confirmed, one after the other; each is kept as a candidate.</summary>
     public async Task MakeAsync()
     {
         if (Waiting is not { } waiting || Making || Session is not { } session) return;
-        var planned = waiting.SelectMany(p => Enumerable.Repeat(p, Math.Clamp(Copies, 1, 8))).ToList();
+        var jobs = waiting.SelectMany(p => Enumerable.Repeat(new Job(session.Folder, p.Request.Pose, p), Math.Clamp(Copies, 1, 8))).ToList();
         Copies = 1;
         Waiting = null;
+        await RunAsync(jobs, together: false);
+    }
+
+    /// <param name="together">A series over many items: it goes on while the person looks at another one.</param>
+    private async Task RunAsync(IReadOnlyList<Job> jobs, bool together)
+    {
         var cancellation = new CancellationTokenSource();
-        making = cancellation;
+        (making, spanning) = (cancellation, together);
+        var root = Library.Root;
+        var grid = Project?.PixelGrid ?? 0;
         var made = 0;
         var problems = new List<string>();
         try
         {
-            for (var i = 0; i < planned.Count && ReferenceEquals(session, Session); i++)
+            for (var i = 0; i < jobs.Count && root == Library.Root; i++)
             {
-                var (request, prompt, references) = planned[i];
-                Progress = (i + 1, planned.Count, request.Pose);
+                var (folder, label, (request, prompt, references), isNew) = jobs[i];
+                Progress = (i + 1, jobs.Count, label);
                 Notify();
+                // The item may be the one open here: then it is written through what is shown.
+                SetSession Item() => Session is { } open && open.Folder == folder ? open : SetSession.Open(folder);
                 try
                 {
+                    var source = Item();
                     var sent = references.Select(r => new ReferenceImage(Path.GetFileName(r.File), Attachments.MediaType(r.File),
-                        session.Content(r.File) ?? throw new IOException($"'{Path.GetFileName(r.File)}' cannot be read."))).ToList();
+                        source.Content(r.File) ?? throw new IOException($"'{Path.GetFileName(r.File)}' cannot be read."))).ToList();
                     var bytes = await maker.MakeAsync(prompt, Pixels.ShapeFor(request.Width, request.Height), sent, cancellation.Token);
                     cancellation.Token.ThrowIfCancellationRequested();
-                    if (!ReferenceEquals(session, Session)) break;
+                    if (root != Library.Root) break;
                     var png = Pixels.Fit(bytes, request.Width, request.Height) ?? throw new ImageException("The answer is not a picture.");
-                    var kept = Do(s =>
+                    if (grid > 0) png = Pixels.Blocks(png, grid) ?? png;
+                    if (locks?.IsHeldByOther(this, folder) == true) throw new IOException("It is open in another window: nothing was written.");
+                    var kept = Try(() =>
                     {
-                        s.AddCandidate(request.Pose, png, request.Width, request.Height, prompt, maker.Name, time.GetUtcNow());
-                        s.Save(s.Set with
+                        var item = Item();
+                        if (isNew && item.Set.Chat.All(m => m.Requests.All(r => r.Id != request.Id)))
+                            item.Save(item.Set with
+                            {
+                                Chat = item.Set.Chat.Add(new ChatMessage
+                                {
+                                    Id = Names.NewId("m"), FromUser = true, Text = "Asked together with the missing pictures.",
+                                    At = time.GetUtcNow(), Requests = [request],
+                                }),
+                            });
+                        item.AddCandidate(request.Pose, png, request.Width, request.Height, prompt, maker.Name, time.GetUtcNow());
+                        item.Save(item.Set with
                         {
-                            Chat = [.. s.Set.Chat.Select(m => m with { Requests = [.. m.Requests.Select(r => r.Id == request.Id ? r with { Done = true } : r)] })],
+                            Chat = [.. item.Set.Chat.Select(m => m with { Requests = [.. m.Requests.Select(r => r.Id == request.Id ? r with { Done = true } : r)] })],
                         });
                     });
+                    Notify();
                     if (kept) made++;
                     else
                     {
-                        problems.Add($"{request.Pose}: {Message}");
+                        problems.Add($"{label}: {Message}");
                         break;
                     }
                 }
                 catch (ImageException e)
                 {
-                    problems.Add($"{request.Pose}: {e.Message}");
+                    problems.Add($"{label}: {e.Message}");
                     if (e.StopsSeries) break;
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    problems.Add($"{request.Pose}: {e.Message.ReplaceLineEndings(" ")}");
+                    problems.Add($"{label}: {e.Message.ReplaceLineEndings(" ")}");
                 }
             }
         }
@@ -271,10 +303,10 @@ public sealed partial class ImagesController
         }
         finally
         {
-            if (ReferenceEquals(making, cancellation)) making = null;
+            if (ReferenceEquals(making, cancellation)) (making, spanning) = (null, false);
         }
-        if (ReferenceEquals(session, Session))
-            Report($"{made} of {planned.Count} picture(s) made, waiting for you to look at them. {string.Join(" ", problems.Take(5))}".TrimEnd(),
+        if (root == Library.Root)
+            Report($"{made} of {jobs.Count} picture(s) made, waiting for you to look at them. {string.Join(" ", problems.Take(5))}".TrimEnd(),
                 problems.Count > 0);
     }
 

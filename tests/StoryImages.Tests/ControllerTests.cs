@@ -343,6 +343,29 @@ public class ControllerTests
     }
 
     [Fact]
+    public async Task What_is_missing_is_made_in_every_item_that_holds_no_other()
+    {
+        var images = WithReference(out _, out var maker);
+        Assert.True(images.AddPose("waves"), images.Message);
+        Assert.True(images.NewItem("Scenery", ""), images.Message);
+        Assert.True(images.SetKind("sfondo"), images.Message);
+        Assert.True(images.NewItem("Street", "scenery"), images.Message);
+        Assert.True(images.ChangeProject(p => p with { PixelGrid = 16 }), images.Message);
+
+        var missing = images.Missing();
+        await images.MakeBatchAsync(missing);
+
+        Assert.Equal(["marco/waves", "street/base"], missing.Select(e => $"{e.Id}/{e.Pose}"));
+        Assert.Equal(["street/base"], images.Missing("scenery", redo: true).Select(e => $"{e.Id}/{e.Pose}"));
+        Assert.Empty(images.Missing());
+        Assert.Equal(2, maker.Requests.Count);
+        Assert.Contains("wide view", maker.Requests[1].Prompt);
+        Assert.Equal("street", images.Session!.Slug);
+        Assert.Equal("base", images.Set!.Pictures.Single().Pose);
+        Assert.True(images.Set.Chat.Single().Requests.Single().Done);
+    }
+
+    [Fact]
     public async Task Making_can_be_stopped_keeping_what_arrived()
     {
         var images = WithReference(out _, out var maker);

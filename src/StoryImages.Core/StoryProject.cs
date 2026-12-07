@@ -28,6 +28,8 @@ public sealed record StoryProject
     public string Rules { get; init; } = "";
     /// <summary>Pictures that show the style: file names in <c>resources/style/</c>. Sent with every picture.</summary>
     public ImmutableArray<string> StyleImages { get; init; } = [];
+    /// <summary>New pictures are redrawn in so many large pixels on the longer side; 0 leaves them as made.</summary>
+    public int PixelGrid { get; init; }
     /// <summary>Size of the pictures of new items.</summary>
     public int Width { get; init; } = 1024;
     public int Height { get; init; } = 1024;
@@ -58,7 +60,8 @@ public sealed record StoryProject
         .Add("style", new Map()
             .Add("description", project.Style.Length == 0 ? null : project.Style)
             .Add("rules", project.Rules.Length == 0 ? null : project.Rules)
-            .Add("images", project.StyleImages.Select(f => (object)f).ToList()))
+            .Add("images", project.StyleImages.Select(f => (object)f).ToList())
+            .Add("pixelGrid", project.PixelGrid == 0 ? null : project.PixelGrid))
         .Add("size", new Inline([project.Width, project.Height]))
         .Add("spritesheet", new Map()
             .Add("size", new Inline([project.SheetWidth, project.SheetHeight]))
@@ -76,15 +79,18 @@ public sealed record StoryProject
             var name = m.String("name");
             string style = "", rules = "";
             ImmutableArray<string> images = [];
+            var grid = 0;
             if (m.Optional("style") is { } node)
             {
                 var s = new MapReader(node, "The style");
                 style = s.String("description", "");
                 rules = s.String("rules", "");
                 images = [.. s.Items("images").Select(n => MapReader.Text(n, "image"))];
+                grid = s.Int("pixelGrid", 0);
+                if (grid is not (0 or >= 16 and <= 1024)) throw s.Fail("'pixelGrid' must be between 16 and 1024.");
                 s.Done();
             }
-            var project = new StoryProject { Name = name, Style = style, Rules = rules, StyleImages = images };
+            var project = new StoryProject { Name = name, Style = style, Rules = rules, StyleImages = images, PixelGrid = grid };
             if (m.Optional("size") is not null)
             {
                 var (w, h) = SetFormat.Size(m);

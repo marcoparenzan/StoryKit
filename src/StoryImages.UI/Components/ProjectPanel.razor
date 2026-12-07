@@ -28,6 +28,10 @@
             <label>Pictures <input type="number" class="si-side" @bind="width" @bind:after="Save" aria-label="Width of the pictures" /> × <input type="number" class="si-side" @bind="height" @bind:after="Save" aria-label="Height of the pictures" /></label>
         </div>
         <div class="sp-row">
+            <label>Pixel grid <input type="number" class="si-side" @bind="grid" @bind:after="Save" aria-label="Pixel grid" /></label>
+            <span class="sp-hint">New pictures get large pixels, so many on the longer side, such as 256. 0: as they are made.</span>
+        </div>
+        <div class="sp-row">
             <label>Sprite sheet <input type="number" class="si-side" @bind="sheetWidth" @bind:after="Save" aria-label="Width of a sheet" /> × <input type="number" class="si-side" @bind="sheetHeight" @bind:after="Save" aria-label="Height of a sheet" /></label>
             <label>cell <input type="number" class="si-side" @bind="cellWidth" @bind:after="Save" aria-label="Width of a cell" /> × <input type="number" class="si-side" @bind="cellHeight" @bind:after="Save" aria-label="Height of a cell" /></label>
         </div>
@@ -37,18 +41,20 @@
 @code {
     private string style = "", rules = "";
     private int width, height, sheetWidth, sheetHeight, cellWidth, cellHeight;
+    private int grid;
     private int inputs;
 
     protected override void OnInitialized()
     {
         if (Images.Project is not { } p) return;
-        (style, rules) = (p.Style, p.Rules);
+        (style, rules, grid) = (p.Style, p.Rules, p.PixelGrid);
         (width, height, sheetWidth, sheetHeight, cellWidth, cellHeight) = (p.Width, p.Height, p.SheetWidth, p.SheetHeight, p.CellWidth, p.CellHeight);
     }
 
     private void Save() => Images.ChangeProject(p => p with
     {
         Style = Names.Clean(style).Trim(), Rules = Names.Clean(rules).Trim(),
+        PixelGrid = grid <= 0 ? 0 : Math.Clamp(grid, 16, 1024),
         Width = Math.Clamp(width, Names.MinSide, Names.MaxSide), Height = Math.Clamp(height, Names.MinSide, Names.MaxSide),
         SheetWidth = Math.Clamp(sheetWidth, 64, 8192), SheetHeight = Math.Clamp(sheetHeight, 64, 8192),
         CellWidth = Math.Clamp(cellWidth, 16, Math.Clamp(sheetWidth, 64, 8192)), CellHeight = Math.Clamp(cellHeight, 16, Math.Clamp(sheetHeight, 64, 8192)),

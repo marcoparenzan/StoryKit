@@ -1,0 +1,60 @@
+@* What is missing in the items under one, and the button that spends on all of it. *@
+@inject ImagesController Images
+
+@if (Images.Batching is { } root)
+{
+    <Modal Title="Generate missing pictures" Wide="true" Close="Images.CloseBatch">
+        <ChildContent>
+            <label class="sp-row"><input type="checkbox" checked="@redo" @onchange="e => Read((bool)e.Value!)" /> Make again also the poses that have a picture; the old one stays</label>
+            @if (found.Count == 0)
+            {
+                <p class="sp-hint">Nothing is missing.</p>
+            }
+            else
+            {
+                <p><strong>@chosen.Count request(s) to @Images.MakerName.</strong> Each one costs money. The descriptions and pictures of each item are sent to the service, with the style and rules of the project.</p>
+                <div class="sp-row">
+                    <button type="button" @onclick="() => chosen = [.. found]">All</button>
+                    <button type="button" @onclick="() => chosen = []">None</button>
+                </div>
+                <div class="si-missing">
+                    @foreach (var item in found.GroupBy(e => e.Id))
+                    {
+                        <div @key="item.Key">
+                            <label class="si-missing-item"><input type="checkbox" checked="@item.Any(chosen.Contains)" @onchange="e => Flip(item, (bool)e.Value!)" /> <strong>@item.First().Item</strong></label>
+                            @foreach (var entry in item)
+                            {
+                                <label @key="entry"><input type="checkbox" checked="@chosen.Contains(entry)" @onchange="e => Flip([entry], (bool)e.Value!)" /> @entry.Pose@(entry.Exists ? " (again)" : "")</label>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </ChildContent>
+        <Buttons>
+            <button type="button" class="primary" disabled="@(chosen.Count == 0 || Images.Making || Images.MakerUnavailable is not null)" @onclick="() => Images.MakeBatchAsync([.. found.Where(chosen.Contains)])">Generate @chosen.Count picture(s)</button>
+            <button type="button" @onclick="Images.CloseBatch">Cancel</button>
+        </Buttons>
+    </Modal>
+}
+
+@code {
+    private bool redo;
+    private IReadOnlyList<BatchEntry> found = [];
+    private HashSet<BatchEntry> chosen = [];
+
+    protected override void OnInitialized() => Read(false);
+
+    private void Read(bool again)
+    {
+        redo = again;
+        found = Images.Missing(Images.Batching ?? "", redo);
+        chosen = [.. found];
+    }
+
+    private void Flip(IEnumerable<BatchEntry> entries, bool on)
+    {
+        if (on) chosen.UnionWith(entries);
+        else chosen.ExceptWith(entries);
+    }
+}

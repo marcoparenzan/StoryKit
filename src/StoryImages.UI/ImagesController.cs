@@ -75,6 +75,9 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
     public void UseLibrary(string folder) => Try(() =>
     {
         if (!Path.IsPathFullyQualified(folder.Trim())) throw new ArgumentException("Write the full path of the folder.");
+        // Another project: whatever was being made for this one stops.
+        making?.Cancel();
+        (making, spanning, Batching) = (null, false, null);
         Close();
         Library = new ImageLibrary(folder.Trim());
         Home = HomeOf(Library.Root);
@@ -133,8 +136,13 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
     private void Forget()
     {
         asking?.Cancel();
-        making?.Cancel();
-        (asking, making) = (null, null);
+        // A series over many items goes on while another item is looked at.
+        if (!spanning)
+        {
+            making?.Cancel();
+            making = null;
+        }
+        asking = null;
         (Draft, Streamed, ChangedOnDisk, HeldElsewhere, Waiting, Selected, About) = ("", "", false, null, null, null, null);
         pending.Clear();
     }

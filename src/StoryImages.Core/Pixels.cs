@@ -68,6 +68,32 @@ public static class Pixels
         return Png(result);
     }
 
+    /// <summary>
+    /// The picture redrawn in large pixels: reduced so that its longer side has <paramref name="grid"/> of them and
+    /// enlarged again without smoothing. Pictures treated so have the same grain.
+    /// </summary>
+    public static byte[]? Blocks(ReadOnlySpan<byte> bytes, int grid)
+    {
+        using var source = Decode(bytes);
+        if (source is null) return null;
+        var side = Math.Max(source.Width, source.Height);
+        if (grid <= 0 || grid >= side) return Png(source);
+        var info = new SKImageInfo(Math.Max(source.Width * grid / side, 1), Math.Max(source.Height * grid / side, 1), SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var small = new SKBitmap(info);
+        using (var canvas = new SKCanvas(small))
+        {
+            using var image = SKImage.FromBitmap(source);
+            canvas.DrawImage(image, SKRect.Create(info.Width, info.Height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        }
+        using var result = new SKBitmap(new SKImageInfo(source.Width, source.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var canvas = new SKCanvas(result))
+        {
+            using var image = SKImage.FromBitmap(small);
+            canvas.DrawImage(image, SKRect.Create(source.Width, source.Height), new SKSamplingOptions(SKFilterMode.Nearest));
+        }
+        return Png(result);
+    }
+
     /// <summary>A small copy for lists; null when it is not a picture.</summary>
     public static byte[]? Thumbnail(ReadOnlySpan<byte> bytes, int side = 220)
     {

@@ -12,6 +12,7 @@
                 <option value="@kind">@kind</option>
             }
         </select>
+        <button type="button" title="Make what is missing here, or in the items inside" @onclick="() => Images.OpenBatch(session.Slug)">Generate missing…</button>
         <button type="button" title="Earlier among its brothers" aria-label="Move up" @onclick="() => Images.Shift(session.Slug, -1)">↑</button>
         <button type="button" title="Later among its brothers" aria-label="Move down" @onclick="() => Images.Shift(session.Slug, 1)">↓</button>
         @if (removing == session.Slug)

@@ -63,6 +63,7 @@
                 {
                     <div class="si-style">
                         <ProjectPanel @key="Images.Library.Root" />
+                        <button type="button" class="primary" title="Make what is missing in every item that holds no other" @onclick='() => Images.OpenBatch("")'>Generate missing pictures…</button>
                         <button type="button" title="Sprite sheets of the approved pictures of every item" @onclick="() => Images.MakeSpriteSheets(all: true)">Sprite sheets of all items</button>
                     </div>
                 }
@@ -106,6 +107,10 @@
     @if (Images.Waiting is not null)
     {
         <MakeDialog />
+    }
+    @if (Images.Batching is not null)
+    {
+        <BatchDialog />
     }
     @if (Images.Making && !hidden)
     {
