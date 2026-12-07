@@ -7,7 +7,3 @@
 - The model decides when to read the other conversations: it can miss one. Of a very long one only the newest part is read.
 - Attached files of other conversations are only named, not sent again.
 - A text field is saved when you leave it, not while typing.
-
-- Scenes: a picture can show a character twice, or an extra that looks like one; draw it again saying so.
-- A story with the line `pictures:` cannot be read by versions of StoryWords made before it.
-

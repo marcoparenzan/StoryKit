@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- A presentation made from a StoryWords story and filled with the pictures of a StoryImages project. -->
+  <!-- A presentation made from a StoryWords story, whose scenes are drawn with the assets of a StoryImages project. -->
   <ItemGroup>
     <ProjectReference Include="../StoryPoint.Application/StoryPoint.Application.csproj" />
     <ProjectReference Include="../StoryWords.Core/StoryWords.Core.csproj" />

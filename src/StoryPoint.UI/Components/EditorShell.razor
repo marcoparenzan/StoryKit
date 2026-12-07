@@ -45,9 +45,10 @@
             }
             <span class="sp-separator"></span>
             <button type="button" @onclick="ShowPowerPoint"><Icon Name="powerpoint" />PowerPoint…</button>
-            <span class="sp-separator"></span>
+        </div>
+        <div class="sp-panel" data-panel="Story" role="toolbar" aria-label="Story" hidden="@(tab != "Story")">
             <button type="button" title="One slide for each scene of a story" @onclick="() => Show(Dialog.Words)"><Icon Name="text" />From StoryWords…</button>
-            <button type="button" title="Put the pictures of a project on the slides" @onclick="() => Show(Dialog.Pictures)"><Icon Name="image" />From StoryImages…</button>
+            <button type="button" title="Make the pictures of the scenes the slides tell" @onclick="() => Show(Dialog.Scenes)"><Icon Name="image" />Draw scenes…</button>
         </div>
         <div class="sp-panel" data-panel="Home" role="toolbar" aria-label="Home" hidden="@(tab != "Home")">
             @if (Editor.Mode == EditorMode.Slide)
@@ -427,8 +428,8 @@
             <WordsDialog Close="CloseDialog" />
             break;
 
-        case Dialog.Pictures:
-            <PicturesDialog Close="CloseDialog" />
+        case Dialog.Scenes:
+            <DrawScenesDialog Close="CloseDialog" Revision="++revision" />
             break;
 
         case Dialog.Scripts:
@@ -443,7 +444,7 @@
 </div>
 
 @code {
-    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation, Animations, Scripts, PowerPoint, NotSaved, ReplaceFolder, NewPages, Original, LayOut, Words, Pictures }
+    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation, Animations, Scripts, PowerPoint, NotSaved, ReplaceFolder, NewPages, Original, LayOut, Words, Scenes }
 
     /// <summary>What the editing surface contains and which text is selected.</summary>
     public sealed record EditorState(EditedParagraph[] Paragraphs, TextRange? Range);
@@ -483,7 +484,7 @@
 
     // ───── toolbars ─────
 
-    private static readonly string[] Tabs = ["File", "Home", "Design", "Animate", "Develop", "Slide Show", "View"];
+    private static readonly string[] Tabs = ["File", "Home", "Story", "Design", "Animate", "Develop", "Slide Show", "View"];
     private string tab = "Home";
 
     private int SlideNumber => Editor.Session.Story.Slides.TakeWhile(s => s.Id != Editor.Slide.Id).Count() + 1;

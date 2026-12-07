@@ -41,27 +41,10 @@ the list of the other conversations, which it reads when it needs them.
 The chat does what it says without asking: what it changed is listed under its answer. Before it changes the tree a copy
 is kept in `.storywords/history/` in the project.
 
-## Telling and drawing the scenes
+## Telling the scenes
 
-A scene object has two buttons.
+A scene object has the button **Tell the scene**: the assistant writes 50–80 words with the characters, as the audience
+reads them. They are kept at the end of the text of the scene, after `Racconto:` (or `Told:`), where you can correct
+them. On an object that holds scenes (such as *Scenes*) the button tells all the untold ones.
 
-| Button | What it does |
-|---|---|
-| **Tell the scene** | The assistant writes 50–80 words with the characters, as the audience reads them. They are kept at the end of the text of the scene, after `Racconto:` (or `Told:`), where you can correct them |
-| **Draw the scene** | One paid request to the image model: an illustration of the scene made from its text, with the pictures of who and what is in it as references. Write in the box beside it what should be different, and draw it again |
-
-On an object that holds scenes (such as *Scenes*) the buttons tell all the untold ones, or draw all the missing
-pictures.
-
-The pictures are kept in a project of [StoryImages](../storyimages/USAGE.md), chosen under **Pictures in**. Draw and
-approve the characters and objects there first: they are matched by the names in `Presenti` and `Oggetti` (a group
-stands for its members). Each scene is also an item there, under *Scene*, with its chat and earlier pictures; the
-latest picture not rejected is the one shown and used. Where the project is looked for: the setting
-`StoryImages:Library`; the image model is configured as for StoryImages (`AzureAIFoundry:ImageModelId`).
-
-Rules of the project of pictures that start with another kind of picture, such as `Personaggi e oggetti: …` or
-`Fondali: …`, are not applied to scenes.
-
-[StoryPoint](../storypoint/USAGE.md#from-a-story-and-its-pictures) makes a presentation from the story and its
-pictures.
-
+[StoryPoint](../storypoint/USAGE.md#from-a-story) makes a presentation from the story and draws its scenes.

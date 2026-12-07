@@ -2,6 +2,7 @@ using StoryImages;
 using StoryPoint.Application;
 using StoryPoint.Model;
 using StoryPoint.Stories;
+using StoryPoint.UI;
 using StoryWords;
 using Xunit;
 
@@ -21,7 +22,7 @@ public sealed class StoriesTests : IDisposable
             new Node("story", null, NodeKind.Story, "Story", "Titolo di lavoro: The tale"),
             new Node("scenes", null, NodeKind.Scene, "Scenes"),
             new Node("n-one", "scenes", NodeKind.Scene, "01 · Start", $"Ambientazione: Old town, today.\nPresenti: Friends; people.\nOggetti: nessuno indispensabile; the lamp nello sfondo.\nAzione: They meet.\nFrase per il pubblico: {line}"),
-            new Node("n-two", "scenes", NodeKind.Scene, "02 · Gift", "Ambientazione: New town.\nPresenti: Friends.\nOggetti: Lamp.\nAzione: A gift.\nFrase per il pubblico: «Thanks.»"),
+            new Node("n-two", "scenes", NodeKind.Scene, "02 · Gift", "Ambientazione: New town.\nPresenti: Friends.\nOggetti: Lamp.\nAzione: A gift.\nFrase per il pubblico: «Thanks.»\nRacconto: Ann gives the lamp."),
             new Node("settings", null, NodeKind.Setting, "Settings"),
             new Node("n-old", "settings", NodeKind.Setting, "Old town"),
             new Node("n-new", "settings", NodeKind.Setting, "New town"),
@@ -36,11 +37,12 @@ public sealed class StoriesTests : IDisposable
         return data.ToArray();
     }
 
-    // Two friends, one of whom has no picture yet, and a lamp.
-    private string Pictures()
+    // Two friends, one of whom has no picture yet, and a lamp; the rules for cut-out subjects are not for scenes.
+    private string Assets()
     {
-        var project = Path.Combine(folder, "pictures");
+        var project = Path.Combine(folder, "assets", "Drawings");
         StoryImages.StoryProject.Open(project);
+        StoryImages.StoryProject.Change(project, p => p with { Style = "Pixel art.", Rules = "Personaggi: on a white background.\nAlways cheerful." });
         void Item(string id, string name, string kind, string parent, bool drawn)
         {
             var session = SetSession.Create(Path.Combine(project, StoryImages.StoryProject.Resources, id),
@@ -54,7 +56,18 @@ public sealed class StoriesTests : IDisposable
         return project;
     }
 
-    private static SetSession Open(string project, string id) => SetSession.Open(Path.Combine(project, StoryImages.StoryProject.Resources, id));
+    private sealed class Painter : IImageMaker
+    {
+        public List<(string Prompt, IReadOnlyList<ReferenceImage> References)> Requests { get; } = [];
+        public string? Unavailable => null;
+        public string Name => "fake painter";
+
+        public Task<byte[]> MakeAsync(string prompt, ImageShape shape, IReadOnlyList<ReferenceImage> references, CancellationToken cancellationToken)
+        {
+            Requests.Add((prompt, references));
+            return Task.FromResult(Drawn(Requests.Count == 1 ? SkiaSharp.SKColors.Navy : SkiaSharp.SKColors.Green));
+        }
+    }
 
     [Fact]
     public void A_story_becomes_slides_and_bringing_it_again_changes_only_its_words()
@@ -84,59 +97,40 @@ public sealed class StoriesTests : IDisposable
     }
 
     [Fact]
-    public void Scenes_are_made_things_to_draw_with_the_pictures_of_who_is_in_them()
+    public async Task A_scene_is_drawn_from_its_slide_with_the_pictures_of_who_is_in_it_and_the_assets_are_not_changed()
     {
-        var project = Pictures();
+        var assets = Assets();
+        var words = Path.Combine(folder, "words", "Tale");
+        Directory.CreateDirectory(words);
+        File.WriteAllText(Path.Combine(words, WordsProject.FileName), WordsProject.Write(Words()));
+        var before = File.ReadAllText(Path.Combine(assets, StoryImages.StoryProject.FileName));
+        var painter = new Painter();
+        var editor = new EditorController(new Workspace(Path.Combine(folder, "documents")), pictures: painter,
+            stories: new StoryFolders(Path.Combine(folder, "words"), Path.Combine(folder, "assets")));
+        Assert.True(editor.BringStory(words));
+        Assert.Equal(assets, editor.AssetsOfDocument());
 
-        var first = StoryScenes.Bring(project, Words());
+        await editor.DrawScenes(assets, ["words-n-two"], "at night");
 
-        Assert.Equal((2, 0), (first.Added, first.Updated));
-        Assert.Equal(["Bob"], first.Without);
-        var two = Open(project, "scene-n-two").Set;
-        Assert.Equal(("02 · Gift", first.Group, 1536, 1024), (two.Name, two.Parent, two.Width, two.Height));
-        Assert.Contains("Azione: A gift.", two.Description);
-        Assert.Equal(["ann.png", "lamp.png"], two.References.Select(r => Path.GetFileName(r.File)));
-        // The lamp of the first scene is only part of its background.
-        Assert.Equal(["ann.png"], Open(project, "scene-n-one").Set.References.Select(r => Path.GetFileName(r.File)));
-
-        var prompt = SetAssistant.Prompt(two, new PictureRequest("q", "base", "", 1536, 1024), [.. two.References.Select(r => (r.File, (ReferenceRole?)r.Role))]);
+        var (prompt, references) = painter.Requests.Single();
+        Assert.Contains("Ann gives the lamp.", prompt);
+        Assert.Contains("What happens: A gift.", prompt);
+        Assert.Contains("at night", prompt);
         Assert.Contains("Reference picture 2: Lamp.", prompt);
-        Assert.Contains("Azione: A gift.", prompt);
+        Assert.Contains("Always cheerful.", prompt);
+        Assert.DoesNotContain("white background", prompt);
+        Assert.Equal(2, references.Count);
+        Assert.Equal(["Bob"], editor.PlanScenes(assets, ["words-n-two"]).Single().Without);
+        var slide = editor.Session.Story.FindSlide("words-n-two")!;
+        Assert.Equal(["Picture of the scene", "Words of the scene"], slide.Objects.Select(o => o.Name));
+        Assert.Equal(new Rect(0, 0, 960, 540), slide.Objects[0].Frame);
+        var first = (ImageObject)slide.Objects[0];
 
-        var again = StoryScenes.Bring(project, Words("«A new line.»"));
+        await editor.DrawScenes(assets, ["words-n-two"]);
 
-        Assert.Equal((0, 1), (again.Added, again.Updated));
-        Assert.Contains("«A new line.»", Open(project, "scene-n-one").Set.Description);
-    }
-
-    [Fact]
-    public void The_picture_of_a_scene_goes_behind_the_words_of_its_slide_and_is_replaced_where_it_is()
-    {
-        var session = DocumentSession.New();
-        Assert.True(session.Execute(new("From StoryWords", [FromWords.Bring(session.Story, Words()).Command])).Success);
-        var project = Pictures();
-        StoryScenes.Bring(project, Words());
-        Open(project, "scene-n-two").AddCandidate("base", Drawn(SkiaSharp.SKColors.Navy), 96, 64, "", null, DateTimeOffset.UnixEpoch);
-
-        var matched = FromImages.Match(session.Story, FromImages.Read(project));
-        var (batch, filled) = FromImages.Fill(session, matched);
-        Assert.True(session.Execute(batch).Success);
-
-        Assert.Equal(1, filled.Placed);
-        Assert.Equal(["01 · Start"], filled.Missing);
-        var objects = session.Story.FindSlide("words-n-two")!.Objects;
-        Assert.Equal(["02 · Gift", "Words of the scene"], objects.Select(o => o.Name));
-        Assert.Equal(new Rect(0, 0, 960, 540), objects[0].Frame);
-
-        var moved = objects[0] with { Frame = new Rect(5, 6, 300, 200) };
-        Assert.True(session.Execute(new("Move", [new Rewrite(s => s.ReplaceSlide("words-n-two", x => x with { Objects = x.Objects.SetItem(0, moved) }))])).Success);
-        Open(project, "scene-n-two").AddCandidate("base", Drawn(SkiaSharp.SKColors.Green), 96, 64, "", null, DateTimeOffset.UnixEpoch.AddDays(1));
-        var (again, _) = FromImages.Fill(session, FromImages.Match(session.Story, FromImages.Read(project)));
-        Assert.True(session.Execute(again).Success);
-
-        var after = session.Story.FindSlide("words-n-two")!.Objects;
-        Assert.Equal(2, after.Length);
-        Assert.Equal((moved.Id, new Rect(5, 6, 300, 200)), (after[0].Id, after[0].Frame));
-        Assert.NotEqual(((ImageObject)moved).Resource, ((ImageObject)after[0]).Resource);
+        var again = (ImageObject)editor.Session.Story.FindSlide("words-n-two")!.Objects[0];
+        Assert.Equal(first.Id, again.Id);
+        Assert.NotEqual(first.Resource, again.Resource);
+        Assert.Equal(before, File.ReadAllText(Path.Combine(assets, StoryImages.StoryProject.FileName)));
     }
 }

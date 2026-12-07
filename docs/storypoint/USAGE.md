@@ -115,7 +115,7 @@ the three views and the presentation, slide size and zoom.
 
 | Tab | Tools |
 |---|---|
-| File | New, New pages…, Open…, Save as…, PowerPoint…, From StoryWords…, From StoryImages…; on the desktop also Save as folder… and Unsaved work… |
+| File | New, New pages…, Open…, Save as…, PowerPoint…; on the desktop also Save as folder… and Unsaved work… |
 | Home | Clipboard, Text, Shape, Line, Arrow, Code, Image, Import slides…, Arrange, Group, Lay out…, Hide |
 | Design | Slide…, Meaning…, Styles…, Rules… |
 | Animate | Animations… |
@@ -167,19 +167,22 @@ The clipboard is internal to the application: it does not exchange content with 
 
 The words of a rule are only a note for now: what is applied is the list of placements.
 
-## From a story and its pictures
+## From a story
 
-The story is written, told and drawn in [StoryWords](../storywords/USAGE.md#telling-and-drawing-the-scenes); StoryPoint
-lays it out. Neither project is changed.
+The story is written and told in [StoryWords](../storywords/USAGE.md#telling-the-scenes); characters and objects are
+drawn in [StoryImages](../storyimages/USAGE.md). StoryPoint makes the slides and draws their scenes. It only reads the
+two projects: the pictures of the scenes belong to the presentation.
 
-File: **From StoryWords…** and choose the story. It makes one slide for each scene, with a title slide and a closing
-one, in a section for each top setting (such as the two worlds of a story). The words of a scene as told are on the
-slide (else its `Frase per il pubblico`), `Azione` goes to the notes, the other lines to the description of the slide.
-The picture of each drawn scene covers the slide, behind the words.
+| Tab **Story** | What it does |
+|---|---|
+| **From StoryWords…** | One slide for each scene, with a title slide and a closing one, in a section for each top setting. The scene as told is on the slide (else `Frase per il pubblico`), `Azione` goes to the notes, the other lines to the description. Again: only these texts are brought up to date |
+| **Draw scenes…** | The picture of this slide, or of every slide that has none. One paid request each |
 
-Do it again after changing the story or drawing more: texts and pictures are brought up to date and everything else
-stays, also the places you gave to them. Slides of scenes that are gone are left and counted. **From StoryImages…**
-places only the pictures, from a project you choose.
+A scene is drawn from the words of its slide, with the style of the StoryImages project and the pictures of the
+characters and objects named in `Presenti` and `Oggetti` (a group stands for its members). It covers the slide, behind
+the words; drawing it again, with what should be different, replaces it in its place, and **Undo** brings the earlier
+one back. Change the words or the description of a slide and the next drawing follows them. Rules of the project that
+start with another kind of picture, such as `Personaggi e oggetti: …` or `Fondali: …`, are not applied to scenes.
 
 The projects are looked for where the other applications keep them: the settings `StoryWords:Folder` and
 `StoryImages:Library` (default `%USERPROFILE%\StoryWords` and `%USERPROFILE%\StoryImages`).

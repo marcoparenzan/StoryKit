@@ -3,7 +3,6 @@
   <ItemGroup>
     <ProjectReference Include="../StoryKit.Packages/StoryKit.Packages.csproj" />
     <ProjectReference Include="../StoryKit.AI/StoryKit.AI.csproj" />
-    <ProjectReference Include="../StoryWords.Core/StoryWords.Core.csproj" />
     <PackageReference Include="SkiaSharp" Version="4.158.0" />
     <Using Include="System.Collections.Immutable" />
     <Using Include="StoryKit.Packages" />

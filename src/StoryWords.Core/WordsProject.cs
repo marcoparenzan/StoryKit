@@ -20,8 +20,6 @@ public sealed record WordsProject
     public const string FileName = "words.yaml";
 
     public string Name { get; init; } = "";
-    /// <summary>The project of StoryImages where the characters and the scenes of this story are drawn.</summary>
-    public string PictureProject { get; init; } = "";
     public ImmutableArray<Node> Nodes { get; init; } = [];
 
     public Node? Find(string? id) => Nodes.FirstOrDefault(n => n.Id == id);
@@ -118,7 +116,6 @@ public sealed record WordsProject
         .Add("format", FormatName)
         .Add("formatVersion", Version)
         .Add("name", project.Name)
-        .Add("pictures", project.PictureProject.Length == 0 ? null : project.PictureProject)
         .Add("objects", project.Nodes.Select(n => (object)new Map()
             .Add("id", n.Id).Add("parent", n.Parent).Add("kind", n.Kind.ToString().ToLowerInvariant()).Add("title", n.Title)
             .Add("text", n.Text.Length == 0 ? null : n.Text)).ToList()));
@@ -135,7 +132,6 @@ public sealed record WordsProject
             var project = new WordsProject
             {
                 Name = m.String("name"),
-                PictureProject = m.String("pictures", ""),
                 Nodes =
                 [
                     .. m.Items("objects").Select(item =>

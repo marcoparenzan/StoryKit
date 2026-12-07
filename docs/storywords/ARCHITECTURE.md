@@ -14,8 +14,5 @@ the answer ends well; a stopped or failed answer changes nothing.
 
 ## Scenes
 
-The text of a scene is read by its line names (`SceneText`, in `StoryWords.Core`), also by the other applications.
-Telling asks the assistant for the words after `Racconto:`. Drawing uses `StoryImages.Core`: `StoryScenes` makes an
-item for each scene in the project of pictures, with the pictures of its cast, and `ScenePainter` makes the
-illustration. The story file records the project of pictures it uses (`pictures:`).
-
+The text of a scene is read by its line names (`SceneText`, in `StoryWords.Core`), also by StoryPoint. Telling asks
+the assistant for the words after `Racconto:`.

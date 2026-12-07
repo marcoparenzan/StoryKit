@@ -262,7 +262,7 @@ logged by the application. A script can still read any file the user can, includ
 
 ## From a story
 
-`StoryPoint.Stories` composes a presentation from the files of the other two applications, which it only reads
-(through `StoryWords.Core` and `StoryImages.Core`). It changes the document with commands, so each step is one undo.
-Slides are known by the id of their scene, and the picture of a scene is the item `scene-<id>` of the project of
-pictures (`StoryScenes`, in `StoryImages.Core`): that is what lets everything be repeated.
+`StoryPoint.Stories` composes a presentation from a StoryWords story and draws the scenes its slides tell, with the
+style, characters and objects of a StoryImages project (`SceneDrawing`). Both projects are only read. Changes are
+commands, so each step is one undo. Slides are known by the id of their scene; the picture of a scene is an image
+tagged `scene-picture`, whose description keeps what was sent to make it.

@@ -68,18 +68,6 @@ public static class Pixels
         return Png(result);
     }
 
-    /// <summary>A smaller JPEG of a picture, to be shown in a page; null when it is not a picture.</summary>
-    public static byte[]? Preview(ReadOnlySpan<byte> bytes, int width)
-    {
-        using var source = Decode(bytes);
-        if (source is null) return null;
-        var scale = Math.Min(1f, (float)width / source.Width);
-        using var small = source.Resize(new SKImageInfo((int)(source.Width * scale), (int)(source.Height * scale)),
-            new SKSamplingOptions(SKCubicResampler.Mitchell));
-        using var data = small?.Encode(SKEncodedImageFormat.Jpeg, 85);
-        return data?.ToArray();
-    }
-
     /// <summary>
     /// The picture redrawn in large pixels: reduced so that its longer side has <paramref name="grid"/> of them and
     /// enlarged again without smoothing. Pictures treated so have the same grain.

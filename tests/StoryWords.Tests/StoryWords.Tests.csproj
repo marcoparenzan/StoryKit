@@ -8,7 +8,6 @@
     <ProjectReference Include="../../src/StoryWords.Core/StoryWords.Core.csproj" />
     <ProjectReference Include="../../src/StoryWords.UI/StoryWords.UI.csproj" />
     <ProjectReference Include="../../src/StoryKit.AI.AgentFramework/StoryKit.AI.AgentFramework.csproj" />
-    <ProjectReference Include="../../src/StoryImages.Core/StoryImages.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

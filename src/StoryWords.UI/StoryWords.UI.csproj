@@ -6,7 +6,6 @@
     <SupportedPlatform Include="browser" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="11.0.0" />
     <ProjectReference Include="../StoryWords.Core/StoryWords.Core.csproj" />
-    <ProjectReference Include="../StoryImages.Core/StoryImages.Core.csproj" />
     <ProjectReference Include="../StoryKit.UI/StoryKit.UI.csproj" />
     <Using Include="System.Collections.Immutable" />
     <Using Include="StoryKit.Packages" />

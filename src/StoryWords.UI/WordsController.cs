@@ -101,7 +101,6 @@ public sealed partial class WordsController(string home, WordsAssistant assistan
     public void Close()
     {
         asking?.Cancel();
-        drawing?.Cancel();
         asking = null;
         Session = null;
         locks?.Release(this);
@@ -147,7 +146,7 @@ public sealed partial class WordsController(string home, WordsAssistant assistan
         if (Session is not { } session) return false;
         var before = session.Project;
         var next = change(before);
-        if (next.Nodes.SequenceEqual(before.Nodes) && next.Name == before.Name && next.PictureProject == before.PictureProject) return false;
+        if (next.Nodes.SequenceEqual(before.Nodes) && next.Name == before.Name) return false;
         if (!Try(() => session.Save(next))) return false;
         earlier.Add(before);
         if (earlier.Count > MaxUndo) earlier.RemoveAt(0);
@@ -269,7 +268,6 @@ public sealed partial class WordsController(string home, WordsAssistant assistan
     public void Dispose()
     {
         asking?.Cancel();
-        drawing?.Cancel();
         locks?.Release(this);
     }
 }

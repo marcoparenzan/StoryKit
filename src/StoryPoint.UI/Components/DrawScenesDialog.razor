@@ -1,0 +1,78 @@
+@* Drawing the scenes told by the slides, with the characters and objects of a StoryImages project. *@
+@using StoryPoint.Stories
+@inject EditorController Editor
+
+@{
+    var scenes = SceneDrawing.Scenes(Editor.View).ToList();
+    var current = scenes.FirstOrDefault(s => s.Id == Editor.Slide?.Id);
+    var undrawn = scenes.Where(s => SceneDrawing.PictureOf(s) is null).ToList();
+}
+
+<Modal Title="Draw the scenes" Wide="true" Close="Close">
+    <ChildContent>
+        @if (scenes.Count == 0)
+        {
+            <p class="sp-hint">No slide tells a scene yet. Bring the story first, with <strong>From StoryWords…</strong>.</p>
+        }
+        else if (Editor.IsDrawing)
+        {
+            <p role="status"><span class="sp-spinner" aria-hidden="true"></span> Drawing picture @Editor.DrawingProgress.Current of @Editor.DrawingProgress.Total with @Editor.PictureModel. Each takes a minute or two.</p>
+            <p class="sp-hint">You can close this window: the pictures arrive on their slides.</p>
+        }
+        else
+        {
+            <label>Characters and objects from
+                <select aria-label="Project of characters and objects" @bind="assets">
+                    <option value="">choose a StoryImages project</option>
+                    @foreach (var folder in Editor.AssetProjects())
+                    {
+                        <option value="@folder">@Path.GetFileName(folder)</option>
+                    }
+                </select>
+            </label>
+            @if (current is not null)
+            {
+                var plan = Editor.PlanScenes(assets, [current.Id]).FirstOrDefault();
+                <fieldset>
+                    <legend>This slide: @current.Title</legend>
+                    @if (plan is not null)
+                    {
+                        <p class="sp-hint">With the pictures of: @(plan.Cast.IsEmpty ? "nobody" : string.Join(", ", plan.Cast))@(plan.Without.IsEmpty ? "" : $". No picture yet of: {string.Join(", ", plan.Without)}")</p>
+                    }
+                    <input aria-label="What should be different" placeholder="What should be different (optional)" @bind="wanted" />
+                    <button type="button" class="primary" disabled="@(assets.Length == 0 || Editor.PicturesUnavailable is not null)" @onclick="() => Draw([current.Id], wanted)">🎨 @(SceneDrawing.PictureOf(current) is null ? "Draw this scene" : "Draw this scene again")</button>
+                </fieldset>
+            }
+            <fieldset>
+                <legend>The whole story</legend>
+                <p class="sp-hint">@(scenes.Count - undrawn.Count) of @scenes.Count scenes have a picture.</p>
+                <button type="button" disabled="@(undrawn.Count == 0 || assets.Length == 0 || Editor.PicturesUnavailable is not null)" @onclick="() => Draw([.. undrawn.Select(s => s.Id)], string.Empty)">🎨 Draw the @undrawn.Count missing</button>
+            </fieldset>
+            <p class="sp-hint">@(Editor.PicturesUnavailable ?? $"Each picture is a paid request to {Editor.PictureModel}, which receives the words of the slide and the pictures named.")</p>
+        }
+    </ChildContent>
+    <Buttons>
+        @if (Editor.IsDrawing)
+        {
+            <button type="button" @onclick="Editor.StopDrawing">Stop</button>
+        }
+        <button type="button" @onclick="() => Close.InvokeAsync()">Close</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+    /// <summary>Changes at every render of the window, so that progress is shown.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private string assets = "";
+    private string wanted = "";
+
+    protected override void OnInitialized() => assets = Editor.AssetsOfDocument();
+
+    private async Task Draw(string[] slides, string asked)
+    {
+        wanted = "";
+        await Editor.DrawScenes(assets, slides, asked);
+    }
+}

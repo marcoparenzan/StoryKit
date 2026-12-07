@@ -48,9 +48,6 @@ public sealed class SetAssistant(IAssistant assistant)
             The list of poses and the reference pictures given below are how the set is now. Earlier messages may speak
             of poses or pictures that have been removed since: do not bring them back unless the person names them.
             """);
-        if (set.Tags.Contains(StoryScenes.Kind))
-            text.Append("\nThis set is one scene of a story, not a character: each picture is the whole illustration of that "
-                + "moment. Its reference pictures show who is in it. In request_picture say what should be in this picture.");
         text.Append("\n\nSet: ").Append(set.Name).Append('\n');
         if (set.Description.Length > 0) text.Append("Description: ").Append(set.Description).Append('\n');
         if (set.Style.Length > 0) text.Append("Style: ").Append(set.Style).Append('\n');
@@ -191,7 +188,6 @@ public sealed class SetAssistant(IAssistant assistant)
     /// <param name="references">The references sent with it, in order.</param>
     public static string Prompt(ImageSet set, PictureRequest request, IReadOnlyList<(string Name, ReferenceRole? Role)> references)
     {
-        if (set.Tags.Contains(StoryScenes.Kind)) return StoryScenes.Prompt(set, request, references);
         var text = new StringBuilder();
         text.Append("Draw one picture of ").Append(set.Name).Append('.');
         if (set.Description.Length > 0) text.Append('\n').Append(set.Description);

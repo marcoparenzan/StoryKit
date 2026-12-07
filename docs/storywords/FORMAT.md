@@ -12,7 +12,6 @@ XmasStory2026/
 |---|---|
 | `format`, `formatVersion` | `storywords`, `2` |
 | `name` | Name of the project |
-| `pictures` | Optional: name of the StoryImages project where the characters and scenes are drawn |
 | `objects` | `id`, `parent` (absent at the top), `kind` (folder, story, scene, character, setting, object), `title`, `text` |
 
 The order of the list is the order among brothers. Every parent must exist and there is no loop.

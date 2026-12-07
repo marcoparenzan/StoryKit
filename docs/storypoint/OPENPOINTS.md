@@ -242,3 +242,5 @@
 - From a story: the scene lines are recognised by their names, in Italian or English.
 - The box of a long text is sized by an estimate of its lines: check the slides with much text.
 - Title and closing slides have no picture.
+- A picture of a scene can show a character twice, or an extra that looks like one: draw it again saying so.
+- Earlier pictures of a scene are not kept, only what Undo can bring back.

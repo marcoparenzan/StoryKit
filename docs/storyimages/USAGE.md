@@ -100,11 +100,3 @@ References and style have **📋 Paste** and **⛶ Capture screen…** beside **
 **Ctrl+V** gives the picture to the references or the style under the pointer, otherwise to the chat. **⛶ Capture screen…** asks for a screen or a window, then
 shows it: drag over the part you want, **Use the selection** (or **Take it all**). A whole screen includes this window,
 so choose the window that has what you want; **Win+Shift+S** and paste works too. The role of each reference is chosen under its picture.
-
-## Scenes of a story
-
-[StoryWords](../storywords/USAGE.md#telling-and-drawing-the-scenes) draws the scenes of a story into a project: items
-of kind *scena* under *Scene*, whose description is the text of the scene and whose references are the pictures of who
-is in it. They can be discussed and drawn here like any item. The prompt of a scene asks for a complete illustration,
-not for one subject, and leaves out the rules headed `Personaggi`, `Oggetti` or `Fondali`.
-
