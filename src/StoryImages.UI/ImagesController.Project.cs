@@ -19,8 +19,24 @@ public sealed partial class ImagesController
         }
     }
 
-    /// <summary>The folder that holds the projects.</summary>
-    public string Home => StoryProject.Exists(Library.Root) ? Path.GetDirectoryName(Library.Root) ?? Library.Root : Library.Root;
+    /// <summary>The folder that holds the projects: never that of a project.</summary>
+    public string Home { get; private set; } = HomeOf(library.Root);
+
+    private static string HomeOf(string folder) => StoryProject.Exists(folder) ? Path.GetDirectoryName(folder) ?? folder : folder;
+
+    public IReadOnlyList<string> Projects() => new ImageLibrary(Home).Projects();
+
+    /// <summary>Opens a project; one that is not there is reported, and the projects are shown.</summary>
+    public bool OpenProject(string folder)
+    {
+        if (!StoryProject.Exists(folder))
+        {
+            Report($"There is no project '{Path.GetFileName(folder)}' in {Path.GetDirectoryName(folder)}.", error: true);
+            return false;
+        }
+        UseLibrary(folder);
+        return true;
+    }
 
     public bool NewProject(string name)
     {

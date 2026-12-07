@@ -29,10 +29,11 @@ builder.Services.AddSingleton<PictureStore>();
 // One controller per window, each free to choose its own folder of sets.
 builder.Services.AddScoped(provider =>
 {
-    var start = project is { Length: > 0 } ? Path.Combine(folder, project) : folder;
-    return new ImagesController(new ImageLibrary(start), provider.GetRequiredService<SetAssistant>(),
+    var controller = new ImagesController(new ImageLibrary(folder), provider.GetRequiredService<SetAssistant>(),
         provider.GetRequiredService<IImageMaker>(), provider.GetRequiredService<DocumentLocks>(),
         font: Path.Combine(AppContext.BaseDirectory, "fonts", "DejaVuSans.ttf"));
+    if (project is { Length: > 0 }) controller.OpenProject(Path.Combine(folder, project));
+    return controller;
 });
 
 var app = builder.Build();

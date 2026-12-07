@@ -8,8 +8,11 @@
 <div class="sp-app" @ref="root">
     <header class="sp-titlebar">
         <span class="sp-brand"><img src="_content/StoryImages.UI/appicon.svg" alt="" draggable="false" /><strong>StoryImages</strong></span>
-        <button type="button" title="Back to the projects" disabled="@(Images.Project is null)" @onclick="Images.LeaveProject">Projects</button>
-        <button type="button" title="Back to the items of the project" disabled="@(Images.Set is null)" @onclick="Images.Close">@(Images.Project?.Name ?? "Items")</button>
+        @if (Images.Project is { } opened)
+        {
+            <button type="button" title="Back to the projects" @onclick="Leave">Projects</button>
+            <button type="button" title="Back to the items of the project" disabled="@(Images.Set is null)" @onclick="Images.Close">@opened.Name</button>
+        }
         @if (Images.Set is { } set)
         {
             <button type="button" title="Name, tags, description, rules, size and reference pictures" @onclick="() => properties = true">Item…</button>
@@ -46,7 +49,7 @@
             {
                 <section>
                     <h2>Folder of the projects</h2>
-                    <form @onsubmit="() => Images.UseLibrary(library)">
+                    <form @onsubmit="UseFolder">
                         <input aria-label="Folder of the projects" @bind="library" @bind:event="oninput" />
                         <button type="submit">Use this folder</button>
                     </form>
@@ -54,9 +57,9 @@
                 <section>
                     <h2>Projects</h2>
                     <ul class="sp-list">
-                        @foreach (var each in Images.Library.Projects())
+                        @foreach (var each in Images.Projects())
                         {
-                            <li @key="each"><button type="button" @onclick="() => Images.UseLibrary(each)"><strong>@Path.GetFileName(each)</strong></button></li>
+                            <li @key="each"><button type="button" @onclick="() => Images.OpenProject(each)"><strong>@Path.GetFileName(each)</strong></button></li>
                         }
                     </ul>
                     <form @onsubmit="CreateProject">
@@ -123,7 +126,8 @@
         }
         else
         {
-            <span title="@Images.Library.Root">@Images.Library.Root</span>
+            var place = Images.Project is null ? Images.Home : Images.Library.Root;
+            <span title="@place">@place</span>
         }
         @if (Images.Making)
         {
@@ -205,6 +209,18 @@
     private void Create()
     {
         if (Images.NewSet(name, kind)) name = "";
+    }
+
+    private void UseFolder()
+    {
+        Images.UseLibrary(library);
+        library = Images.Home;
+    }
+
+    private void Leave()
+    {
+        Images.LeaveProject();
+        library = Images.Home;
     }
 
     private void CreateProject()

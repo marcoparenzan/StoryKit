@@ -77,7 +77,8 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
         if (!Path.IsPathFullyQualified(folder.Trim())) throw new ArgumentException("Write the full path of the folder.");
         Close();
         Library = new ImageLibrary(folder.Trim());
-        Report($"The sets are in {Library.Root}.");
+        Home = HomeOf(Library.Root);
+        Notify();
     });
 
     public bool NewSet(string name, string kind = "")

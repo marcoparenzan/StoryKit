@@ -62,6 +62,24 @@ public class ControllerTests
     }
 
     [Fact]
+    public void The_folder_of_the_projects_is_never_that_of_a_project()
+    {
+        var (images, _, _) = Support.Window();
+        var home = images.Home;
+
+        Assert.False(images.OpenProject(Path.Combine(home, "Gone")));
+        Assert.Equal(home, images.Home);
+        Assert.Null(images.Project);
+        Assert.True(images.NewProject("Xmas"), images.Message);
+        Assert.Equal(("Xmas", home), (images.Project!.Name, images.Home));
+        Assert.Equal([Path.Combine(home, "Xmas")], images.Projects());
+
+        images.LeaveProject();
+
+        Assert.Equal((home, home), (images.Home, images.Library.Root));
+    }
+
+    [Fact]
     public void Poses_are_copied_from_another_set_and_asked_for_in_the_chat()
     {
         var images = WithReference(out _, out var maker);
