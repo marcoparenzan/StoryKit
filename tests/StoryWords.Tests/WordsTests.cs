@@ -80,6 +80,31 @@ public class WordsTests
     }
 
     [Fact]
+    public async Task The_chat_of_one_object_can_read_what_was_said_about_another()
+    {
+        var (words, assistant) = Support.Window();
+        words.NewProject("Xmas");
+        words.Select("story");
+        words.Draft = "the hero is a lighthouse keeper";
+        await words.SendAsync();
+        words.Select("scenes");
+        var read = "";
+        assistant.Answer = async (request, token) =>
+        {
+            read = await FakeAssistant.Call(request, "read_chat", new() { ["id"] = "story" }, token);
+            return "Read.";
+        };
+        words.Draft = "make the scenes";
+
+        await words.SendAsync();
+
+        Assert.Contains("- Story [id: story], messages: 2", assistant.Requests[^1].Instructions);
+        Assert.Contains("lighthouse keeper", read);
+        Assert.Contains("An answer.", read);
+        Assert.Single(assistant.Requests[^1].Conversation);
+    }
+
+    [Fact]
     public void A_project_changed_outside_is_not_written_over()
     {
         var (words, _) = Support.Window();

@@ -7,5 +7,6 @@
 | `StoryWords.Server` | The local web host |
 
 The tools of the chat (`read_object`, `create_object`, `write_object`, `rename_object`, `move_object`,
-`remove_object`) work on a copy of the tree and record steps. The steps are applied, saved and made undoable only when
+`remove_object`) work on a copy of the tree and record steps. `read_chat` gives it the conversation of any object (the
+newest 40,000 characters), so that no conversation is shut inside one object. The steps are applied, saved and made undoable only when
 the answer ends well; a stopped or failed answer changes nothing.

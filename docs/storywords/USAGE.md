@@ -34,5 +34,8 @@ Then open <http://localhost:5220>. To install the command `storywords`, see
 | Remove | 🗑 |
 | Go back | **↶ Undo**: the last changes of the tree, yours and the chat's, while the window is open |
 
+Each object has its own conversation, saved in the project. The model is sent the last 20 messages of the open object and
+the list of the other conversations, which it reads when it needs them.
+
 The chat does what it says without asking: what it changed is listed under its answer. Before it changes the tree a copy
 is kept in `.storywords/history/` in the project.

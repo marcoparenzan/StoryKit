@@ -229,7 +229,7 @@ public sealed class WordsController(string home, WordsAssistant assistant, Docum
         Notify();
         try
         {
-            var answer = await assistant.AskAsync(session.Project, node, Chat, session.Content, arrived =>
+            var answer = await assistant.AskAsync(session.Project, node, Chat, session.Content, session.Chat, arrived =>
             {
                 if (!ReferenceEquals(asking, cancellation) || arrived is not ReplyText words) return;
                 Streamed += words.Added;
