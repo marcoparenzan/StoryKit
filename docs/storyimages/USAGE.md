@@ -92,5 +92,6 @@ character of a group, a background of a world.
 ## Pictures from the clipboard or the screen
 
 References and style have **📋 Paste** and **⛶ Capture screen…** beside **＋ Picture**; the chat has the capture button.
-**Ctrl+V** gives the picture to the references or the style under the pointer, otherwise to the chat. To take only a part
-of the screen, use **Win+Shift+S** and then paste. The role of each reference is chosen under its picture.
+**Ctrl+V** gives the picture to the references or the style under the pointer, otherwise to the chat. **⛶ Capture screen…** asks for a screen or a window, then
+shows it: drag over the part you want, **Use the selection** (or **Take it all**). A whole screen includes this window,
+so choose the window that has what you want; **Win+Shift+S** and paste works too. The role of each reference is chosen under its picture.

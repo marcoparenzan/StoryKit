@@ -57,7 +57,9 @@ export function attach(root) {
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
             canvas.getContext('2d').drawImage(video, 0, 0);
-            const blob = await new Promise(done => canvas.toBlob(done, 'image/png'));
+            stream.getTracks().forEach(track => track.stop());
+            const part = await choosePart(canvas);
+            const blob = part && await new Promise(done => part.toBlob(done, 'image/png'));
             if (blob) give(inputFor(capture), [named(blob, 'screen', 0)]);
         } catch (error) {
             // Closing the browser's choice of window is not an error.
@@ -77,6 +79,87 @@ export function attach(root) {
             document.removeEventListener('paste', onPaste);
         }
     };
+}
+
+// Shows what was captured and lets a rectangle be drawn over it. Gives the part chosen, all of it, or null.
+function choosePart(picture) {
+    return new Promise(done => {
+        const element = (tag, className, text) => {
+            const made = document.createElement(tag);
+            made.className = className;
+            if (text) made.textContent = text;
+            return made;
+        };
+        const overlay = element('div', 'si-crop');
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-label', 'Choose the part to keep');
+        const bar = element('div', 'si-crop-bar');
+        const use = element('button', 'primary', 'Use the selection');
+        const all = element('button', '', 'Take it all');
+        const cancel = element('button', '', 'Cancel');
+        use.type = all.type = cancel.type = 'button';
+        use.disabled = true;
+        bar.append(element('span', '', 'Drag over the part you want.'), use, all, cancel);
+        const stage = element('div', 'si-crop-stage');
+        const box = element('div', 'si-crop-box');
+        box.hidden = true;
+        stage.append(picture, box);
+        overlay.append(bar, stage);
+
+        let start = null;
+        let chosen = null;
+        // A point of the pointer, inside the picture as it is shown.
+        const at = event => {
+            const shown = picture.getBoundingClientRect();
+            return {
+                x: Math.min(Math.max(event.clientX - shown.left, 0), shown.width),
+                y: Math.min(Math.max(event.clientY - shown.top, 0), shown.height),
+            };
+        };
+        picture.addEventListener('pointerdown', event => {
+            event.preventDefault();
+            picture.setPointerCapture(event.pointerId);
+            start = at(event);
+        });
+        picture.addEventListener('pointermove', event => {
+            if (!start) return;
+            const now = at(event);
+            chosen = {
+                x: Math.min(start.x, now.x), y: Math.min(start.y, now.y),
+                width: Math.abs(now.x - start.x), height: Math.abs(now.y - start.y),
+            };
+            Object.assign(box.style, { left: `${chosen.x}px`, top: `${chosen.y}px`, width: `${chosen.width}px`, height: `${chosen.height}px` });
+            box.hidden = false;
+            use.disabled = chosen.width < 8 || chosen.height < 8;
+        });
+        picture.addEventListener('pointerup', () => start = null);
+
+        const finish = result => {
+            document.removeEventListener('keydown', onKey, true);
+            overlay.remove();
+            done(result);
+        };
+        const cut = () => {
+            const scale = picture.width / picture.getBoundingClientRect().width;
+            const part = document.createElement('canvas');
+            part.width = Math.round(chosen.width * scale);
+            part.height = Math.round(chosen.height * scale);
+            part.getContext('2d').drawImage(picture, chosen.x * scale, chosen.y * scale, part.width, part.height, 0, 0, part.width, part.height);
+            finish(part);
+        };
+        const onKey = event => {
+            if (event.key === 'Escape') finish(null);
+            else if (event.key === 'Enter' && !use.disabled) cut();
+            else return;
+            event.preventDefault();
+            event.stopPropagation();
+        };
+        use.addEventListener('click', cut);
+        all.addEventListener('click', () => finish(picture));
+        cancel.addEventListener('click', () => finish(null));
+        document.addEventListener('keydown', onKey, true);
+        document.body.append(overlay);
+    });
 }
 
 function named(blob, origin, index) {

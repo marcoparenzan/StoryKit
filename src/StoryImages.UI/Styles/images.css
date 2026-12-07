@@ -116,6 +116,15 @@
     .si-pending li { @apply flex items-center gap-1.5 rounded-xs border border-line px-2 py-0.5 text-xs; }
     .si-pending li button { @apply border-0 bg-transparent px-0.5; }
 
+    /* ───── choosing a part of a captured screen ───── */
+    .si-crop { @apply fixed inset-0 z-50 flex flex-col items-center gap-2 bg-slate-900/90 p-3; }
+    .si-crop-bar { @apply flex flex-none items-center gap-2 text-white; }
+    .si-crop-bar button { @apply border border-slate-300 bg-white px-3 py-1 text-slate-800 disabled:opacity-50; }
+    .si-crop-bar button.primary { @apply bg-accent border-accent text-white; }
+    .si-crop-stage { @apply relative select-none; }
+    .si-crop-stage canvas { @apply block cursor-crosshair touch-none; max-width: calc(100vw - 2rem); max-height: calc(100vh - 5rem); }
+    .si-crop-box { @apply pointer-events-none absolute border-2 border-dashed border-amber-400 bg-amber-300/20; }
+
     /* ───── dialogs ───── */
     .si-compare { @apply flex gap-3; }
     .si-large { @apply flex min-w-0 flex-1 flex-col items-center gap-1; }
