@@ -80,7 +80,7 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
         Report($"The sets are in {Library.Root}.");
     });
 
-    public bool NewSet(string name)
+    public bool NewSet(string name, string kind = "")
     {
         name = Names.Line(name);
         if (name.Length == 0)
@@ -88,7 +88,12 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
             Report("The set needs a name.", error: true);
             return false;
         }
-        return Try(() => Load(SetSession.Create(Library.NewFolder(name), new ImageSet { Name = name })));
+        return Try(() =>
+        {
+            var project = StoryProject.Open(Library.Root);
+            Load(SetSession.Create(Library.NewFolder(name),
+                new ImageSet { Name = name, Tags = Names.Tags([kind]), Width = project.Width, Height = project.Height }));
+        });
     }
 
     public bool Open(string folder) => Try(() =>
@@ -129,7 +134,7 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
         asking?.Cancel();
         making?.Cancel();
         (asking, making) = (null, null);
-        (Draft, Streamed, ChangedOnDisk, HeldElsewhere, Waiting, Selected) = ("", "", false, null, null, null);
+        (Draft, Streamed, ChangedOnDisk, HeldElsewhere, Waiting, Selected, About) = ("", "", false, null, null, null, null);
         pending.Clear();
     }
 
@@ -204,6 +209,7 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
                 var session = SetSession.Create(Library.NewFolder(name), new ImageSet
                 {
                     Name = name, Style = Names.Clean(style).Trim(), Rules = Names.Clean(rules).Trim(), Poses = [.. character.Poses],
+                    Width = StoryProject.Open(Library.Root).Width, Height = StoryProject.Open(Library.Root).Height,
                 });
                 var file = session.Put("references", info.Name, bytes);
                 session.Save(session.Set with { References = [new Reference(Names.NewId("r"), file, ReferenceRole.Identity)] });
@@ -330,6 +336,15 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
         Notify();
     }
 
+    /// <summary>The pose the chat is about; null when it is about the whole item.</summary>
+    public string? About { get; private set; }
+
+    public void Discuss(string? pose)
+    {
+        (About, Selected) = (pose, null);
+        Notify();
+    }
+
     public bool Approve(string picture) => Do(s => s.Approve(picture));
     public bool Reject(string picture) => Do(s => s.Reject(picture));
     public bool Restore(string picture) => Do(s => s.Restore(picture));
@@ -366,7 +381,7 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
         string? file = null;
         Do(session =>
         {
-            var pictures = session.Set.Poses.Select(session.Set.Approved).OfType<Picture>()
+            var pictures = session.Set.Poses.SelectMany(pose => session.Set.Pictures.Where(p => p.Pose == pose && p.State == PictureState.Approved))
                 .Select(p => (p.Pose, Bytes: session.Content(p.File))).Where(p => p.Bytes is not null)
                 .Select(p => (p.Pose, p.Bytes!)).Take(200).ToList();
             if (pictures.Count == 0) throw new IOException("There is no approved picture yet.");

@@ -9,13 +9,14 @@
     {
         var set = session.Set;
         <div class="si-log" @ref="log" aria-live="polite">
-            @if (set.Chat.IsEmpty)
+            @{ var visible = set.Chat.Where(m => Images.About is null || m.Pose == Images.About).ToList(); }
+            @if (visible.Count == 0)
             {
                 <p class="sp-hint"><strong>1.</strong> On the left, check which pictures are <em>sent</em>. <strong>2.</strong> Below, say what you want. <strong>3.</strong> Press <strong>Generate…</strong> on the proposal.</p>
                 <p class="sp-hint">Paste a picture with <strong>Ctrl+V</strong>, or capture the screen.</p>
                 <p class="sp-hint">Messages, attached pictures and the references marked <em>sent</em> go to the model service. A picture is made only when you confirm it.</p>
             }
-            @foreach (var message in set.Chat)
+            @foreach (var message in visible)
             {
                 <article @key="message.Id" class="si-message @(message.FromUser ? "user" : "")">
                     @if (message.Text.Length > 0)
@@ -78,6 +79,11 @@
         </div>
 
         <div class="si-composer">
+            @if (Images.About is { } about)
+            {
+                <p class="si-about">Talking about the pose <strong>@about</strong>; its picture goes with each message.
+                    <button type="button" @onclick="() => Images.Discuss(null)">✕ whole item</button></p>
+            }
             @if (Images.Pending.Count > 0)
             {
                 <ul class="si-pending">

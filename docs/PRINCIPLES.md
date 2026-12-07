@@ -22,12 +22,12 @@ model is a prompt.
 
 | What | Today |
 |---|---|
-| Description, style, rules, references of a subject | In the set folder (`set.yaml`, `references/`) |
-| What was asked and answered | In the set's chat and in StoryWords themes |
+| Description, rules, references of a subject | In `project.yaml` and `resources/` of the project |
+| What was asked and answered | In `chat/` of the project and in StoryWords themes |
 | The words sent for each picture, and the model | Stored with the picture |
-| Reusing poses | Copied between sets, with their descriptions |
-| One style for a whole story | In `project.yaml`, used by StoryImages instead of the style of each set |
-| A project that gathers story, sets used and presentation | `project.yaml` names the sets used; **story and presentation are not linked yet** |
+| Reusing poses | Copied between items of a project; **not yet between projects** |
+| One style for a whole story | In `project.yaml`: words, rules and pictures |
+| A project that gathers story, pictures and presentation | The pictures are in it; **story and presentation are not linked yet** |
 | The instructions the programs add to prompts | **In the code,** not editable in the project |
 | Changing model or provider | The service is configurable, but **consistency across models is not tested** |
 

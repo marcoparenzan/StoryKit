@@ -41,7 +41,7 @@ public class ControllerTests
         Assert.True(images.AddPose("waves"), images.Message);
         Assert.True(images.AddPose("sits"), images.Message);
         var source = images.Session!.Folder;
-        var before = File.ReadAllText(Path.Combine(source, "set.yaml"));
+        var before = SetFormat.Write(SetSession.Open(source).Set);
         Assert.True(images.NewSet("Piero"), images.Message);
         Assert.True(images.AddPose("sits"), images.Message);
 
@@ -50,7 +50,7 @@ public class ControllerTests
 
         Assert.Equal(["sits", "waves"], images.Set!.Poses);
         Assert.Equal(["waves", "sits"], images.Set.Chat.Single().Requests.Select(r => r.Pose));
-        Assert.Equal(before, File.ReadAllText(Path.Combine(source, "set.yaml")));
+        Assert.Equal(before, SetFormat.Write(SetSession.Open(source).Set));
         Assert.Empty(maker.Requests);
     }
 
@@ -65,25 +65,57 @@ public class ControllerTests
     }
 
     [Fact]
-    public void A_project_gives_its_style_to_the_pictures_without_changing_the_set()
+    public void A_project_gives_its_style_and_style_pictures_without_changing_the_item()
     {
         var images = WithReference(out _, out _);
-        var folder = Path.Combine(images.Library.Root + "-project", "Story");
-        Assert.True(images.UseProject(folder), images.Message);
-        Assert.True(images.SetProjectStyle("Watercolour.", "No words."), images.Message);
-        Assert.True(images.ToggleInProject(), images.Message);
+        Assert.True(images.ChangeProject(p => p with { Style = "Watercolour.", Rules = "No words.", Width = 200, Height = 200 }), images.Message);
+        Assert.True(images.AddStyleImage("ink.png", Support.Picture()), images.Message);
 
         images.Draft = "waves";
         images.PlanFromDraft("waves", 128, 96);
 
-        var prompt = images.Waiting!.Single().Prompt;
-        Assert.Contains("Watercolour.", prompt);
-        Assert.DoesNotContain("Black and white ink.", prompt);
-        Assert.Contains("No words.", prompt);
-        Assert.Contains("A discreet moustache.", prompt);
+        var planned = images.Waiting!.Single();
+        Assert.Contains("Watercolour.", planned.Prompt);
+        Assert.DoesNotContain("Black and white ink.", planned.Prompt);
+        Assert.Contains("No words.", planned.Prompt);
+        Assert.Contains("A discreet moustache.", planned.Prompt);
+        Assert.Equal(["references/face.png", "$style/ink.png"], planned.References.Select(r => r.File));
+        Assert.NotNull(images.Session!.Content("$style/ink.png"));
         Assert.Equal("Black and white ink.", images.Set!.Style);
-        Assert.Equal(["marco"], StoryProject.Open(folder).Sets);
-        Assert.Equal("Story", images.Project!.Name);
+        Assert.Single(images.Set.References);
+        images.CancelPlan();
+        Assert.True(images.NewSet("New one", "sfondo"), images.Message);
+        Assert.Equal((200, 200), (images.Set!.Width, images.Set.Height));
+        Assert.Equal(["sfondo"], images.Set.Tags);
+    }
+
+    [Fact]
+    public async Task A_pose_is_discussed_with_its_picture_and_several_can_be_made_at_once()
+    {
+        var images = WithReference(out var assistant, out var maker);
+        images.Draft = "waving";
+        images.PlanFromDraft("waves", 128, 96);
+        images.Copies = 3;
+        await images.MakeAsync();
+        Assert.Equal(3, maker.Requests.Count);
+        Assert.Equal(3, images.Set!.Pictures.Length);
+        assistant.Answer = async (request, token) =>
+        {
+            await FakeAssistant.Call(request, "request_picture", new() { ["pose"] = "waves", ["description"] = "Arm higher." }, token);
+            return "Like this?";
+        };
+
+        images.Discuss("waves");
+        images.Draft = "arm higher";
+        await images.SendAsync();
+
+        var asked = assistant.Requests.Single();
+        Assert.Contains("discussing the pose 'waves'", asked.Instructions);
+        Assert.Contains("current-waves", asked.Conversation[^1].Text);
+        Assert.Equal("arm higher", Assert.Single(asked.Conversation).Text.Split('\n')[0]);
+        Assert.All(images.Set.Chat.TakeLast(2), m => Assert.Equal("waves", m.Pose));
+        images.Plan([images.Set.Chat[^1].Requests.Single().Id]);
+        Assert.Contains("the picture as it is now", images.Waiting!.Single().Prompt);
     }
 
     [Fact]

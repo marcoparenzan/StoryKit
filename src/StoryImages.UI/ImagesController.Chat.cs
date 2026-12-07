@@ -59,7 +59,7 @@ public sealed partial class ImagesController
             message = new ChatMessage
             {
                 Id = Names.NewId("m"), FromUser = true, Text = Names.Clean(Draft).Trim(), At = time.GetUtcNow(), Files = files,
-                Requests = [.. requests],
+                Requests = [.. requests], Pose = About,
             };
             session.Save(session.Set with { Chat = session.Set.Chat.Add(message) });
         });
@@ -73,7 +73,13 @@ public sealed partial class ImagesController
     /// <summary>Sends the message to the assistant. Without one it is kept as a note.</summary>
     public async Task SendAsync()
     {
-        if (!CanSend || Store([]) is null || Session is not { } session) return;
+        if (!CanSend || Session is not { } session) return;
+        // A discussion of a pose goes with its picture as it is now.
+        var about = About;
+        if (about is not null && assistant.Unavailable is null && (session.Set.Approved(about) ?? session.Set.Candidates(about).LastOrDefault()) is { } now
+            && session.Content(now.File) is { } picture)
+            pending.Insert(0, new PendingFile(SetAssistant.CurrentPrefix + about + ".png", picture));
+        if (Store([]) is null) return;
         if (assistant.Unavailable is { } reason)
         {
             Report($"Kept as a note. {reason}");
@@ -90,7 +96,7 @@ public sealed partial class ImagesController
                 if (!ReferenceEquals(asking, cancellation) || arrived is not ReplyText words) return;
                 Streamed += words.Added;
                 Progressed?.Invoke();
-            }, cancellation.Token);
+            }, cancellation.Token, about);
             if (!ReferenceEquals(session, Session)) return;
             var text = answer.Text;
             if (text.Length == 0 && (answer.Requests.Count > 0 || answer.Similar.Count > 0 || answer.Poses.Count > 0)) text = "Here is what I propose.";
@@ -102,7 +108,7 @@ public sealed partial class ImagesController
             if (answer.Poses.Count > 0) text += $"\n[Poses added: {string.Join(", ", answer.Poses)}]";
             var reply = new ChatMessage
             {
-                Id = Names.NewId("m"), Text = text, At = time.GetUtcNow(), Requests = [.. answer.Requests], Similar = [.. answer.Similar],
+                Id = Names.NewId("m"), Text = text, At = time.GetUtcNow(), Requests = [.. answer.Requests], Similar = [.. answer.Similar], Pose = about,
             };
             Edit(set => set with
             {
@@ -135,6 +141,8 @@ public sealed partial class ImagesController
     /// <summary>The pictures waiting for the person to say whether to make them.</summary>
     public IReadOnlyList<Planned>? Waiting { get; private set; }
     public bool Making => making is not null;
+    /// <summary>How many pictures are made for each request.</summary>
+    public int Copies { get; set; } = 1;
     public (int Current, int Total, string Pose) Progress { get; private set; }
 
     /// <summary>
@@ -184,9 +192,10 @@ public sealed partial class ImagesController
                 // The pictures attached to the request, or to the message it answers, come first.
                 var asked = chat[i].FromUser ? chat[i] : chat.Take(i).LastOrDefault(m => m.FromUser);
                 var attached = (asked?.Files ?? []).Where(f => Attachments.KindOf(f) == AttachmentKind.Image).Select(f => (f, (ReferenceRole?)null));
-                var references = session.Set.References.Where(r => r.Used).OrderBy(r => r.Role).Select(r => (r.File, (ReferenceRole?)r.Role))
+                var drawn = Drawn(session.Set);
+                var references = drawn.References.Where(r => r.Used).OrderBy(r => r.Role).Select(r => (r.File, (ReferenceRole?)r.Role))
                     .Concat(attached).Where(r => File.Exists(session.PathOf(r.Item1))).Take(MaxReferencesSent).ToList();
-                planned.Add(new Planned(request, SetAssistant.Prompt(Drawn(session.Set), request, [.. references.Select(r => (r.Item1, r.Item2))]), references));
+                planned.Add(new Planned(request, SetAssistant.Prompt(drawn, request, [.. references.Select(r => (r.Item1, r.Item2))]), references));
             }
         Waiting = planned.Count > 0 ? planned : null;
         Notify();
@@ -201,7 +210,9 @@ public sealed partial class ImagesController
     /// <summary>Makes the pictures that were confirmed, one after the other; each is kept as a candidate.</summary>
     public async Task MakeAsync()
     {
-        if (Waiting is not { } planned || Making || Session is not { } session) return;
+        if (Waiting is not { } waiting || Making || Session is not { } session) return;
+        var planned = waiting.SelectMany(p => Enumerable.Repeat(p, Math.Clamp(Copies, 1, 8))).ToList();
+        Copies = 1;
         Waiting = null;
         var cancellation = new CancellationTokenSource();
         making = cancellation;

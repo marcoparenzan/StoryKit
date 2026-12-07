@@ -67,28 +67,27 @@ public class SetTests
         Assert.Equal("", Names.Slug("…"));
     }
 
+    private static string Item(string id = "marco") => Path.Combine(Support.NewFolder(), "resources", id);
+
     [Fact]
-    public void Candidates_are_approved_replaced_and_rejected_without_losing_a_file()
+    public void A_pose_keeps_several_approved_pictures_and_rejected_ones_are_not_lost()
     {
-        var folder = Path.Combine(Support.NewFolder(), "marco");
+        var folder = Item();
         var session = SetSession.Create(folder, new ImageSet { Name = "Marco" });
         var first = session.AddCandidate("saluta", Support.Picture(), 64, 64, "one", "m", DateTimeOffset.UnixEpoch);
         var second = session.AddCandidate("saluta", Support.Picture(80, 80), 80, 80, "two", "m", DateTimeOffset.UnixEpoch);
         int Files() => Directory.EnumerateFiles(folder, "*.png", SearchOption.AllDirectories).Count();
 
         session.Approve(first.Id);
-        var approved = Path.Combine(folder, "poses", "marco-saluta.png");
-        Assert.True(File.Exists(approved));
         session.Approve(second.Id);
 
-        Assert.Equal((80, 80), Pixels.Size(File.ReadAllBytes(approved)));
-        Assert.Equal(PictureState.Replaced, session.Set.Pictures.Single(p => p.Id == first.Id).State);
-        Assert.True(File.Exists(Path.Combine(folder, ".storyimages", "replaced", "marco-saluta.png")));
-        session.Reject(second.Id);
+        var approved = Path.Combine(folder, "poses", "marco-saluta.png");
+        Assert.Equal((64, 64), Pixels.Size(File.ReadAllBytes(approved)));
+        Assert.Equal((80, 80), Pixels.Size(File.ReadAllBytes(Path.Combine(folder, "poses", "marco-saluta-2.png"))));
+        session.Reject(first.Id);
         Assert.False(File.Exists(approved));
         session.Restore(first.Id);
         session.Approve(first.Id);
-        Assert.Equal((64, 64), Pixels.Size(File.ReadAllBytes(approved)));
         Assert.Equal(2, Files());
         var back = SetSession.Open(folder);
         Assert.Equal(["saluta"], back.Set.Poses);
@@ -96,17 +95,41 @@ public class SetTests
     }
 
     [Fact]
-    public void A_set_changed_outside_is_not_written_over()
+    public void An_item_changed_outside_is_not_written_over_but_other_items_can_change()
     {
-        var folder = Path.Combine(Support.NewFolder(), "x");
+        var folder = Item("x");
         var session = SetSession.Create(folder, new ImageSet { Name = "X" });
-        var file = Path.Combine(folder, SetFormat.FileName);
+        var other = SetSession.Create(Path.Combine(session.Project, "resources", "other"), new ImageSet { Name = "Other" });
+        other.Save(other.Set with { Description = "changed" });
+        session.Save(session.Set with { Description = "first" });
+        var file = Path.Combine(session.Project, StoryProject.FileName);
         File.WriteAllText(file, File.ReadAllText(file).Replace("name: X", "name: Y"));
 
         Assert.Throws<SetChangedException>(() => session.Save(session.Set with { Description = "mine" }));
 
         Assert.Contains("name: Y", File.ReadAllText(file));
+        Assert.Equal("changed", SetSession.Open(other.Folder).Set.Description);
         Assert.Throws<IOException>(() => SetSession.Create(folder, new ImageSet { Name = "Z" }));
+    }
+
+    [Fact]
+    public void Sprite_sheets_place_the_approved_pictures_in_cells()
+    {
+        var session = SetSession.Create(Item(), new ImageSet { Name = "Marco" });
+        foreach (var pose in new[] { "a", "b", "c", "d", "e" })
+            session.Approve(session.AddCandidate(pose, Support.Picture(64, 64, 0, 0, 1, 1), 64, 64, "", null, DateTimeOffset.UnixEpoch).Id);
+        var project = StoryProject.Open(session.Project) with { SheetWidth = 64, SheetHeight = 64, CellWidth = 32, CellHeight = 32 };
+
+        var first = session.WriteSpriteSheets(project);
+        var again = session.WriteSpriteSheets(project);
+
+        Assert.Equal(["sheets/marco-01.png", "sheets/marco-02.png"], first);
+        Assert.Equal(first, again);
+        using var second = SKBitmap.Decode(session.Content(again[1]));
+        Assert.Equal((64, 64), (second.Width, second.Height));
+        Assert.Equal(SKColors.Black, second.GetPixel(16, 16));
+        Assert.Equal(0, second.GetPixel(48, 48).Alpha);
+        Assert.Contains("pose: e", File.ReadAllText(session.PathOf("sheets/marco.yaml")));
     }
 
     [Fact]

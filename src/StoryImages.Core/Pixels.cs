@@ -146,4 +146,33 @@ public static class Pixels
         }
         return Png(sheet);
     }
+
+    /// <summary>
+    /// Sprite sheets of the pictures, in reading order: each picture is scaled to fit its cell and centred, nothing cut
+    /// or stretched; empty cells stay transparent. As many sheets as needed.
+    /// </summary>
+    public static IEnumerable<byte[]> SpriteSheets(IReadOnlyList<byte[]> pictures, int width, int height, int cellWidth, int cellHeight)
+    {
+        var (columns, rows) = (width / cellWidth, height / cellHeight);
+        if (columns < 1 || rows < 1) throw new ArgumentException("A cell is larger than the sheet.");
+        foreach (var page in pictures.Chunk(columns * rows))
+        {
+            using var sheet = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+            using (var canvas = new SKCanvas(sheet))
+            {
+                canvas.Clear(SKColors.Transparent);
+                for (var i = 0; i < page.Length; i++)
+                {
+                    using var picture = Decode(page[i]);
+                    if (picture is null) continue;
+                    var scale = Math.Min((float)cellWidth / picture.Width, (float)cellHeight / picture.Height);
+                    var (w, h) = (picture.Width * scale, picture.Height * scale);
+                    using var image = SKImage.FromBitmap(picture);
+                    canvas.DrawImage(image, SKRect.Create(i % columns * cellWidth + (cellWidth - w) / 2, i / columns * cellHeight + (cellHeight - h) / 2, w, h),
+                        new SKSamplingOptions(SKCubicResampler.Mitchell));
+                }
+            }
+            yield return Png(sheet);
+        }
+    }
 }

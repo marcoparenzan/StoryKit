@@ -1,40 +1,46 @@
-# StoryImages folder format, version 1
+# StoryImages project format, version 2
+
+A project is a document, like a StoryPoint one: a folder with one YAML file that describes everything, and the files
+beside it.
 
 ```text
-library/                         the folder of the sets
-└─ marco/                        one image set
-   ├─ set.yaml                   everything below, UTF-8
-   ├─ references/                reference pictures (copies)
-   ├─ poses/marco-<pose>.png     approved pictures
-   ├─ attachments/               files attached in the chat
-   ├─ index/                     index sheets
-   └─ .storyimages/              candidates/, rejected/, replaced/
+XmasStory2026/
+├─ project.yaml                      style, sizes and every item, UTF-8
+├─ chat/<item>.yaml                  the conversation of each item
+└─ resources/
+   ├─ style/                         pictures that show the style
+   └─ <item>/
+      ├─ references/                 reference pictures (copies)
+      ├─ poses/<item>-<pose>.png     approved pictures; -2, -3 … when a pose has several
+      ├─ attachments/                files attached in the chat
+      ├─ sheets/<item>-NN.png        sprite sheets, and <item>.yaml with what is in each cell
+      ├─ index/                      index sheets
+      └─ .storyimages/               candidates/, rejected/, replaced/
 ```
 
-| Key of `set.yaml` | Contents |
-|---|---|
-| `format`, `formatVersion` | `storyimages`, `1` |
-| `name`, `description`, `style`, `rules` | The subject and how it is drawn |
-| `tags` | Optional. Lower case words to find the set: `character`, `background`, `object` or any other |
-| `size` | `[width, height]` of new pictures, 64 to 4096 |
-| `poses` | Names of the wanted poses: lower case words joined by hyphens |
-| `references` | `id`, `file`, `role` (identity, body, clothes, style, pose), `used` |
-| `pictures` | `id`, `pose`, `file`, `state` (candidate, approved, rejected, replaced), `size`, `created`, `model`, `prompt` |
-| `chat` | `id`, `from` (you, assistant), `at`, `text`, `files`, `requests` (`id`, `pose`, `description`, `size`, `done`), `similar` (`name`, `description`) |
-
-Every `file` is a relative path inside the set. A pose has at most one approved picture. Unknown properties are
-refused; the YAML rules are those of [StoryPoint](../format/FORMAT.md#yaml-rules).
-
-## The project of a story: `project.yaml`
-
-In the folder of a story, outside the library, because sets are used again in other stories.
+## `project.yaml`
 
 | Key | Contents |
 |---|---|
-| `format`, `formatVersion` | `storykit-project`, `1` |
-| `name` | Name of the story |
-| `style` | Drawing technique; when written, used instead of the style of each set |
-| `rules` | Added to the rules of each set |
-| `sets` | Folder names of the sets the story uses |
+| `format`, `formatVersion` | `storykit-project`, `2` |
+| `name` | Name of the project |
+| `style` | `description` (replaces the style of each item), `rules` (added to those of each item), `images` (files in `resources/style/`, sent with every picture) |
+| `size` | `[width, height]` of the pictures of new items; default 1024 × 1024 |
+| `spritesheet` | `size` (default 4096 × 4096) and `cell` (default 512 × 512) |
+| `items` | One entry per character, background or thing (below) |
 
-Only StoryImages reads it today.
+| Key of an item | Contents |
+|---|---|
+| `id` | Names its folder and files: lower case words joined by hyphens |
+| `name`, `description`, `rules`, `style` | The subject; `style` is used only when the project has none |
+| `tags` | The kind and anything else: `personaggio`, `sfondo`, `oggetto`, `altro`, … |
+| `size` | `[width, height]` of its new pictures, 64 to 4096 |
+| `poses` | Names of the wanted poses |
+| `references` | `id`, `file`, `role` (identity, body, clothes, style, pose), `used` |
+| `pictures` | `id`, `pose`, `file`, `state` (candidate, approved, rejected, replaced), `size`, `created`, `model`, `prompt` |
+
+`chat/<item>.yaml` holds `chat`: `id`, `from` (you, assistant), `at`, `about` (the pose discussed), `text`, `files`,
+`requests` (`id`, `pose`, `description`, `size`, `done`), `similar` (`name`, `description`).
+
+Files of an item are relative paths inside `resources/<item>/`. A pose may have several approved pictures. Unknown
+properties are refused; the YAML rules are those of [StoryPoint](../format/FORMAT.md#yaml-rules).

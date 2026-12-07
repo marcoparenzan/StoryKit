@@ -66,6 +66,8 @@ public sealed record ChatMessage
     public bool FromUser { get; init; }
     public string Text { get; init; } = "";
     public DateTimeOffset At { get; init; }
+    /// <summary>The pose being discussed, when the message is about one.</summary>
+    public string? Pose { get; init; }
     /// <summary>Pictures and files attached, inside the folder of the set.</summary>
     public ImmutableArray<string> Files { get; init; } = [];
     /// <summary>Pictures that can be made; nothing is made until the person asks.</summary>

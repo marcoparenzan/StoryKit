@@ -23,6 +23,10 @@
                 }
                 <label class="sp-file si-add">＋ Picture<InputFile OnChange="AddReferences" accept="image/png,image/jpeg,image/webp" multiple @key="inputs" /></label>
             </div>
+            @if (Images.Project is { StyleImages.Length: > 0 } story)
+            {
+                <p class="sp-hint">The @story.StyleImages.Length picture(s) of the style of the project are sent too.</p>
+            }
             @if (!set.References.IsEmpty && !SetAssistant.ShowsSubject(set.References.Where(r => r.Used).Select(r => (ReferenceRole?)r.Role)))
             {
                 <p class="si-warning" role="alert">⚠ No picture of <strong>@set.Name</strong> is sent: the model will not know what the subject looks like. Switch on or add an <em>identity</em> picture.</p>
@@ -48,6 +52,7 @@
                 <button type="submit">Add pose</button>
             </form>
             <button type="button" aria-expanded="@(copying ? "true" : "false")" @onclick="ToggleCopy">Copy poses…</button>
+            <button type="button" title="Sprite sheets of the approved pictures" @onclick="() => Images.MakeSpriteSheets()">Sprite sheets</button>
         </div>
         @if (copying)
         {
@@ -109,7 +114,7 @@
                         </span>
                         <span class="si-caption">@name</span>
                         <span class="si-state">
-                            @(state == "approved" ? "✓ approved" : state == "review" ? "to review" : "missing")@(candidates > 0 && approved is not null ? $" · {candidates} new" : "")
+                            @(state == "approved" ? "✓ approved" : state == "review" ? "to review" : "missing")@(set.Pictures.Count(p => p.Pose == name && p.State == PictureState.Approved) is > 1 and var many ? $" ×{many}" : "")@(candidates > 0 && approved is not null ? $" · {candidates} new" : "")
                             @if (shown is not null && Images.Warnings(shown).Count > 0)
                             {
                                 <span title="@string.Join(" ", Images.Warnings(shown))">⚠</span>

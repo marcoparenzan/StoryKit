@@ -20,7 +20,7 @@ candidate ─> Approve ─> poses/<set>-<pose>.png      (the earlier one moves t
 
 - The assistant only records requests. Money is spent after a button, one request at a time, and a series stops at
   failures that would repeat.
-- `SetSession` is the only writer. It compares `set.yaml` with what it last saw before writing.
+- A project is one document (`StoryProject`). `SetSession` is one item of it and compares that item with what it last read before writing, so that other items can change meanwhile.
 - Pictures reach the browser re-encoded as PNG by `PictureStore`, addressed by hash; only pictures a window asked to
   show can be fetched.
 - A source folder is read by `SourceFolder`, which never writes; making sets inside it is refused.

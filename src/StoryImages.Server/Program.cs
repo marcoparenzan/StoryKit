@@ -17,7 +17,7 @@ ServiceSettings.Add(builder.Configuration, FoundryAssistant.Section);
 var folder = builder.Configuration["StoryImages:Library"] is { Length: > 0 } configured
     ? configured
     : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "StoryImages");
-// The project to start with; another can be chosen in the window.
+// The project to open at start, a full path or the name of a folder of projects; another can be chosen in the window.
 var project = builder.Configuration["StoryImages:Project"];
 // For checking the interface without models and without cost; never outside development.
 var test = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("StoryImages:TestModels");
@@ -29,11 +29,10 @@ builder.Services.AddSingleton<PictureStore>();
 // One controller per window, each free to choose its own folder of sets.
 builder.Services.AddScoped(provider =>
 {
-    var controller = new ImagesController(new ImageLibrary(folder), provider.GetRequiredService<SetAssistant>(),
+    var start = project is { Length: > 0 } ? Path.Combine(folder, project) : folder;
+    return new ImagesController(new ImageLibrary(start), provider.GetRequiredService<SetAssistant>(),
         provider.GetRequiredService<IImageMaker>(), provider.GetRequiredService<DocumentLocks>(),
         font: Path.Combine(AppContext.BaseDirectory, "fonts", "DejaVuSans.ttf"));
-    if (project is { Length: > 0 }) controller.UseProject(project);
-    return controller;
 });
 
 var app = builder.Build();

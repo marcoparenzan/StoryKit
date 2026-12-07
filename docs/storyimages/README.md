@@ -17,7 +17,7 @@ Then open <http://localhost:5230>.
 |---|---|
 | [USAGE.md](USAGE.md) | Installation, use, files, tests |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The architecture as implemented |
-| [FORMAT.md](FORMAT.md) | The folder of a set and `set.yaml` |
+| [FORMAT.md](FORMAT.md) | The project: `project.yaml`, chats and pictures |
 | [ROADMAP.md](ROADMAP.md) · [OPENPOINTS.md](OPENPOINTS.md) | What is done, what is missing, what is not tested |
 | [DESIGN.md](DESIGN.md) | Proposed redesign, not built |
 | [PROPOSAL.md](PROPOSAL.md) | The proposal it comes from |

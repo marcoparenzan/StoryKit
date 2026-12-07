@@ -15,7 +15,8 @@
 
 ## Consistency belongs to the project ([principle](docs/PRINCIPLES.md))
 
-- [x] A project file with one style and one set of rules, and the sets it uses (StoryImages)
+- [x] A StoryImages project is one document: style, items, poses, pictures, sprite sheets
+- [ ] Take an item from another project
 - [ ] The project also links the story and the presentation; StoryWords and StoryPoint read it
 - [ ] The instructions added to prompts can be read and changed in the project
 - [ ] Compare consistency across image models

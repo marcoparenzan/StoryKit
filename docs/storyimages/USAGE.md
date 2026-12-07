@@ -19,8 +19,8 @@ Then open <http://localhost:5230>. There is no desktop application yet.
 
 | Setting (environment form) | Meaning | Default |
 |---|---|---|
-| `StoryImages:Library` (`StoryImages__Library`) | Folder of the image sets (can also be changed in the window) | `%USERPROFILE%\StoryImages` |
-| `StoryImages:Project` (`StoryImages__Project`) | Folder of the project to start with | — |
+| `StoryImages:Library` (`StoryImages__Library`) | Folder of the projects (can also be changed in the window) | `%USERPROFILE%\StoryImages` |
+| `StoryImages:Project` (`StoryImages__Project`) | Project to open at start: its name or full path | — |
 | `StoryKit:AiConfigFile` | A file with the `AzureAIFoundry` section; `StoryPoint:AiConfigFile` works too | — |
 | `RALFAI_CONFIG_PATH` | RalfAI's configuration file or folder, used when no file above is named | — |
 | `AzureAIFoundry:ModelId` | The model of the chat | — |
@@ -31,34 +31,32 @@ money**; words and pictures are sent to the service.
 
 ## Using it
 
+The order of work: a project, its style, the items, their poses, the sprite sheets.
+
 | To | Do |
 |---|---|
-| Choose where the sets are | On the first page, write the full path, **Use this folder** |
-| Start from pictures you have | **From a folder…**: the full path, **Look**, tick the characters, choose the reference picture of each, **Create** |
-| Start empty | Write a name, **New set** |
-| Work on a story | On the first page, **Project**: the full path of its folder, **Use project**; write the style and rules, **Save**. Open a set and press **Add to …** |
-| Sort the sets | **Set…** → **Tags**, separated by commas; on the first page click a tag to list only those sets |
-| Paste a picture | **Ctrl+V** attaches the picture in the clipboard to the message |
-| Capture the screen | **Capture screen…**, choose a screen or window in the browser's list |
-| Keep an attached picture without sending it | **use as reference** beside its name |
-| Take the poses of another set | **Copy poses…**: names and descriptions are copied; they appear in the chat with **Generate…** |
-| Add reference pictures | **＋ Picture**, or **use as reference** under a picture attached in the chat |
-| Say what a picture is for | **Set…**: the role (identity, body, clothes, style, pose) and whether it is sent |
-| Describe the subject | **Set…**: description, drawing style, rules, size of new pictures |
-| Ask in words | Write in the chat, attach files, Enter. The assistant answers and asks for pictures |
-| Choose a size | **Size** beside the box, or width and height; or ask for it in words. From 64 to 4096 pixels |
-| Make pictures | **Generate…** under a request (or **Generate all**), check what is sent, **Generate** |
-| Make one without the assistant | Write the description, a pose name, **Generate…** below |
-| Look at a pose | Click its tile: the picture beside the references |
-| Keep it | **Approve**: it becomes `poses/<set>-<pose>.png` |
-| Not this one | **Reject**; or write what should be different, **Generate again…** |
-| Another character like this | Ask in the chat and **Create**, or **Set…** → **A similar set** |
-| All approved pictures on one page | **Index sheet**: made from the files themselves |
+| Open or start a project | On the first page choose it, or write a name, **New project** |
+| Define the style | Description, rules and **＋ Picture** with images that show it, **Save** |
+| Set the sizes | **Pictures** (1024 × 1024), **Sprite sheet** (4096 × 4096) and **cell** (512 × 512), **Save** |
+| Add a character, background or thing | Name, kind, **Add** |
+| Add reference pictures | **＋ Picture** (face, body, a sheet of poses…); the role is changed in **Item…** |
+| Say which references are sent | **✓ sent** / **not sent** under each |
+| Make poses from a pose sheet | Add it as a reference with role **pose**, then ask in the chat |
+| Ask for poses | Write in the chat, Enter; then **Generate…** or **Generate all** |
+| Several pictures of a pose | In the confirmation, **Pictures for each** |
+| Look at a pose, keep or reject | Click its tile: **Approve**, **Reject**. A pose can keep several |
+| Revise one pose | In it, **Discuss in chat**: the chat is about that pose and sends its picture |
+| Make the sprite sheets | **Sprite sheets** in an item, or **Sprite sheets of all items** on the project page |
+| Paste or capture a picture | **Ctrl+V**, or **Capture screen…**; **use as reference** keeps it without sending |
+| Take the poses of another item | **Copy poses…** |
+| Items from pictures you already have | **From a folder…** |
+| All approved pictures on one page | **Index sheet** |
 
 ### What is sent for a picture
 
 The description of the set, the pose, the drawing style, the rules, a line for each reference saying what it is for,
-and the reference pictures marked **send** (identity first), then the pictures attached to the request; at most 8.
+and the reference pictures marked **sent** (identity first) with those of the style of the project, then the pictures
+attached to the request; at most 8.
 The confirmation shows all of it. The model draws square, landscape or portrait pictures; the result is fitted into
 the size you asked, without cutting it (a size larger than the drawn one is enlarged).
 
@@ -69,9 +67,11 @@ that the file changed size. They are made here, without any model.
 
 ## Files
 
-Every change is saved at once. **Nothing is ever written in the source folder**, and no picture is deleted: rejected
-and replaced pictures are moved under `.storyimages/` in the set. See [FORMAT.md](FORMAT.md). A set changed by
-something else is not written over: **Read it again**. One set can be open in one window (**Open it here** takes it).
+Every change is saved at once. No picture is deleted: rejected pictures and earlier sprite sheets are moved under
+`.storyimages/` in the item. See [FORMAT.md](FORMAT.md). An item changed by something else is not written over:
+**Read it again**. One item can be open in one window.
+
+Sprite sheets keep empty cells transparent; the pictures themselves keep their white background.
 
 ## Tests
 

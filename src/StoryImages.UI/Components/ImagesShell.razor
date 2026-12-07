@@ -8,17 +8,12 @@
 <div class="sp-app" @ref="root">
     <header class="sp-titlebar">
         <span class="sp-brand"><img src="_content/StoryImages.UI/appicon.svg" alt="" draggable="false" /><strong>StoryImages</strong></span>
-        <button type="button" title="Back to the list of sets" disabled="@(Images.Set is null)" @onclick="Images.Close">Sets</button>
+        <button type="button" title="Back to the projects" disabled="@(Images.Project is null)" @onclick="Images.LeaveProject">Projects</button>
+        <button type="button" title="Back to the items of the project" disabled="@(Images.Set is null)" @onclick="Images.Close">@(Images.Project?.Name ?? "Items")</button>
         @if (Images.Set is { } set)
         {
-            <button type="button" title="Name, description, style, rules, size and reference pictures" @onclick="() => properties = true">Set…</button>
+            <button type="button" title="Name, tags, description, rules, size and reference pictures" @onclick="() => properties = true">Item…</button>
             <button type="button" title="A sheet with the approved pictures" @onclick="Index">Index sheet</button>
-            @if (Images.Project is { } story)
-            {
-                var included = Images.InProject(Images.Session!.Folder);
-                <button type="button" aria-pressed="@(included ? "true" : "false")" title="Whether the story uses this set"
-                        @onclick="() => Images.ToggleInProject()">@(included ? $"✓ in {story.Name}" : $"Add to {story.Name}")</button>
-            }
             <span class="sp-spacer"></span>
             <strong class="si-name">@set.Name</strong>
             <span class="sp-spacer"></span>
@@ -27,7 +22,10 @@
         {
             <span class="sp-spacer"></span>
         }
-        <button type="button" title="Make sets from a folder of pictures made earlier" @onclick="() => importing = true">From a folder…</button>
+        @if (Images.Project is not null)
+        {
+            <button type="button" title="Make items from a folder of pictures made earlier" @onclick="() => importing = true">From a folder…</button>
+        }
     </header>
 
     @if (Images.Set is null)
@@ -43,52 +41,69 @@
                     </div>
                 </section>
             }
-            <section>
-                <h2>Folder of the image sets</h2>
-                <form @onsubmit="() => Images.UseLibrary(library)">
-                    <input aria-label="Folder of the image sets" @bind="library" @bind:event="oninput" />
-                    <button type="submit">Use this folder</button>
-                </form>
-            </section>
-            <ProjectPanel />
-            <section>
-                <h2>Image sets</h2>
-                @{ var entries = Images.Library.List(); }
-                @if (entries.Count == 0)
-                {
-                    <p>No set yet. Start one, or use <strong>From a folder…</strong> on pictures you already have.</p>
-                }
-                @{ var tags = entries.SelectMany(e => e.Tags).Distinct().Order().ToList(); }
-                @if (Images.Project is { } chosen)
-                {
-                    <label><input type="checkbox" @bind="onlyProject" /> Only the sets of @chosen.Name (@entries.Count(e => Images.InProject(e.Folder)))</label>
-                }
-                @if (tags.Count > 0)
-                {
-                    <div class="si-tags" role="group" aria-label="Show the sets with a tag">
-                        <button type="button" aria-pressed="@(tag is null ? "true" : "false")" @onclick="() => tag = null">all (@entries.Count)</button>
-                        @foreach (var each in tags)
+            @if (Images.Project is not { } project)
+            {
+                <section>
+                    <h2>Folder of the projects</h2>
+                    <form @onsubmit="() => Images.UseLibrary(library)">
+                        <input aria-label="Folder of the projects" @bind="library" @bind:event="oninput" />
+                        <button type="submit">Use this folder</button>
+                    </form>
+                </section>
+                <section>
+                    <h2>Projects</h2>
+                    <ul class="sp-list">
+                        @foreach (var each in Images.Library.Projects())
                         {
-                            <button type="button" @key="each" aria-pressed="@(tag == each ? "true" : "false")" @onclick="() => tag = each">@each (@entries.Count(e => e.Tags.Contains(each)))</button>
+                            <li @key="each"><button type="button" @onclick="() => Images.UseLibrary(each)"><strong>@Path.GetFileName(each)</strong></button></li>
                         }
-                    </div>
-                }
-                <ul class="sp-list">
-                    @foreach (var entry in entries.Where(e => (tag is null || !tags.Contains(tag) || e.Tags.Contains(tag))
-                    && (Images.Project is null || !onlyProject || Images.InProject(e.Folder))))
+                    </ul>
+                    <form @onsubmit="CreateProject">
+                        <input aria-label="Name of a new project" placeholder="Name of a new project" @bind="name" @bind:event="oninput" />
+                        <button type="submit" class="primary">New project</button>
+                    </form>
+                </section>
+            }
+            else
+            {
+                <ProjectPanel @key="Images.Library.Root" />
+                <section>
+                    <h2>Characters, backgrounds and things</h2>
+                    @{ var entries = Images.Library.List(); }
+                    @{ var tags = entries.SelectMany(e => e.Tags).Distinct().Order().ToList(); }
+                    @if (tags.Count > 0)
                     {
-                        <li @key="entry.Folder">
-                            <button type="button" @onclick="() => Images.Open(entry.Folder)">
-                                <strong>@entry.Name</strong> <small>@string.Join(" · ", entry.Tags)</small> <span>@entry.Pictures approved picture(s)</span>
-                            </button>
-                        </li>
+                        <div class="si-tags" role="group" aria-label="Show the items with a tag">
+                            <button type="button" aria-pressed="@(tag is null ? "true" : "false")" @onclick="() => tag = null">all (@entries.Count)</button>
+                            @foreach (var each in tags)
+                            {
+                                <button type="button" @key="each" aria-pressed="@(tag == each ? "true" : "false")" @onclick="() => tag = each">@each (@entries.Count(e => e.Tags.Contains(each)))</button>
+                            }
+                        </div>
                     }
-                </ul>
-                <form @onsubmit="Create">
-                    <input aria-label="Name of a new set" placeholder="Name of a new character or subject" @bind="name" @bind:event="oninput" />
-                    <button type="submit" class="primary">New set</button>
-                </form>
-            </section>
+                    <ul class="sp-list">
+                        @foreach (var entry in entries.Where(e => tag is null || !tags.Contains(tag) || e.Tags.Contains(tag)))
+                        {
+                            <li @key="entry.Folder">
+                                <button type="button" @onclick="() => Images.Open(entry.Folder)">
+                                    <strong>@entry.Name</strong> <small>@string.Join(" · ", entry.Tags)</small> <span>@entry.Pictures approved picture(s)</span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                    <form @onsubmit="Create">
+                        <input aria-label="Name of a new item" placeholder="Name of a new character, background or thing" @bind="name" @bind:event="oninput" />
+                        <select aria-label="Kind" @bind="kind">
+                            <option value="personaggio">personaggio</option>
+                            <option value="sfondo">sfondo</option>
+                            <option value="oggetto">oggetto</option>
+                            <option value="altro">altro</option>
+                        </select>
+                        <button type="submit" class="primary">Add</button>
+                    </form>
+                    <button type="button" title="Sprite sheets of the approved pictures of every item" @onclick="() => Images.MakeSpriteSheets(all: true)">Sprite sheets of all items</button>
+                </section>
+            }
         </main>
     }
     else
@@ -156,7 +171,7 @@
 @code {
     /// <summary>The tag whose sets are listed; null lists all.</summary>
     private string? tag;
-    private bool onlyProject = true;
+    private string kind = "personaggio";
 
     [Inject] private PictureStore Store { get; set; } = default!;
 
@@ -171,7 +186,7 @@
 
     protected override void OnInitialized()
     {
-        library = Images.Library.Root;
+        library = Images.Home;
         Images.Changed += Refresh;
     }
 
@@ -183,7 +198,12 @@
 
     private void Create()
     {
-        if (Images.NewSet(name)) name = "";
+        if (Images.NewSet(name, kind)) name = "";
+    }
+
+    private void CreateProject()
+    {
+        if (Images.NewProject(name)) name = "";
     }
 
     private void Index() => sheet = Images.MakeIndexSheet();

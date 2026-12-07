@@ -4,7 +4,7 @@
 
 <Modal Title="Sets from a folder" Wide="true" Close="Close">
     <ChildContent>
-        <p class="sp-hint">The folder is only read. Each character found becomes a set in @Images.Library.Root, with a copy of the picture chosen as its reference.</p>
+        <p class="sp-hint">The folder is only read. Each character found becomes an item of the project, with a copy of the picture chosen as its reference.</p>
         <form class="sp-row" @onsubmit="Look">
             <input class="sp-grow" aria-label="Source folder" placeholder="Full path of the folder, for example C:\...\poses" @bind="folder" @bind:event="oninput" />
             <button type="submit">Look</button>

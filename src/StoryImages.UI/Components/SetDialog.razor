@@ -2,14 +2,14 @@
 @inject ImagesController Images
 @inject PictureStore Store
 
-<Modal Title="Set" Wide="true" Close="Close">
+<Modal Title="Item" Wide="true" Close="Close">
     <ChildContent>
         <label>Name <input @bind="name" aria-label="Name" /></label>
         <label class="sp-block">Tags <input @bind="tags" aria-label="Tags" placeholder="character, background, object… separated by commas" /></label>
         <label class="sp-block">Description <textarea rows="3" @bind="description" aria-label="Description" placeholder="Who it is and what makes it recognisable"></textarea></label>
         @if (Images.Project is { Style.Length: > 0 } story)
         {
-            <p class="sp-hint">In the project @story.Name the style of the project is used instead of this one, and its rules are added.</p>
+            <p class="sp-hint">The style of the project @story.Name is used instead of this one, and its rules are added.</p>
         }
         <label class="sp-block">Drawing style <textarea rows="3" @bind="style" aria-label="Drawing style"></textarea></label>
         <label class="sp-block">Rules <textarea rows="3" @bind="rules" aria-label="Rules" placeholder="What must always hold"></textarea></label>

@@ -1,45 +1,72 @@
-@* The story being worked on: where it is, how it is drawn. *@
+@* The style of the project and the sizes of what it produces. *@
 @inject ImagesController Images
+@inject PictureStore Store
 
-<section>
-    <h2>Project@(Images.Project is { } named ? $": {named.Name}" : "")</h2>
-    @if (Images.Project is null)
-    {
-        <p class="sp-hint">A project gives one drawing style and the same rules to the sets of a story. A folder without one gets a new one.</p>
-        <form @onsubmit="() => Images.UseProject(folder)">
-            <input aria-label="Folder of the project" placeholder="Full path of the folder of the story" @bind="folder" @bind:event="oninput" />
-            <button type="submit">Use project</button>
-        </form>
-    }
-    else
-    {
-        <p class="sp-hint">@Images.ProjectFolder</p>
-        <label class="sp-block">Drawing style of the story <textarea rows="3" @bind="style" aria-label="Drawing style of the story"></textarea></label>
-        <label class="sp-block">Rules of the story <textarea rows="2" @bind="rules" aria-label="Rules of the story"></textarea></label>
-        <div class="sp-row">
-            <button type="button" class="primary" @onclick="() => Images.SetProjectStyle(style, rules)">Save</button>
-            <button type="button" @onclick="Images.LeaveProject">Leave the project</button>
+@if (Images.Project is { } project)
+{
+    <section>
+        <h2>Style of @project.Name</h2>
+        <label class="sp-block">Description <textarea rows="3" @bind="style" aria-label="Description of the style" placeholder="How everything in the project is drawn"></textarea></label>
+        <label class="sp-block">Rules <textarea rows="2" @bind="rules" aria-label="Rules of the project" placeholder="What always holds"></textarea></label>
+        <p class="sp-hint">Pictures that show the style: they are sent with every picture to be made.</p>
+        <div class="si-strip">
+            @foreach (var file in project.StyleImages)
+            {
+                <figure @key="file" title="@file">
+                    <img alt="@file" src="@Store.Url(Images.StylePath(file), small: true)" />
+                    <button type="button" title="Take it off; the file stays" aria-label="@($"Remove {file}")"
+                            @onclick="() => Images.ChangeProject(p => p with { StyleImages = p.StyleImages.Remove(file) })">✕</button>
+                </figure>
+            }
+            <label class="sp-file si-add">＋ Picture<InputFile OnChange="AddStyle" accept="image/png,image/jpeg,image/webp" multiple @key="inputs" /></label>
         </div>
-    }
-</section>
+        <div class="sp-row">
+            <label>Pictures <input type="number" class="si-side" @bind="width" aria-label="Width of the pictures" /> × <input type="number" class="si-side" @bind="height" aria-label="Height of the pictures" /></label>
+        </div>
+        <div class="sp-row">
+            <label>Sprite sheet <input type="number" class="si-side" @bind="sheetWidth" aria-label="Width of a sheet" /> × <input type="number" class="si-side" @bind="sheetHeight" aria-label="Height of a sheet" /></label>
+            <label>cell <input type="number" class="si-side" @bind="cellWidth" aria-label="Width of a cell" /> × <input type="number" class="si-side" @bind="cellHeight" aria-label="Height of a cell" /></label>
+        </div>
+        <button type="button" class="primary" @onclick="Save">Save</button>
+    </section>
+}
 
 @code {
-    private string folder = "", style = "", rules = "";
-    private string? shown;
+    private string style = "", rules = "";
+    private int width, height, sheetWidth, sheetHeight, cellWidth, cellHeight;
+    private int inputs;
 
-    protected override void OnInitialized() => Fill();
-
-    // The panel is not drawn again by its own parameters: it follows the project here.
-    protected override bool ShouldRender()
+    protected override void OnInitialized()
     {
-        Fill();
-        return true;
+        if (Images.Project is not { } p) return;
+        (style, rules) = (p.Style, p.Rules);
+        (width, height, sheetWidth, sheetHeight, cellWidth, cellHeight) = (p.Width, p.Height, p.SheetWidth, p.SheetHeight, p.CellWidth, p.CellHeight);
     }
 
-    private void Fill()
+    private void Save() => Images.ChangeProject(p => p with
     {
-        if (shown == Images.ProjectFolder) return;
-        shown = Images.ProjectFolder;
-        (style, rules) = (Images.Project?.Style ?? "", Images.Project?.Rules ?? "");
+        Style = Names.Clean(style).Trim(), Rules = Names.Clean(rules).Trim(),
+        Width = Math.Clamp(width, Names.MinSide, Names.MaxSide), Height = Math.Clamp(height, Names.MinSide, Names.MaxSide),
+        SheetWidth = Math.Clamp(sheetWidth, 64, 8192), SheetHeight = Math.Clamp(sheetHeight, 64, 8192),
+        CellWidth = Math.Clamp(cellWidth, 16, Math.Clamp(sheetWidth, 64, 8192)), CellHeight = Math.Clamp(cellHeight, 16, Math.Clamp(sheetHeight, 64, 8192)),
+    });
+
+    private async Task AddStyle(InputFileChangeEventArgs e)
+    {
+        foreach (var file in e.GetMultipleFiles(ImagesController.MaxPendingFiles))
+        {
+            try
+            {
+                using var stream = file.OpenReadStream(SetSession.MaxFileBytes);
+                using var memory = new MemoryStream();
+                await stream.CopyToAsync(memory);
+                Images.AddStyleImage(file.Name, memory.ToArray());
+            }
+            catch (IOException)
+            {
+                Images.Report($"'{file.Name}' is too large or could not be read.", error: true);
+            }
+        }
+        inputs++;
     }
 }

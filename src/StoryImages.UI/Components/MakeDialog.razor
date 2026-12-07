@@ -4,9 +4,11 @@
 
 @if (Images.Waiting is { } planned && Images.Session is { } session)
 {
-    <Modal Title="@(planned.Count == 1 ? "Generate 1 picture" : $"Generate {planned.Count} pictures")" Wide="true" Close="Images.CancelPlan">
+    var total = planned.Count * Math.Clamp(Images.Copies, 1, 8);
+    <Modal Title="@(total == 1 ? "Generate 1 picture" : $"Generate {total} pictures")" Wide="true" Close="Images.CancelPlan">
         <ChildContent>
-            <p><strong>@planned.Count request(s) to @Images.MakerName.</strong> Each one costs money. The words and pictures below are sent to the service.</p>
+            <p><strong>@total request(s) to @Images.MakerName.</strong> Each one costs money. The words and pictures below are sent to the service.</p>
+            <label>Pictures for each <input type="number" class="si-side" min="1" max="8" @bind="Images.Copies" aria-label="Pictures for each request" /></label>
             @if (planned.Any(p => !SetAssistant.ShowsSubject(p.References.Select(r => r.Role))))
             {
                 <p class="si-warning" role="alert">⚠ <strong>No picture of the subject is sent.</strong> The result may look like somebody else, for example the one in the style picture. Cancel and switch on an identity picture, unless this is wanted.</p>

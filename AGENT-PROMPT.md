@@ -51,7 +51,7 @@ files**, not to a model or a chat service ([docs/PRINCIPLES.md](docs/PRINCIPLES.
 - Details: [docs/storypoint/ARCHITECTURE.md](docs/storypoint/ARCHITECTURE.md),
   [StoryWords](docs/storywords/ARCHITECTURE.md), [StoryImages](docs/storyimages/ARCHITECTURE.md).
 - Formats: [story](docs/format/FORMAT.md), [ideas](docs/storywords/FORMAT.md),
-  [image sets](docs/storyimages/FORMAT.md). Formats are versioned; reading is strict and reports where it fails.
+  [image projects](docs/storyimages/FORMAT.md). Formats are versioned; reading is strict and reports where it fails.
 - StoryPoint changes documents only through commands (undoable, atomic); the AI and scripts use the same ones.
 - Scripts run on request only, after consent, in a limited process that is **not** a sandbox.
 - Model clients are made by `RalfAI.Providers`; the applications do not use RalfAI's agent engine, which has file and

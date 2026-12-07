@@ -75,6 +75,7 @@
             }
         </ChildContent>
         <Buttons>
+            <button type="button" class="primary" title="Talk about this pose in the chat, with its picture" @onclick="() => Images.Discuss(pose)">Discuss in chat</button>
             @if (!set.Pictures.Any(p => p.Pose == pose))
             {
                 <button type="button" @onclick="() => { Images.RemovePose(pose); Close.InvokeAsync(); }">Take off the list</button>

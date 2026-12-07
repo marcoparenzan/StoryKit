@@ -9,9 +9,14 @@ public static class SetFormat
     public const int Version = 1;
     public const string FileName = "set.yaml";
 
-    public static string Write(ImageSet set) => YamlText.Write(new Map()
+    /// <summary>One item with its chat, as a single document.</summary>
+    public static string Write(ImageSet set) => YamlText.Write(ItemMap(new Map()
         .Add("format", FormatName)
-        .Add("formatVersion", Version)
+        .Add("formatVersion", Version), set)
+        .Add("chat", ChatList(set.Chat)));
+
+    /// <summary>Adds to a map what describes an item, without its chat.</summary>
+    internal static Map ItemMap(Map map, ImageSet set) => map
         .Add("name", set.Name)
         .Add("description", Optional(set.Description))
         .Add("tags", set.Tags.IsEmpty ? null : List(set.Tags, t => t))
@@ -24,15 +29,27 @@ public static class SetFormat
         .Add("pictures", List(set.Pictures, p => new Map()
             .Add("id", p.Id).Add("pose", p.Pose).Add("file", p.File).Add("state", Word(p.State))
             .Add("size", new Inline([p.Width, p.Height]))
-            .Add("created", Date(p.Created)).Add("model", p.Model).Add("prompt", Optional(p.Prompt))))
-        .Add("chat", List(set.Chat, m => new Map()
-            .Add("id", m.Id).Add("from", m.FromUser ? "you" : "assistant").Add("at", Date(m.At))
-            .Add("text", Optional(m.Text))
-            .Add("files", List(m.Files, f => f))
-            .Add("requests", List(m.Requests, r => new Map()
-                .Add("id", r.Id).Add("pose", r.Pose).Add("description", Optional(r.Description))
-                .Add("size", new Inline([r.Width, r.Height])).Add("done", r.Done ? true : null)))
-            .Add("similar", List(m.Similar, s => new Map().Add("name", s.Name).Add("description", Optional(s.Description)))))));
+            .Add("created", Date(p.Created)).Add("model", p.Model).Add("prompt", Optional(p.Prompt))));
+
+    internal static string WriteChat(ImmutableArray<ChatMessage> chat) => YamlText.Write(new Map().Add("chat", ChatList(chat)));
+
+    internal static ImmutableArray<ChatMessage> ReadChat(string text)
+    {
+        var m = new MapReader(YamlText.Parse(text), "The chat");
+        var chat = Messages(m);
+        m.Done();
+        return chat;
+    }
+
+    private static List<object> ChatList(ImmutableArray<ChatMessage> chat) => List(chat, m => new Map()
+        .Add("id", m.Id).Add("from", m.FromUser ? "you" : "assistant").Add("at", Date(m.At))
+        .Add("about", m.Pose)
+        .Add("text", Optional(m.Text))
+        .Add("files", List(m.Files, f => f))
+        .Add("requests", List(m.Requests, r => new Map()
+            .Add("id", r.Id).Add("pose", r.Pose).Add("description", Optional(r.Description))
+            .Add("size", new Inline([r.Width, r.Height])).Add("done", r.Done ? true : null)))
+        .Add("similar", List(m.Similar, s => new Map().Add("name", s.Name).Add("description", Optional(s.Description)))));
 
     private static List<object> List<T>(ImmutableArray<T> items, Func<T, object> write) => [.. items.Select(write)];
     private static string? Optional(string text) => text.Length == 0 ? null : text;
@@ -56,8 +73,15 @@ public static class SetFormat
         if (m.String("format") != FormatName) throw m.Fail($"This is not an image set (format must be '{FormatName}').");
         if (m.Int("formatVersion", 0) is var version && version != Version)
             throw m.Fail($"The set has format version {version}; this program reads version {Version}.");
+        var set = ReadItem(m) with { Chat = Messages(m) };
+        m.Done();
+        return set;
+    }
+
+    internal static ImageSet ReadItem(MapReader m)
+    {
         var (width, height) = Size(m);
-        var set = new ImageSet
+        return new ImageSet
         {
             Name = m.String("name"),
             Description = m.String("description", ""),
@@ -78,25 +102,25 @@ public static class SetFormat
                     Created = Date(p, "created"), Model = p.OptionalString("model"), Prompt = p.String("prompt", ""),
                 };
             }),
-            Chat = Items(m, "chat", "A message", c => new ChatMessage
-            {
-                Id = c.String("id"),
-                FromUser = c.String("from") switch { "you" => true, "assistant" => false, _ => throw c.Fail("'from' must be you or assistant.") },
-                At = Date(c, "at"), Text = c.String("text", ""),
-                Files = [.. c.Items("files").Select(n => MapReader.Text(n, "file"))],
-                Requests = Items(c, "requests", "A request", r =>
-                {
-                    var (w, h) = Size(r);
-                    return new PictureRequest(r.String("id"), r.String("pose"), r.String("description", ""), w, h, r.Bool("done", false));
-                }),
-                Similar = Items(c, "similar", "A similar set", s => new SimilarSet(s.String("name"), s.String("description", ""))),
-            }),
         };
-        m.Done();
-        return set;
     }
 
-    private static (int, int) Size(MapReader m) =>
+    private static ImmutableArray<ChatMessage> Messages(MapReader m) => Items(m, "chat", "A message", c => new ChatMessage
+    {
+        Id = c.String("id"),
+        FromUser = c.String("from") switch { "you" => true, "assistant" => false, _ => throw c.Fail("'from' must be you or assistant.") },
+        At = Date(c, "at"), Text = c.String("text", ""),
+        Pose = c.OptionalString("about"),
+        Files = [.. c.Items("files").Select(n => MapReader.Text(n, "file"))],
+        Requests = Items(c, "requests", "A request", r =>
+        {
+            var (w, h) = Size(r);
+            return new PictureRequest(r.String("id"), r.String("pose"), r.String("description", ""), w, h, r.Bool("done", false));
+        }),
+        Similar = Items(c, "similar", "A similar set", s => new SimilarSet(s.String("name"), s.String("description", ""))),
+    });
+
+    internal static (int, int) Size(MapReader m) =>
         m.Numbers("size", 2) is [var w, var h] && w is >= Names.MinSide and <= Names.MaxSide && h is >= Names.MinSide and <= Names.MaxSide
             ? ((int)w, (int)h)
             : throw m.Fail($"'size' must be two numbers between {Names.MinSide} and {Names.MaxSide}.");
@@ -126,8 +150,6 @@ public static class SetFormat
         if (ids.Count != ids.Distinct(StringComparer.Ordinal).Count()) return "An id is used twice.";
         if (set.Poses.Concat(set.Pictures.Select(p => p.Pose)).FirstOrDefault(p => p != Names.Slug(p) || p.Length == 0) is { } pose)
             return $"'{pose}' is not a pose name (lower case words joined by hyphens).";
-        if (set.Pictures.Where(p => p.State == PictureState.Approved).GroupBy(p => p.Pose).FirstOrDefault(g => g.Count() > 1) is { } twice)
-            return $"The pose '{twice.Key}' has two approved pictures.";
         return null;
     }
 }

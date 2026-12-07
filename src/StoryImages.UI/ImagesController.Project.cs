@@ -2,49 +2,97 @@ namespace StoryImages.UI;
 
 public sealed partial class ImagesController
 {
-    /// <summary>The story being worked on, if any: its style and rules go with every request.</summary>
-    public StoryProject? Project { get; private set; }
-    public string? ProjectFolder { get; private set; }
-
-    public bool UseProject(string folder) => Try(() =>
+    /// <summary>The open project; null when the folder shown holds projects, not one.</summary>
+    public StoryProject? Project
     {
-        folder = folder.Trim();
-        if (!Path.IsPathFullyQualified(folder)) throw new ArgumentException("Write the full path of the folder of the project.");
-        Project = StoryProject.Open(folder);
-        ProjectFolder = folder;
-        Report($"Project {Project.Name}.");
-    });
-
-    public void LeaveProject()
-    {
-        (Project, ProjectFolder) = (null, null);
-        Notify();
+        get
+        {
+            try
+            {
+                return StoryProject.Exists(Library.Root) ? StoryProject.Open(Library.Root) : null;
+            }
+            catch (Exception e) when (e is DocumentFormatException or IOException or UnauthorizedAccessException)
+            {
+                (Message, MessageIsError) = (e.Message, true);
+                return null;
+            }
+        }
     }
 
-    public bool SetProjectStyle(string style, string rules) =>
-        ChangeProject(p => p with { Style = Names.Clean(style).Trim(), Rules = Names.Clean(rules).Trim() });
+    /// <summary>The folder that holds the projects.</summary>
+    public string Home => StoryProject.Exists(Library.Root) ? Path.GetDirectoryName(Library.Root) ?? Library.Root : Library.Root;
 
-    public bool InProject(string setFolder) => Project?.Sets.Contains(Path.GetFileName(setFolder), StringComparer.OrdinalIgnoreCase) == true;
-
-    /// <summary>Adds the open set to the project, or takes it off.</summary>
-    public bool ToggleInProject() => Session is { } session && ChangeProject(p => p with
+    public bool NewProject(string name)
     {
-        Sets = p.Sets.Contains(session.Slug) ? p.Sets.Remove(session.Slug) : p.Sets.Add(session.Slug),
-    });
+        name = Names.Line(name);
+        var folder = PackagePath.IsSafe(name) && !name.Contains('/') ? name : Names.Slug(name);
+        if (folder.Length == 0)
+        {
+            Report("The project needs a name.", error: true);
+            return false;
+        }
+        var path = Path.Combine(Home, folder);
+        return Try(() =>
+        {
+            if (Path.Exists(path) && !StoryProject.Exists(path) && Directory.EnumerateFileSystemEntries(path).Any())
+                throw new IOException($"'{path}' is not an empty folder.");
+            StoryProject.Open(path);
+            UseLibrary(path);
+        });
+    }
 
-    // Read again before every change and every request: another window may have written it.
-    private bool ChangeProject(Func<StoryProject, StoryProject> change) => ProjectFolder is { } folder && Try(() =>
+    public void LeaveProject() => UseLibrary(Home);
+
+    public bool ChangeProject(Func<StoryProject, StoryProject> change) => Project is not null && Try(() =>
     {
-        var project = change(StoryProject.Open(folder));
-        project.Save(folder);
-        Project = project;
+        StoryProject.Change(Library.Root, change);
+        (Message, MessageIsError) = ("The project is saved.", false);
         Notify();
     });
 
-    /// <summary>The open set as it is to be drawn now.</summary>
-    private ImageSet Drawn(ImageSet set)
+    public bool AddStyleImage(string name, byte[] bytes) => Project is not null && Try(() =>
     {
-        if (ProjectFolder is { } folder) Try(() => Project = StoryProject.Open(folder));
-        return Project?.Apply(set) ?? set;
+        if (bytes.Length > SetSession.MaxFileBytes || Pixels.Size(bytes) is null)
+            throw new IOException($"'{name}' is not a picture that can be read.");
+        var folder = Path.Combine(Library.Root, StoryProject.Resources, StoryProject.StyleFolder);
+        Directory.CreateDirectory(folder);
+        var stem = Names.Slug(Path.GetFileNameWithoutExtension(name));
+        if (stem.Length == 0) stem = "style";
+        var extension = Path.GetExtension(name).ToLowerInvariant();
+        var file = stem + extension;
+        for (var n = 2; File.Exists(Path.Combine(folder, file)); n++) file = $"{stem}-{n}{extension}";
+        File.WriteAllBytes(Path.Combine(folder, file), bytes);
+        StoryProject.Change(Library.Root, p => p with { StyleImages = p.StyleImages.Add(file) });
+        Notify();
+    });
+
+    public string StylePath(string file) => Path.Combine(Library.Root, StoryProject.Resources, StoryProject.StyleFolder, file);
+
+    /// <summary>The open item as it is to be drawn now.</summary>
+    private ImageSet Drawn(ImageSet set) => Project?.Apply(set) ?? set;
+
+    // ───── sprite sheets ─────
+
+    /// <summary>Sprite sheets of the open item, or of every item of the project.</summary>
+    public void MakeSpriteSheets(bool all = false)
+    {
+        if (Project is not { } project) return;
+        Try(() =>
+        {
+            var sheets = 0;
+            var items = 0;
+            var folders = all ? project.Items.Select(i => Library.FolderOf(i.Id)) : Session is { } open ? [open.Folder] : [];
+            string? last = null;
+            foreach (var folder in folders.ToList())
+            {
+                var written = SetSession.Open(folder).WriteSpriteSheets(project);
+                if (written.Count == 0) continue;
+                (sheets, items, last) = (sheets + written.Count, items + 1, Path.Combine(folder, "sheets"));
+            }
+            (Message, MessageIsError) = sheets == 0
+                ? ("There is no approved picture yet.", true)
+                : ($"{sheets} sprite sheet(s) for {items} item(s): {(items == 1 ? last : Path.Combine(Library.Root, StoryProject.Resources))}", false);
+            Notify();
+        });
     }
 }
