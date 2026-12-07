@@ -1,0 +1,36 @@
+@* What is seen while pictures are made. Closing it only hides it: the status bar still shows the progress. *@
+@implements IDisposable
+@inject ImagesController Images
+
+<Modal Title="Making pictures" Close="Close">
+    <ChildContent>
+        <div class="si-making" role="status">
+            <span class="sp-spinner" aria-hidden="true"></span>
+            <strong>@Images.Progress.Pose</strong>
+            <span>Picture @Images.Progress.Current of @Images.Progress.Total</span>
+            <span class="sp-hint">@((DateTime.UtcNow - since).ToString(@"m\:ss"))</span>
+            @if (Images.Progress.Total > 1)
+            {
+                <progress max="@Images.Progress.Total" value="@Math.Max(0, Images.Progress.Current - 1)" aria-label="Pictures made"></progress>
+            }
+        </div>
+    </ChildContent>
+    <Buttons>
+        <button type="button" @onclick="() => Close.InvokeAsync()">Hide</button>
+        <button type="button" class="primary" @onclick="Images.StopMaking">Stop</button>
+    </Buttons>
+</Modal>
+
+@code {
+    /// <summary>Changes at every render of the parent, so that the progress is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+
+    private readonly DateTime since = DateTime.UtcNow;
+    private Timer? clock;
+
+    protected override void OnInitialized() =>
+        clock = new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+
+    public void Dispose() => clock?.Dispose();
+}

@@ -126,6 +126,10 @@
     .si-crop-box { @apply pointer-events-none absolute border-2 border-dashed border-amber-400 bg-amber-300/20; }
 
     /* ───── dialogs ───── */
+    .si-making { @apply flex flex-col items-center gap-2 py-6 text-center; }
+    .si-making .sp-spinner { @apply size-16 border-4; }
+    .si-making strong { @apply text-lg; }
+    .si-making progress { @apply accent-accent w-full; }
     .si-pick { @apply flex flex-wrap gap-2 pb-2; }
     .si-pick button { @apply flex w-28 flex-col items-center gap-0.5 rounded-xs border-2 border-line bg-white p-1 text-xs text-slate-600; }
     .si-pick button[aria-pressed="true"] { @apply border-accent bg-accent/10; }

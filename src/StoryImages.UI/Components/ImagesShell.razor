@@ -107,6 +107,10 @@
     {
         <MakeDialog />
     }
+    @if (Images.Making && !hidden)
+    {
+        <MakingDialog Revision="++revision" Close="() => hidden = true" />
+    }
 </div>
 
 @code {
@@ -115,6 +119,8 @@
     private IJSObjectReference? binding;
     private string name = "";
     private bool pasting;
+    /// <summary>The window of the pictures being made was closed; the next series shows it again.</summary>
+    private bool hidden;
     private int revision;
 
     protected override void OnInitialized()
@@ -125,6 +131,7 @@
     private void Refresh() => InvokeAsync(() =>
     {
         Images.LeaveIfTaken();
+        if (!Images.Making) hidden = false;
         StateHasChanged();
     });
 

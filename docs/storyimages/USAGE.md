@@ -47,7 +47,7 @@ The order of work: a project, its style, the items, their poses, the sprite shee
 | Add reference pictures | **＋ Picture**, **📋 Paste**, **⛶ Capture screen…**; the role is chosen under each |
 | Say which references are sent | **✓ sent** / **not sent** under each; ✕ takes one off, the file stays |
 | Make poses from a pose sheet | Add it as a reference with role **pose**, then ask in the chat |
-| Ask for poses | Write in the chat, Enter; then **Generate…** or **Generate all** |
+| Ask for poses | Write in the chat, Enter; then **Generate…** or **Generate all**. A window shows what is being made; **Hide** leaves it in the status bar |
 | Several pictures of a pose | In the confirmation, **Pictures for each** |
 | Look at a pose, keep or reject | Click its tile: **Approve**, **Reject**. A pose can keep several |
 | Revise one pose | In it, **Discuss in chat**: the chat is about that pose and sends its picture |
