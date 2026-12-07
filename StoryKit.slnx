@@ -27,6 +27,7 @@
     <Project Path="src/StoryKit.Speech/StoryKit.Speech.csproj" />
     <Project Path="src/StoryKit.Speech.Azure/StoryKit.Speech.Azure.csproj" />
     <Project Path="src/StoryPoint.Application/StoryPoint.Application.csproj" />
+    <Project Path="src/StoryPoint.Stories/StoryPoint.Stories.csproj" />
     <Project Path="src/StoryPoint.Text/StoryPoint.Text.csproj" />
     <Project Path="src/StoryPoint.Rendering/StoryPoint.Rendering.csproj" />
     <Project Path="src/StoryKit.Highlighting.TextMate/StoryKit.Highlighting.TextMate.csproj" />

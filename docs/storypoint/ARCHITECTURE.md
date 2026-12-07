@@ -259,3 +259,10 @@ header and refuses non-loopback callers. Code in a document is executed only aft
 in a limited process that is **not a sandbox**. Keys of the model service are read by the server from
 configuration and are never sent to the browser, written to documents, passed to scripts in their environment or
 logged by the application. A script can still read any file the user can, including the one that holds the keys.
+
+## From a story
+
+`StoryPoint.Stories` composes a presentation from the files of the other two applications, which it only reads
+(through `StoryWords.Core` and `StoryImages.Core`). It changes the document with commands, so each step is one undo.
+Slides are known by the id of their scene and placed pictures by a tag with the id of their item: that is what lets
+both steps be repeated.

@@ -115,7 +115,7 @@ the three views and the presentation, slide size and zoom.
 
 | Tab | Tools |
 |---|---|
-| File | New, New pages…, Open…, Save as…, PowerPoint…; on the desktop also Save as folder… and Unsaved work… |
+| File | New, New pages…, Open…, Save as…, PowerPoint…, From StoryWords…, From StoryImages…; on the desktop also Save as folder… and Unsaved work… |
 | Home | Clipboard, Text, Shape, Line, Arrow, Code, Image, Import slides…, Arrange, Group, Lay out…, Hide |
 | Design | Slide…, Meaning…, Styles…, Rules… |
 | Animate | Animations… |
@@ -166,6 +166,30 @@ The clipboard is internal to the application: it does not exchange content with 
 | Rules | **Rules…**: an instruction in words, a scope, an optional condition, and placements by role in percent of the slide with an optional style. **Apply** changes the objects as one undoable step |
 
 The words of a rule are only a note for now: what is applied is the list of placements.
+
+## From a story and its pictures
+
+A presentation can be made from a [StoryWords](../storywords/USAGE.md) story and filled with the pictures of a
+[StoryImages](../storyimages/USAGE.md) project. Neither project is changed.
+
+| Step | Do |
+|---|---|
+| 1. Slides and texts | File: **From StoryWords…**, choose the story |
+| 2. Pictures | File: **From StoryImages…**, choose the project, correct the matching, **Place the pictures** |
+
+**Step 1** makes one slide for each scene, with a title slide and a closing one, in a section for each top setting
+(such as the two worlds of a story). The scene lines `Ambientazione`, `Presenti`, `Oggetti` go to the description of
+the slide, `Azione` to the notes, and `Frase per il pubblico` is the text on the slide. Doing it again updates those
+texts and leaves everything else; slides of scenes that are gone are left and counted.
+
+**Step 2** proposes for each slide a background (the one whose description says it is for that scene number), the
+characters named in `Presenti` (a group stands for its members) and the objects named in `Oggetti`. The approved
+picture of an item is used, else its latest candidate. Backgrounds are cut to the shape of the slide; the plain
+background of the other pictures becomes transparent. Doing it again replaces only the pictures placed this way and
+keeps their places.
+
+The projects are looked for where the other applications keep them: the settings `StoryWords:Folder` and
+`StoryImages:Library` (default `%USERPROFILE%\StoryWords` and `%USERPROFILE%\StoryImages`).
 
 ## Composing slides by hand
 

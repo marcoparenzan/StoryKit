@@ -45,6 +45,9 @@
             }
             <span class="sp-separator"></span>
             <button type="button" @onclick="ShowPowerPoint"><Icon Name="powerpoint" />PowerPoint…</button>
+            <span class="sp-separator"></span>
+            <button type="button" title="One slide for each scene of a story" @onclick="() => Show(Dialog.Words)"><Icon Name="text" />From StoryWords…</button>
+            <button type="button" title="Put the pictures of a project on the slides" @onclick="() => Show(Dialog.Pictures)"><Icon Name="image" />From StoryImages…</button>
         </div>
         <div class="sp-panel" data-panel="Home" role="toolbar" aria-label="Home" hidden="@(tab != "Home")">
             @if (Editor.Mode == EditorMode.Slide)
@@ -420,6 +423,14 @@
             <PowerPointDialog Close="CloseDialog" Download="DownloadPptx" Import="ImportPptx" ShowReport="imported" />
             break;
 
+        case Dialog.Words:
+            <WordsDialog Close="CloseDialog" />
+            break;
+
+        case Dialog.Pictures:
+            <PicturesDialog Close="CloseDialog" />
+            break;
+
         case Dialog.Scripts:
             <ScriptsDialog Close="CloseDialog" Run="id => RunScript(() => Editor.RunScript(id))" />
             break;
@@ -432,7 +443,7 @@
 </div>
 
 @code {
-    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation, Animations, Scripts, PowerPoint, NotSaved, ReplaceFolder, NewPages, Original, LayOut }
+    private enum Dialog { None, Open, Recovery, SaveAs, Confirm, Slide, Styles, Code, Notes, Meaning, Rules, Find, Border, Presentation, Animations, Scripts, PowerPoint, NotSaved, ReplaceFolder, NewPages, Original, LayOut, Words, Pictures }
 
     /// <summary>What the editing surface contains and which text is selected.</summary>
     public sealed record EditorState(EditedParagraph[] Paragraphs, TextRange? Range);

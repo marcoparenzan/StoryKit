@@ -94,6 +94,107 @@ public static class Pixels
         return Png(result);
     }
 
+    /// <summary>The middle of the picture with the proportions asked, nothing stretched; more is kept at the bottom.</summary>
+    public static byte[]? Cover(ReadOnlySpan<byte> bytes, double aspect)
+    {
+        using var source = Decode(bytes);
+        if (source is null || aspect <= 0) return null;
+        var inside = InsideMargins(source);
+        var width = Math.Min(inside.Width, (int)Math.Round(inside.Height * aspect));
+        var height = Math.Min(inside.Height, (int)Math.Round(inside.Width / aspect));
+        if (width == source.Width && height == source.Height) return Png(source);
+        using var part = new SKBitmap();
+        return source.ExtractSubset(part, SKRectI.Create(inside.Left + (inside.Width - width) / 2, inside.Top + (int)((inside.Height - height) * 0.6), width, height))
+            ? Png(part)
+            : null;
+    }
+
+    // A scene is sometimes drawn with a light frame around it: the lines that are almost all light are left out, up to
+    // an eighth of each side.
+    private static SKRectI InsideMargins(SKBitmap picture)
+    {
+        var (width, height) = (picture.Width, picture.Height);
+        var pixels = picture.Pixels;
+        bool Light(SKColor c) => c.Alpha < 16 || (c.Red >= 228 && c.Green >= 228 && c.Blue >= 215);
+        bool Blank(int start, int step, int count)
+        {
+            var other = 0;
+            for (var i = 0; i < count; i++)
+                if (!Light(pixels[start + i * step])) other++;
+            return other <= count / 50;
+        }
+        int left = 0, top = 0, right = width, bottom = height;
+        while (left < width / 8 && Blank(left, width, height)) left++;
+        while (width - right < width / 8 && Blank(right - 1, width, height)) right--;
+        while (top < height / 8 && Blank(top * width, 1, width)) top++;
+        while (height - bottom < height / 8 && Blank((bottom - 1) * width, 1, width)) bottom--;
+        return new SKRectI(left, top, right, bottom);
+    }
+
+    /// <summary>
+    /// The drawing without its plain background, which becomes transparent from the edges inwards, and trimmed to what
+    /// is left. A picture whose corners are not of one colour, such as a scene, is returned as it is.
+    /// </summary>
+    public static byte[]? CutOut(ReadOnlySpan<byte> bytes, int tolerance = 24)
+    {
+        using var source = Decode(bytes);
+        if (source is null) return null;
+        var (width, height) = (source.Width, source.Height);
+        var pixels = source.Pixels;
+        var corners = new[] { pixels[0], pixels[width - 1], pixels[(height - 1) * width], pixels[^1] };
+        bool Alike(SKColor a, SKColor b) => (a.Alpha < 16 && b.Alpha < 16) || (Math.Abs(a.Red - b.Red) <= tolerance
+            && Math.Abs(a.Green - b.Green) <= tolerance && Math.Abs(a.Blue - b.Blue) <= tolerance);
+        // One corner may be covered by the drawing.
+        var plain = corners.Where(c => corners.Count(other => Alike(c, other)) >= 3).ToList();
+        if (plain.Count == 0) return Png(source);
+        var paper = plain[0];
+        bool IsPaper(SKColor c) => c.Alpha < 16 || Alike(c, paper);
+
+        var seen = new bool[pixels.Length];
+        var open = new Stack<int>();
+        void Reach(int i)
+        {
+            if (seen[i] || !IsPaper(pixels[i])) return;
+            seen[i] = true;
+            open.Push(i);
+        }
+        for (var x = 0; x < width; x++)
+        {
+            Reach(x);
+            Reach((height - 1) * width + x);
+        }
+        for (var y = 0; y < height; y++)
+        {
+            Reach(y * width);
+            Reach(y * width + width - 1);
+        }
+        while (open.TryPop(out var i))
+        {
+            var (x, y) = (i % width, i / width);
+            if (x > 0) Reach(i - 1);
+            if (x < width - 1) Reach(i + 1);
+            if (y > 0) Reach(i - width);
+            if (y < height - 1) Reach(i + width);
+        }
+
+        int left = width, top = height, right = -1, bottom = -1;
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            if (seen[i])
+            {
+                pixels[i] = SKColors.Transparent;
+                continue;
+            }
+            var (x, y) = (i % width, i / width);
+            (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+        }
+        if (right < 0) return Png(source);
+        using var cut = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        cut.Pixels = pixels;
+        using var trimmed = new SKBitmap();
+        return cut.ExtractSubset(trimmed, new SKRectI(left, top, right + 1, bottom + 1)) ? Png(trimmed) : Png(cut);
+    }
+
     /// <summary>A small copy for lists; null when it is not a picture.</summary>
     public static byte[]? Thumbnail(ReadOnlySpan<byte> bytes, int side = 220)
     {

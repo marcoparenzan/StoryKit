@@ -238,3 +238,7 @@
 - CodeSharp has no C# implementation; the adapter is in `StoryKit.Scripting.CSharp` and could move to the suite.
 - `PySharp.CodeSharp` cannot cancel a running script and has no separate error stream.
 - PySharp scripts can load .NET assemblies through `clr`: isolation must be at process or OS level.
+
+- From a story: the scene lines are recognised by their names (Italian or English), and the background of a scene by
+  the scene numbers written in its description. Other wordings are matched by hand in the dialog.
+- A plain background is made transparent from the edges: areas of it enclosed by the drawing stay.

@@ -71,9 +71,16 @@ public static class StoryPointHost
         services.AddSingleton<IScriptRunner>(_ =>
             new ProcessScriptRunner(Path.Combine(program, "StoryPoint.ScriptWorker.dll"), ScriptLimits.Default));
         // One editor per window; disposing it with the window keeps unsaved work recoverable.
+        // The projects of StoryWords and StoryImages, found where those applications keep them.
+        services.AddSingleton(new StoryFolders(
+            Folder(configuration["StoryWords:Folder"], "StoryWords"), Folder(configuration["StoryImages:Library"], "StoryImages")));
         services.AddScoped<EditorController>();
         return services;
     }
+
+    private static string Folder(string? configured, string name) => configured is { Length: > 0 }
+        ? configured
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), name);
 
     /// <summary>Says where documents are kept and which services are configured, without any secret.</summary>
     public static void Describe(IServiceProvider services, IConfiguration configuration, ILogger logger)

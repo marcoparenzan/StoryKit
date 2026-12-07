@@ -1,0 +1,121 @@
+@* The pictures of a StoryImages project, matched with the slides, to be corrected before they are placed. *@
+@using StoryPoint.Stories
+@inject EditorController Editor
+
+<Modal Title="From StoryImages" Wide="true" Close="Close">
+    <ChildContent>
+        @{ var projects = Editor.PictureProjects(); }
+        <label>Project
+            <select aria-label="Project of pictures" value="@project" @onchange="e => Choose((string)e.Value!)">
+                <option value="">choose a project</option>
+                @foreach (var folder in projects)
+                {
+                    <option value="@folder">@Path.GetFileName(folder)</option>
+                }
+            </select>
+        </label>
+        @if (projects.Count == 0)
+        {
+            <p class="sp-hint">No project was found. The folder of the projects is the setting <code>StoryImages:Library</code>.</p>
+        }
+        else if (project.Length > 0 && rows.Count == 0)
+        {
+            <p class="sp-hint">No slide says where it happens or who is there. Bring the story first, with <strong>From StoryWords…</strong>.</p>
+        }
+        else if (rows.Count > 0)
+        {
+            <p class="sp-hint">The approved picture is used, or the latest candidate (○). Items with no picture yet (—) are skipped. Filling again replaces only these pictures and keeps their places.</p>
+            @foreach (var row in rows)
+            {
+                <fieldset @key="row.SlideId">
+                    <legend>@row.Title</legend>
+                    <label>Background
+                        <select aria-label="@($"Background of {row.Title}")" @bind="row.Background">
+                            <option value="">none</option>
+                            @foreach (var drawing in all.Where(d => d.Kind == "sfondo"))
+                            {
+                                <option value="@drawing.Id">@Name(drawing)</option>
+                            }
+                        </select>
+                    </label>
+                    <div class="sp-row">
+                        @foreach (var drawing in row.Offered.Select(Find).OfType<Drawing>())
+                        {
+                            <label @key="drawing.Id"><input type="checkbox" checked="@row.Figures.Contains(drawing.Id)" @onchange="() => row.Flip(drawing.Id)" /> @Name(drawing)</label>
+                        }
+                        <select aria-label="@($"Add to {row.Title}")" value="" @onchange="e => row.Add((string)e.Value!)">
+                            <option value="">＋ add…</option>
+                            @foreach (var drawing in all.Where(d => d.Kind != "sfondo" && !row.Offered.Contains(d.Id)))
+                            {
+                                <option value="@drawing.Id">@Name(drawing)</option>
+                            }
+                        </select>
+                    </div>
+                </fieldset>
+            }
+        }
+    </ChildContent>
+    <Buttons>
+        <button type="button" class="primary" disabled="@(rows.Count == 0)" @onclick="Fill">Place the pictures</button>
+        <button type="button" @onclick="() => Close.InvokeAsync()">Cancel</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+
+    private sealed class Row
+    {
+        public required string SlideId { get; init; }
+        public required string Title { get; init; }
+        public string Background { get; set; } = "";
+        public List<string> Offered { get; } = [];
+        public HashSet<string> Figures { get; } = [];
+
+        public void Flip(string id)
+        {
+            if (!Figures.Remove(id)) Figures.Add(id);
+        }
+
+        public void Add(string id)
+        {
+            if (id.Length == 0) return;
+            Offered.Add(id);
+            Figures.Add(id);
+        }
+    }
+
+    private string project = "";
+    private IReadOnlyList<Drawing> all = [];
+    private List<Row> rows = [];
+
+    protected override void OnInitialized()
+    {
+        if (Editor.PictureProjects() is [var only]) Choose(only);
+    }
+
+    private void Choose(string folder)
+    {
+        project = folder;
+        rows = [];
+        if (folder.Length == 0) return;
+        (all, var proposals) = Editor.ProposePictures(folder);
+        foreach (var proposal in proposals)
+        {
+            var row = new Row { SlideId = proposal.SlideId, Title = proposal.Title, Background = proposal.Background ?? "" };
+            foreach (var id in proposal.Figures) row.Add(id);
+            rows.Add(row);
+        }
+    }
+
+    private Drawing? Find(string id) => all.FirstOrDefault(d => d.Id == id);
+
+    private static string Name(Drawing drawing) => drawing.File is null ? $"{drawing.Name} —" : drawing.Approved ? drawing.Name : $"{drawing.Name} ○";
+
+    private async Task Fill()
+    {
+        var chosen = rows.Select(r => new SlidePictures(r.SlideId, r.Title, r.Background.Length > 0 ? r.Background : null,
+            [.. r.Offered.Where(r.Figures.Contains)])).ToList();
+        if (Editor.FillPictures(all, chosen)) await Close.InvokeAsync();
+    }
+}

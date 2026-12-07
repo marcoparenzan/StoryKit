@@ -41,8 +41,9 @@ public sealed partial class EditorController
     public EditorController(Workspace workspace, DocumentLocks? locks = null, RecoveryStore? store = null,
         AI.AssistantTurn? assistant = null, Scripting.IScriptRunner? scripts = null,
         IPresentationConverter? converter = null, ISpeechRecognizer? speech = null, IImageMaker? pictures = null,
-        RecentDocuments? recent = null)
+        RecentDocuments? recent = null, StoryFolders? stories = null)
     {
+        this.stories = stories;
         this.recent = recent ?? new RecentDocuments();
         this.assistant = assistant;
         this.scripts = scripts;
