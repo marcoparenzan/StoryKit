@@ -52,7 +52,7 @@
                     <button type="button" @onclick="() => Add(Words.CurrentNode?.Parent)">＋ Beside</button>
                 </div>
                 <div class="sw-scroll" @ondrop="DropOnTop" ondragover="event.preventDefault()">
-                    <Tree Parent="null" Dragged="dragged" Revision="++revision" />
+                    <Tree Parent="@((string?)null)" Dragged="dragged" Revision="++revision" />
                 </div>
             </nav>
             <main class="sw-main">
