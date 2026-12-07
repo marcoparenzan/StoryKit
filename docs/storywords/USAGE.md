@@ -15,7 +15,7 @@ Then open <http://localhost:5220>. To install the command `storywords`, see
 
 | Setting (environment form) | Meaning | Default |
 |---|---|---|
-| `StoryWords:Folder` (`StoryWords__Folder`) | Folder of the projects (can also be changed in the window) | `%USERPROFILE%\StoryWords` |
+| `StoryWords:Folder` (`StoryWords__Folder`) | Folder of the projects; set only here, not in the window | `%USERPROFILE%\StoryWords` |
 | `StoryWords:Project` (`StoryWords__Project`) | Project to open at start: its name or full path | — |
 | `StoryKit:AiConfigFile`, `RALFAI_CONFIG_PATH`, `AzureAIFoundry:ModelId` | The model of the chat, as in [StoryImages](../storyimages/USAGE.md#settings) | — |
 

@@ -22,13 +22,6 @@
     {
         <main class="sw-welcome">
             <section>
-                <h2>Folder of the projects</h2>
-                <form @onsubmit="() => Words.UseHome(home)">
-                    <input aria-label="Folder of the projects" @bind="home" @bind:event="oninput" />
-                    <button type="submit">Use this folder</button>
-                </form>
-            </section>
-            <section>
                 <h2>Projects</h2>
                 <ul class="sp-list">
                     @foreach (var folder in Words.Projects())
@@ -75,13 +68,11 @@
     private IJSObjectReference? module;
     private IJSObjectReference? binding;
     private readonly Tree.Drag dragged = new();
-    private string home = "";
     private string name = "";
     private int revision;
 
     protected override void OnInitialized()
     {
-        home = Words.Home;
         Words.Changed += Refresh;
     }
 

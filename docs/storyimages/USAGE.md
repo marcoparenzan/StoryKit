@@ -19,7 +19,7 @@ Then open <http://localhost:5230>. There is no desktop application yet.
 
 | Setting (environment form) | Meaning | Default |
 |---|---|---|
-| `StoryImages:Library` (`StoryImages__Library`) | Folder of the projects (can also be changed in the window) | `%USERPROFILE%\StoryImages` |
+| `StoryImages:Library` (`StoryImages__Library`) | Folder of the projects; set only here, not in the window | `%USERPROFILE%\StoryImages` |
 | `StoryImages:Project` (`StoryImages__Project`) | Project to open at start: its name or full path | — |
 | `StoryKit:AiConfigFile` | A file with the `AzureAIFoundry` section; `StoryPoint:AiConfigFile` works too | — |
 | `RALFAI_CONFIG_PATH` | RalfAI's configuration file or folder, used when no file above is named | — |

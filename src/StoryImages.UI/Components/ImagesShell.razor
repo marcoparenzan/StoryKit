@@ -10,7 +10,7 @@
         <span class="sp-brand"><img src="_content/StoryImages.UI/appicon.svg" alt="" draggable="false" /><strong>StoryImages</strong></span>
         @if (Images.Project is { } opened)
         {
-            <button type="button" title="Back to the projects" @onclick="Leave">Projects</button>
+            <button type="button" title="Back to the projects" @onclick="Images.LeaveProject">Projects</button>
             <button type="button" title="Back to the items of the project" disabled="@(Images.Set is null)" @onclick="Images.Close">@opened.Name</button>
         }
         @if (Images.Set is { } set)
@@ -47,13 +47,6 @@
             }
             @if (Images.Project is not { } project)
             {
-                <section>
-                    <h2>Folder of the projects</h2>
-                    <form @onsubmit="UseFolder">
-                        <input aria-label="Folder of the projects" @bind="library" @bind:event="oninput" />
-                        <button type="submit">Use this folder</button>
-                    </form>
-                </section>
                 <section>
                     <h2>Projects</h2>
                     <ul class="sp-list">
@@ -188,7 +181,6 @@
     private ElementReference root;
     private IJSObjectReference? module;
     private IJSObjectReference? binding;
-    private string library = "";
     private string name = "";
     private string? sheet;
     private bool properties, importing, pasting;
@@ -196,7 +188,6 @@
 
     protected override void OnInitialized()
     {
-        library = Images.Home;
         Images.Changed += Refresh;
     }
 
@@ -209,18 +200,6 @@
     private void Create()
     {
         if (Images.NewSet(name, kind)) name = "";
-    }
-
-    private void UseFolder()
-    {
-        Images.UseLibrary(library);
-        library = Images.Home;
-    }
-
-    private void Leave()
-    {
-        Images.LeaveProject();
-        library = Images.Home;
     }
 
     private void CreateProject()

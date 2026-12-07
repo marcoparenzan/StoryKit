@@ -19,7 +19,7 @@ public sealed class WordsController(string home, WordsAssistant assistant, Docum
     private string? taken;
 
     /// <summary>The folder that holds the projects.</summary>
-    public string Home { get; private set; } = Path.GetFullPath(home);
+    public string Home { get; } = Path.GetFullPath(home);
     public WordsSession? Session { get; private set; }
     public WordsProject? Project => Session?.Project;
     /// <summary>The object shown and talked about.</summary>
@@ -70,14 +70,6 @@ public sealed class WordsController(string home, WordsAssistant assistant, Docum
 
     public IReadOnlyList<string> Projects() => !Directory.Exists(Home) ? [] :
         [.. Directory.EnumerateDirectories(Home).Where(WordsSession.Exists).Order(StringComparer.OrdinalIgnoreCase)];
-
-    public void UseHome(string folder) => Try(() =>
-    {
-        if (!Path.IsPathFullyQualified(folder.Trim())) throw new ArgumentException("Write the full path of the folder.");
-        Close();
-        Home = Path.GetFullPath(folder.Trim());
-        Notify();
-    });
 
     public bool NewProject(string name)
     {
