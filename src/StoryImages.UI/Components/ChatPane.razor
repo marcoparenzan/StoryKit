@@ -4,7 +4,7 @@
 @inject PictureStore Store
 @inject IJSRuntime Js
 
-<aside class="si-chat" aria-label="Chat">
+<section class="si-chat" aria-label="Chat">
     @if (Images.Session is { } session)
     {
         var set = session.Set;
@@ -12,7 +12,7 @@
             @{ var visible = set.Chat.Where(m => Images.About is null || m.Pose == Images.About).ToList(); }
             @if (visible.Count == 0)
             {
-                <p class="sp-hint"><strong>1.</strong> On the left, check which pictures are <em>sent</em>. <strong>2.</strong> Below, say what you want. <strong>3.</strong> Press <strong>Generate…</strong> on the proposal.</p>
+                <p class="sp-hint"><strong>1.</strong> Above, check which pictures are <em>sent</em>. <strong>2.</strong> Below, say what you want. <strong>3.</strong> Press <strong>Generate…</strong> on the proposal.</p>
                 <p class="sp-hint">Paste a picture with <strong>Ctrl+V</strong>, or capture the screen.</p>
                 <p class="sp-hint">Messages, attached pictures and the references marked <em>sent</em> go to the model service. A picture is made only when you confirm it.</p>
             }
@@ -101,7 +101,7 @@
                     }
                 </ul>
             }
-            <textarea rows="3" aria-label="Message" data-composer placeholder="Describe… (Enter sends, Shift+Enter new line)"
+            <textarea rows="2" aria-label="Message" data-composer placeholder="Describe… (Enter sends, Shift+Enter new line)"
                       @bind="Images.Draft" @bind:event="oninput"></textarea>
             <div class="sp-row">
                 <label class="sp-file">📎 Attach…<InputFile OnChange="Attach" multiple data-attach @key="inputs" /></label>
@@ -138,7 +138,7 @@
             }
         </div>
     }
-</aside>
+</section>
 
 @code {
     /// <summary>Changes at every render of the parent, so that the chat is drawn again.</summary>

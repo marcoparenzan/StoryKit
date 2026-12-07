@@ -23,4 +23,3 @@ candidate ─> Approve ─> poses/<set>-<pose>.png      (the earlier one moves t
 - A project is one document (`StoryProject`). `SetSession` is one item of it and compares that item with what it last read before writing, so that other items can change meanwhile.
 - Pictures reach the browser re-encoded as PNG by `PictureStore`, addressed by hash; only pictures a window asked to
   show can be fetched.
-- A source folder is read by `SourceFolder`, which never writes; making sets inside it is refused.

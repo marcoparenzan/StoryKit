@@ -6,8 +6,8 @@
 {
     <section data-paste-zone>
         <h2>Style of @project.Name</h2>
-        <label class="sp-block">Description <textarea rows="3" @bind="style" aria-label="Description of the style" placeholder="How everything in the project is drawn"></textarea></label>
-        <label class="sp-block">Rules <textarea rows="2" @bind="rules" aria-label="Rules of the project" placeholder="What always holds"></textarea></label>
+        <label class="sp-block">Description <textarea rows="3" @bind="style" @bind:after="Save" aria-label="Description of the style" placeholder="How everything in the project is drawn"></textarea></label>
+        <label class="sp-block">Rules <textarea rows="2" @bind="rules" @bind:after="Save" aria-label="Rules of the project" placeholder="What always holds"></textarea></label>
         <p class="sp-hint">Pictures that show the style: they are sent with every picture to be made.</p>
         <div class="si-strip">
             @foreach (var file in project.StyleImages)
@@ -25,13 +25,12 @@
                 </span>
         </div>
         <div class="sp-row">
-            <label>Pictures <input type="number" class="si-side" @bind="width" aria-label="Width of the pictures" /> × <input type="number" class="si-side" @bind="height" aria-label="Height of the pictures" /></label>
+            <label>Pictures <input type="number" class="si-side" @bind="width" @bind:after="Save" aria-label="Width of the pictures" /> × <input type="number" class="si-side" @bind="height" @bind:after="Save" aria-label="Height of the pictures" /></label>
         </div>
         <div class="sp-row">
-            <label>Sprite sheet <input type="number" class="si-side" @bind="sheetWidth" aria-label="Width of a sheet" /> × <input type="number" class="si-side" @bind="sheetHeight" aria-label="Height of a sheet" /></label>
-            <label>cell <input type="number" class="si-side" @bind="cellWidth" aria-label="Width of a cell" /> × <input type="number" class="si-side" @bind="cellHeight" aria-label="Height of a cell" /></label>
+            <label>Sprite sheet <input type="number" class="si-side" @bind="sheetWidth" @bind:after="Save" aria-label="Width of a sheet" /> × <input type="number" class="si-side" @bind="sheetHeight" @bind:after="Save" aria-label="Height of a sheet" /></label>
+            <label>cell <input type="number" class="si-side" @bind="cellWidth" @bind:after="Save" aria-label="Width of a cell" /> × <input type="number" class="si-side" @bind="cellHeight" @bind:after="Save" aria-label="Height of a cell" /></label>
         </div>
-        <button type="button" class="primary" @onclick="Save">Save</button>
     </section>
 }
 

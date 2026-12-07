@@ -26,10 +26,18 @@ public sealed record ImageSet
     public ImmutableArray<Reference> References { get; init; } = [];
     public ImmutableArray<Picture> Pictures { get; init; } = [];
     public ImmutableArray<ChatMessage> Chat { get; init; } = [];
+    /// <summary>The sprite sheets last made, and where each pose is on them.</summary>
+    public SpriteSheets? Sheets { get; init; }
 
     public Picture? Approved(string pose) => Pictures.FirstOrDefault(p => p.Pose == pose && p.State == PictureState.Approved);
     public IEnumerable<Picture> Candidates(string pose) => Pictures.Where(p => p.Pose == pose && p.State == PictureState.Candidate);
 }
+
+/// <param name="Sheet">Path inside the folder of the set.</param>
+/// <param name="Source">The picture drawn in the cell.</param>
+public sealed record SpriteCell(string Pose, string Sheet, int X, int Y, string Source);
+
+public sealed record SpriteSheets(int Width, int Height, int CellWidth, int CellHeight, ImmutableArray<SpriteCell> Cells);
 
 public enum ReferenceRole
 {

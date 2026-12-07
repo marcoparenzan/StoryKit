@@ -14,27 +14,6 @@ public class ControllerTests
     }
 
     [Fact]
-    public void Sets_are_made_from_an_earlier_folder_with_a_copy_of_the_reference()
-    {
-        var source = Support.Source();
-        var before = Support.Snapshot(source);
-        var (images, _, _) = Support.Window();
-        var found = images.Look(source)!;
-
-        var made = images.CreateFrom(found, [.. found.Characters.Select(c => (c, c.Pictures[0]))], "Ink", "");
-
-        Assert.Equal(2, made);
-        Assert.Equal(before, Support.Snapshot(source));
-        Assert.Equal(["marco", "piero-angela"], images.Library.List().Select(e => e.Name));
-        Assert.True(images.Open(images.Library.List()[0].Folder), images.Message);
-        var set = images.Set!;
-        Assert.Equal(("Marco", "Ink", ReferenceRole.Identity), (set.Name, set.Style, set.References.Single().Role));
-        Assert.Equal(4, set.Poses.Length);
-        Assert.Equal("references/marco-in-piedi-neutro.png", set.References[0].File);
-        Assert.Equal((80, 80), Pixels.Size(images.Session!.Content(set.References[0].File)));
-    }
-
-    [Fact]
     public void Items_are_made_from_a_list_of_StoryWords_and_existing_ones_are_brought_up_to_date()
     {
         var images = WithReference(out _, out _);
@@ -50,7 +29,7 @@ public class ControllerTests
         var made = images.ImportSprites([(sprites[0], null), (sprites[1], images.ItemNamed("Marco")), (sprites[2], null)]);
 
         Assert.Equal(3, made);
-        Assert.Equal([("basement", 0), ("dev-boys", 0), ("marco", 1)], images.Library.Tree().Select(e => (e.Entry.Id, e.Depth)));
+        Assert.Equal([("dev-boys", 0), ("marco", 1), ("basement", 0)], images.Library.Tree().Select(e => (e.Entry.Id, e.Depth)));
         Assert.True(images.Open(images.Library.FolderOf("marco")), images.Message);
         Assert.Equal("Tells the story.\nWears glasses.", images.Set!.Description);
         Assert.Equal("dev-boys", images.Set.Parent);
@@ -161,20 +140,6 @@ public class ControllerTests
         Assert.All(images.Set.Chat.TakeLast(2), m => Assert.Equal("waves", m.Pose));
         images.Plan([images.Set.Chat[^1].Requests.Single().Id]);
         Assert.Contains("the picture as it is now", images.Waiting!.Single().Prompt);
-    }
-
-    [Fact]
-    public void Nothing_is_made_inside_the_source_folder()
-    {
-        var source = Support.Source();
-        var before = Support.Snapshot(source);
-        var (images, _, _) = Support.Window(Path.Combine(source, "new-sets"));
-        var found = SourceFolder.Read(source);
-
-        Assert.Equal(0, images.CreateFrom(found, [(found.Characters[0], found.Characters[0].Pictures[0])], "", ""));
-
-        Assert.Contains("inside the source folder", images.Message);
-        Assert.Equal(before, Support.Snapshot(source));
     }
 
     [Fact]
@@ -361,23 +326,6 @@ public class ControllerTests
         Assert.True(images.RemoveReference(reference.Id));
         Assert.True(File.Exists(images.Session!.PathOf(reference.File)));
         Assert.False(images.AddReference("bad.png", [1, 2, 3], ReferenceRole.Body));
-    }
-
-    [Fact]
-    public void An_index_sheet_and_warnings_come_from_the_approved_files()
-    {
-        var images = WithReference(out _, out _);
-        Assert.Null(images.MakeIndexSheet());
-        Assert.Contains("no approved picture", images.Message);
-        var cut = images.Session!.AddCandidate("saluta", Support.Picture(64, 64, 0.5f, 0.3f, 1f, 0.7f), 64, 64, "", null, DateTimeOffset.UnixEpoch);
-
-        Assert.Contains("right edge", Assert.Single(images.Warnings(cut)));
-        images.Approve(cut.Id);
-        var sheet = images.MakeIndexSheet()!;
-        var again = images.MakeIndexSheet()!;
-
-        Assert.Equal(("index/index.png", "index/index-2.png"), (sheet, again));
-        Assert.True(File.Exists(images.Session.PathOf(sheet)));
     }
 
     [Fact]

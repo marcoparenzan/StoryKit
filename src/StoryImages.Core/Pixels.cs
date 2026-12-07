@@ -110,43 +110,6 @@ public static class Pixels
         return new PictureFacts(w, h, white, touched);
     }
 
-    /// <summary>A sheet of the given pictures with their names, drawn from the files themselves.</summary>
-    /// <param name="font">A font file for the names.</param>
-    public static byte[] IndexSheet(string title, IReadOnlyList<(string Name, byte[] Bytes)> pictures, string? font, int columns = 5)
-    {
-        const int Cell = 320, Label = 34, Margin = 16, Head = 56;
-        columns = Math.Clamp(Math.Min(columns, Math.Max(pictures.Count, 1)), 1, 10);
-        var rows = Math.Max((pictures.Count + columns - 1) / columns, 1);
-        var info = new SKImageInfo(columns * (Cell + Margin) + Margin, Head + rows * (Cell + Label + Margin) + Margin, SKColorType.Rgba8888, SKAlphaType.Premul);
-        using var sheet = new SKBitmap(info);
-        using (var canvas = new SKCanvas(sheet))
-        {
-            canvas.Clear(new SKColor(0xF1, 0xF5, 0xF9));
-            using var typeface = font is not null && File.Exists(font) ? SKTypeface.FromFile(font) : null;
-            using var big = new SKFont(typeface ?? SKTypeface.Default, 26);
-            using var small = new SKFont(typeface ?? SKTypeface.Default, 16);
-            using var ink = new SKPaint { Color = new SKColor(0x1B, 0x1F, 0x24), IsAntialias = true };
-            using var paper = new SKPaint { Color = SKColors.White };
-            canvas.DrawText(title, Margin, 38, SKTextAlign.Left, big, ink);
-            for (var i = 0; i < pictures.Count; i++)
-            {
-                var x = Margin + i % columns * (Cell + Margin);
-                var y = Head + i / columns * (Cell + Label + Margin);
-                canvas.DrawRect(SKRect.Create(x, y, Cell, Cell + Label), paper);
-                using var picture = Decode(pictures[i].Bytes);
-                if (picture is not null)
-                {
-                    var scale = Math.Min((float)Cell / picture.Width, (float)Cell / picture.Height);
-                    var (w, h) = (picture.Width * scale, picture.Height * scale);
-                    using var image = SKImage.FromBitmap(picture);
-                    canvas.DrawImage(image, SKRect.Create(x + (Cell - w) / 2, y + (Cell - h) / 2, w, h), new SKSamplingOptions(SKCubicResampler.Mitchell));
-                }
-                canvas.DrawText(pictures[i].Name, x + Cell / 2f, y + Cell + 22, SKTextAlign.Center, small, ink);
-            }
-        }
-        return Png(sheet);
-    }
-
     /// <summary>
     /// Sprite sheets of the pictures, in reading order: each picture is scaled to fit its cell and centred, nothing cut
     /// or stretched; empty cells stay transparent. As many sheets as needed.

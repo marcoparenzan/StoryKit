@@ -129,7 +129,9 @@ public class SetTests
         Assert.Equal((64, 64), (second.Width, second.Height));
         Assert.Equal(SKColors.Black, second.GetPixel(16, 16));
         Assert.Equal(0, second.GetPixel(48, 48).Alpha);
-        Assert.Contains("pose: e", File.ReadAllText(session.PathOf("sheets/marco.yaml")));
+        var cell = SetSession.Open(session.Folder).Set.Sheets!.Cells.Single(c => c.Pose == "e");
+        Assert.Equal(("sheets/marco-02.png", 0, 0), (cell.Sheet, cell.X, cell.Y));
+        Assert.False(File.Exists(session.PathOf("sheets/marco.yaml")));
     }
 
     [Fact]
@@ -163,32 +165,4 @@ public class SetTests
         Assert.False(Pixels.Look(Support.Picture(paper: SKColors.Beige, left: 0.4f, right: 0.5f))!.White);
     }
 
-    [Fact]
-    public void A_folder_made_earlier_is_read_and_not_touched()
-    {
-        var source = Support.Source();
-        var before = Support.Snapshot(source);
-
-        var found = SourceFolder.Read(source);
-
-        Assert.Equal(["marco", "piero-angela"], found.Characters.Select(c => c.Name));
-        var marco = found.Characters[0];
-        Assert.Equal("marco-in-piedi-neutro.png", Path.GetFileName(marco.Pictures[0]));
-        Assert.Equal("marco-spritesheet-01.png", Path.GetFileName(marco.Pictures[^1]));
-        Assert.Equal(["in-piedi-neutro", "saluta", "pensa", "al-computer"], marco.Poses);
-        Assert.Equal(["in-piedi-neutro"], found.Characters[1].Poses);
-        Assert.Equal("Inchiostro in bianco e nero, retini.", found.Rules);
-        Assert.Equal(before, Support.Snapshot(source));
-        // The folder of one character is a source too.
-        Assert.Equal(2, SourceFolder.Read(Path.Combine(source, "poses", "marco", "v5")).Characters.Single().Pictures.Count);
-    }
-
-    [Fact]
-    public void An_index_sheet_is_made_from_the_files()
-    {
-        var sheet = Pixels.IndexSheet("Marco", [("saluta", Support.Picture()), ("pensa", Support.Picture())], null);
-
-        var (width, height) = Pixels.Size(sheet)!.Value;
-        Assert.True(width > 600 && height > 300);
-    }
 }

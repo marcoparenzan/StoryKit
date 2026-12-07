@@ -12,10 +12,9 @@ public static class SetFormat
     /// <summary>One item with its chat, as a single document.</summary>
     public static string Write(ImageSet set) => YamlText.Write(ItemMap(new Map()
         .Add("format", FormatName)
-        .Add("formatVersion", Version), set)
-        .Add("chat", ChatList(set.Chat)));
+        .Add("formatVersion", Version), set));
 
-    /// <summary>Adds to a map what describes an item, without its chat.</summary>
+    /// <summary>Adds to a map what describes an item, with its chat.</summary>
     internal static Map ItemMap(Map map, ImageSet set) => map
         .Add("name", set.Name)
         .Add("description", Optional(set.Description))
@@ -30,9 +29,13 @@ public static class SetFormat
         .Add("pictures", List(set.Pictures, p => new Map()
             .Add("id", p.Id).Add("pose", p.Pose).Add("file", p.File).Add("state", Word(p.State))
             .Add("size", new Inline([p.Width, p.Height]))
-            .Add("created", Date(p.Created)).Add("model", p.Model).Add("prompt", Optional(p.Prompt))));
-
-    internal static string WriteChat(ImmutableArray<ChatMessage> chat) => YamlText.Write(new Map().Add("chat", ChatList(chat)));
+            .Add("created", Date(p.Created)).Add("model", p.Model).Add("prompt", Optional(p.Prompt))))
+        .Add("sheets", set.Sheets is not { } s ? null : new Map()
+            .Add("size", new Inline([s.Width, s.Height]))
+            .Add("cell", new Inline([s.CellWidth, s.CellHeight]))
+            .Add("sprites", List(s.Cells, c => new Map()
+                .Add("pose", c.Pose).Add("sheet", c.Sheet).Add("at", new Inline([c.X, c.Y])).Add("source", c.Source))))
+        .Add("chat", ChatList(set.Chat));
 
     internal static ImmutableArray<ChatMessage> ReadChat(string text)
     {
@@ -74,7 +77,7 @@ public static class SetFormat
         if (m.String("format") != FormatName) throw m.Fail($"This is not an image set (format must be '{FormatName}').");
         if (m.Int("formatVersion", 0) is var version && version != Version)
             throw m.Fail($"The set has format version {version}; this program reads version {Version}.");
-        var set = ReadItem(m) with { Chat = Messages(m) };
+        var set = ReadItem(m);
         m.Done();
         return set;
     }
@@ -104,7 +107,27 @@ public static class SetFormat
                     Created = Date(p, "created"), Model = p.OptionalString("model"), Prompt = p.String("prompt", ""),
                 };
             }),
+            Sheets = ReadSheets(m),
+            Chat = Messages(m),
         };
+    }
+
+    private static SpriteSheets? ReadSheets(MapReader m)
+    {
+        if (m.Optional("sheets") is not { } node) return null;
+        var s = new MapReader(node, "The sheets");
+        var (width, height) = Pair(s, "size");
+        var (cellWidth, cellHeight) = Pair(s, "cell");
+        var cells = Items(s, "sprites", "A sprite", c =>
+        {
+            var (x, y) = Pair(c, "at");
+            return new SpriteCell(c.String("pose"), c.String("sheet"), x, y, c.String("source"));
+        });
+        s.Done();
+        return new SpriteSheets(width, height, cellWidth, cellHeight, cells);
+
+        static (int, int) Pair(MapReader map, string key) =>
+            map.Numbers(key, 2) is [var a, var b] ? ((int)a, (int)b) : throw map.Fail($"'{key}' must be two numbers.");
     }
 
     private static ImmutableArray<ChatMessage> Messages(MapReader m) => Items(m, "chat", "A message", c => new ChatMessage

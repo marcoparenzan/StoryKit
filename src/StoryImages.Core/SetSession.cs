@@ -18,7 +18,7 @@ public sealed class ImageLibrary
 
     public IReadOnlyList<SetEntry> List() => !StoryProject.Exists(Root) ? [] :
     [
-        .. StoryProject.Open(Root).Items.OrderBy(i => i.Id, StringComparer.OrdinalIgnoreCase).Select(i =>
+        .. StoryProject.Open(Root).Items.Select(i =>
             new SetEntry(FolderOf(i.Id), i.Id, i.Set.Pictures.Count(p => p.State == PictureState.Approved), i.Set.Tags, i.Set.Name, i.Set.Parent)),
     ];
 
@@ -68,7 +68,7 @@ public sealed class SetChangedException(string folder)
 public sealed class SetSession
 {
     public const long MaxFileBytes = 20 * 1024 * 1024;
-    private const string Aside = ".storyimages";
+    public const string Aside = ".storyimages";
     private string? stored;
 
     private SetSession(string folder, ImageSet set, string? stored) => (Folder, Set, this.stored) = (folder, set, stored);
@@ -89,8 +89,6 @@ public sealed class SetSession
             : throw new DocumentFormatException($"'{folder}' is not an item of a project: it must be a folder under {StoryProject.Resources}.");
     }
 
-    private static string ChatFile(string folder) => Path.Combine(ProjectOf(folder), "chat", Path.GetFileName(folder) + ".yaml");
-
     public static SetSession Create(string folder, ImageSet set)
     {
         folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
@@ -101,10 +99,9 @@ public sealed class SetSession
             if (project.Items.Any(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase))
                 || (Path.Exists(folder) && (File.Exists(folder) || Directory.EnumerateFileSystemEntries(folder).Any())))
                 throw new IOException($"'{id}' is already in the project.");
-            return project with { Items = project.Items.Add(new ProjectItem(id, set with { Chat = [] })) };
+            return project with { Items = project.Items.Add(new ProjectItem(id, set)) };
         });
         Directory.CreateDirectory(folder);
-        WriteChat(folder, set.Chat);
         return Open(folder);
     }
 
@@ -118,24 +115,8 @@ public sealed class SetSession
         return new SetSession(folder, set, SetFormat.Write(set));
     }
 
-    private static ImageSet? Current(string folder, StoryProject project)
-    {
-        var item = project.Items.FirstOrDefault(i => i.Id == Path.GetFileName(folder));
-        if (item is null) return null;
-        var chat = ChatFile(folder);
-        return item.Set with
-        {
-            Chat = File.Exists(chat) ? SetFormat.ReadChat(PackageFiles.Text(File.ReadAllBytes(chat), Path.GetFileName(chat))) : [],
-        };
-    }
-
-    private static void WriteChat(string folder, ImmutableArray<ChatMessage> chat)
-    {
-        var file = ChatFile(folder);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file + ".tmp", SetFormat.WriteChat(chat));
-        File.Move(file + ".tmp", file, overwrite: true);
-    }
+    private static ImageSet? Current(string folder, StoryProject project) =>
+        project.Items.FirstOrDefault(i => i.Id == Path.GetFileName(folder))?.Set;
 
     /// <summary>Writes the new value of the item, which becomes the current one.</summary>
     /// <exception cref="SetChangedException">This item was changed by something else since it was read.</exception>
@@ -146,9 +127,8 @@ public sealed class SetSession
         {
             // Other items of the same project may have changed meanwhile: only this one must be as it was read.
             if (Current(Folder, project) is not { } current || SetFormat.Write(current) != stored) throw new SetChangedException(Folder);
-            WriteChat(Folder, next.Chat);
             var index = project.Items.Select((item, i) => (item, i)).First(x => x.item.Id == Slug).i;
-            return project with { Items = project.Items.SetItem(index, new ProjectItem(Slug, next with { Chat = [] })) };
+            return project with { Items = project.Items.SetItem(index, new ProjectItem(Slug, next)) };
         });
         (Set, stored) = (next, SetFormat.Write(next));
     }
@@ -225,9 +205,8 @@ public sealed class SetSession
     }
 
     /// <summary>
-    /// Writes the sprite sheets of the kept pictures, in the order of the poses, as
-    /// <c>sheets/&lt;item&gt;-NN.png</c>, with <c>sheets/&lt;item&gt;.yaml</c> saying which pose is in which cell. Earlier
-    /// sheets are moved aside.
+    /// Writes the sprite sheets of the kept pictures, in the order of the poses, as <c>sheets/&lt;item&gt;-NN.png</c>;
+    /// the item says which pose is in which cell. Earlier sheets are moved aside.
     /// </summary>
     public IReadOnlyList<string> WriteSpriteSheets(StoryProject project)
     {
@@ -241,14 +220,14 @@ public sealed class SetSession
                 Move($"sheets/{Path.GetFileName(old)}", $"{Aside}/replaced/sheets", Path.GetFileNameWithoutExtension(old));
         var files = pages.Select((page, i) => Put("sheets", $"{Slug}-{i + 1:00}.png", page)).ToList();
         var (columns, rows) = (project.SheetWidth / project.CellWidth, project.SheetHeight / project.CellHeight);
-        var index = YamlText.Write(new Map()
-            .Add("size", new Inline([project.SheetWidth, project.SheetHeight]))
-            .Add("cell", new Inline([project.CellWidth, project.CellHeight]))
-            .Add("sprites", kept.Select((p, i) => (object)new Map()
-                .Add("pose", p.Pose).Add("sheet", Path.GetFileName(files[i / (columns * rows)]))
-                .Add("at", new Inline([i % columns * project.CellWidth, i / columns % rows * project.CellHeight]))
-                .Add("source", p.File)).ToList()));
-        Put("sheets", $"{Slug}.yaml", PackageFiles.Bytes(index));
+        Save(Set with
+        {
+            Sheets = new SpriteSheets(project.SheetWidth, project.SheetHeight, project.CellWidth, project.CellHeight,
+            [
+                .. kept.Select((p, i) => new SpriteCell(p.Pose, files[i / (columns * rows)],
+                    i % columns * project.CellWidth, i / columns % rows * project.CellHeight, p.File)),
+            ]),
+        });
         return files;
     }
 

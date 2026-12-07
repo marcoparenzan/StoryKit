@@ -1,0 +1,77 @@
+@* The style of the project and its items, each with those it holds. *@
+@inject ImagesController Images
+
+<nav class="si-side-tree" aria-label="Items">
+    <form class="si-new" @onsubmit="() => Add(Images.Session?.Slug ?? string.Empty)">
+        <input aria-label="Name of a new item" placeholder="Name of a new item" @bind="name" @bind:event="oninput" />
+        <button type="submit" disabled="@(name.Trim().Length == 0 || Images.Session is null)" title="Add it inside the item selected">＋ Inside</button>
+        <button type="button" disabled="@(name.Trim().Length == 0)" title="Add it beside the item selected" @onclick="() => Add(Images.Set?.Parent ?? string.Empty)">＋ Beside</button>
+    </form>
+    <div class="si-scroll" @ondrop="() => Drop(string.Empty)" ondragover="event.preventDefault()">
+        <button type="button" class="si-node si-root @(Images.Session is null ? "current" : "")" data-style @onclick="Images.Close">
+            <span aria-hidden="true">🎨</span> Project style
+        </button>
+        <ul>
+            @{ var hidden = int.MaxValue; }
+            @{ var tree = Images.Library.Tree(); }
+            @for (var i = 0; i < tree.Count; i++)
+            {
+                var (entry, depth) = tree[i];
+                // Inside a closed item.
+                if (depth > hidden) { continue; }
+                hidden = closed.Contains(entry.Id) ? depth : int.MaxValue;
+                var holds = i + 1 < tree.Count && tree[i + 1].Depth > depth;
+                var id = entry.Id;
+                <li @key="id">
+                    <div class="si-node @(Images.Session?.Slug == id ? "current" : "")" draggable="true" style="padding-left: @(depth * 14)px"
+                         @ondragstart="() => dragged = id" @ondrop="() => Drop(id)" @ondrop:stopPropagation ondragover="event.preventDefault()">
+                        <button type="button" class="si-fold" disabled="@(!holds)" aria-label="Open or close" @onclick="() => Fold(id)">
+                            @(holds ? closed.Contains(id) ? "▸" : "▾" : "·")
+                        </button>
+                        <button type="button" class="si-title" data-item="@id" @onclick="() => Images.Open(entry.Folder)">
+                            <span aria-hidden="true">@Icon(ImagesController.KindOf(entry.Tags))</span>
+                            <span class="si-word">@entry.Title</span>
+                            @if (entry.Pictures > 0)
+                            {
+                                <small title="Approved pictures">@entry.Pictures</small>
+                            }
+                        </button>
+                    </div>
+                </li>
+            }
+        </ul>
+    </div>
+</nav>
+
+@code {
+    /// <summary>Changes at every render of the window, so that the tree is drawn again.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private readonly HashSet<string> closed = [];
+    private string? dragged;
+    private string name = "";
+
+    public static string Icon(string kind) => kind switch
+    {
+        "personaggio" => "🧑",
+        "sfondo" => "🏞",
+        "oggetto" => "📦",
+        _ => "📁",
+    };
+
+    private void Add(string parent)
+    {
+        if (name.Trim().Length > 0 && Images.NewItem(name, parent)) name = "";
+    }
+
+    private void Fold(string id)
+    {
+        if (!closed.Remove(id)) closed.Add(id);
+    }
+
+    private void Drop(string target)
+    {
+        if (dragged is { } id) Images.Move(id, target);
+        dragged = null;
+    }
+}

@@ -23,6 +23,31 @@
 
 @layer components {
     .si-body { @apply flex min-h-0 flex-1; }
+
+    /* ───── tree, as in StoryWords ───── */
+    .si-side-tree { @apply flex min-h-0 w-[300px] flex-none flex-col border-r border-line bg-white max-[1100px]:w-[230px]; }
+    .si-new { @apply flex flex-wrap gap-1 border-b border-line bg-slate-50 p-1; }
+    .si-new input { @apply w-full; }
+    .si-scroll { @apply flex-1 overflow-auto py-1; }
+    .si-node { @apply flex items-center gap-0.5 border-l-2 border-transparent pr-1.5; }
+    .si-node.current { @apply border-accent bg-accent-muted/60; }
+    .si-node button { @apply border-transparent bg-transparent; }
+    .si-root { @apply w-full justify-start gap-1.5 px-6 py-1 text-left font-semibold; }
+    .si-node .si-fold { @apply w-5 flex-none px-0 text-slate-500 disabled:opacity-60; }
+    .si-node .si-title { @apply flex min-w-0 flex-1 items-center gap-1.5 px-1 py-1 text-left; }
+    .si-word { @apply flex-1 truncate; }
+    .si-title small { @apply text-faint; }
+
+    /* ───── item above, chat below; the line between them can be dragged ───── */
+    .si-main { @apply flex min-h-0 min-w-0 flex-1 flex-col; }
+    .si-item { @apply flex h-[55%] max-h-[85%] min-h-40 flex-none resize-y flex-col gap-3 overflow-auto border-b-2 border-line p-3; }
+    .si-head { @apply flex items-center gap-1.5; }
+    .si-item-title { @apply min-w-0 flex-1 py-1 text-[16px] font-semibold; }
+    .si-description { @apply w-full flex-none resize-y; }
+    .si-style { @apply mx-auto flex w-[min(720px,100%)] flex-col gap-3 overflow-auto p-5; }
+    .si-style section { @apply flex flex-col gap-2 rounded-xs border border-line bg-white p-4; }
+    .si-main > .si-held { @apply m-3 rounded-xs border border-amber-400 bg-amber-50 p-3; }
+    .si-drop { @apply border-0 bg-transparent text-xs; }
     .si-name { @apply truncate text-[15px]; }
     .sp-spinner { @apply border-accent inline-block size-3 flex-none animate-spin rounded-full border-2 border-t-transparent; }
     .sp-status .sp-spinner { border-color: currentColor; border-top-color: transparent; }
@@ -39,7 +64,7 @@
     .si-welcome section.si-held { @apply border-amber-400 bg-amber-50; }
 
     /* ───── the set ───── */
-    .si-grid { @apply flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-auto p-4; }
+    .si-grid { @apply flex flex-none flex-col gap-3; }
     .si-references { @apply flex flex-col gap-1.5; }
     .si-strip { @apply flex flex-wrap items-end gap-2; }
     .si-strip figure { @apply flex flex-col items-center gap-0.5 rounded-xs border border-line bg-white p-1 text-xs text-slate-500; }
@@ -63,9 +88,9 @@
     .si-state { @apply text-faint text-xs; }
 
     /* ───── chat ───── */
-    .si-chat { @apply flex min-h-0 w-[420px] flex-none flex-col border-l border-line bg-slate-50 max-[1200px]:w-[340px]; }
+    .si-chat { @apply flex min-h-0 flex-1 flex-col bg-slate-50; }
     .si-log { @apply flex flex-1 flex-col gap-2.5 overflow-auto p-3; }
-    .si-message { @apply flex flex-none flex-col gap-1.5 rounded-xs border border-line bg-white px-3 py-2; }
+    .si-message { @apply flex w-full max-w-[860px] flex-none flex-col self-center gap-1.5 rounded-xs border border-line bg-white px-3 py-2; }
     .si-message.user { @apply border-accent-line bg-accent-soft; }
     .si-message > footer { @apply text-xs text-slate-500; }
     .si-text { @apply text-[14px] whitespace-pre-wrap; overflow-wrap: anywhere; }
@@ -80,8 +105,6 @@
     .si-work strong { @apply flex-1; }
     .si-copy { @apply flex flex-col items-start gap-2 rounded-xs border border-line bg-white p-3; }
     .si-choices { @apply grid max-h-64 w-full grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-x-3 gap-y-1 overflow-auto text-xs; }
-    .si-tags { @apply flex flex-wrap gap-1.5; }
-    .si-tags button[aria-pressed="true"] { @apply bg-slate-800 text-white; }
     .si-about { @apply flex flex-wrap items-center gap-2 rounded-xs border border-line bg-slate-100 px-2 py-1 text-xs; }
     .si-composer { @apply flex flex-col gap-2 border-t border-line bg-white px-3 py-2.5; }
     .si-composer textarea { @apply resize-y text-[14px]; }

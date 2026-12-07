@@ -1,0 +1,41 @@
+@* The item selected: its name, kind, description and rules. *@
+@inject ImagesController Images
+
+@if (Images.Session is { } session)
+{
+    var set = session.Set;
+    <header class="si-head">
+        <input class="si-item-title" aria-label="Name" value="@set.Name" @onchange="e => Images.SetName((string)e.Value!)" />
+        <select aria-label="Kind" value="@ImagesController.KindOf(set.Tags)" @onchange="e => Images.SetKind((string)e.Value!)">
+            @foreach (var kind in ImagesController.Kinds)
+            {
+                <option value="@kind">@kind</option>
+            }
+        </select>
+        <button type="button" title="Earlier among its brothers" aria-label="Move up" @onclick="() => Images.Shift(session.Slug, -1)">↑</button>
+        <button type="button" title="Later among its brothers" aria-label="Move down" @onclick="() => Images.Shift(session.Slug, 1)">↓</button>
+        @if (removing == session.Slug)
+        {
+            <button type="button" class="primary" @onclick="() => Images.Remove(session.Slug)">Remove it</button>
+            <button type="button" @onclick="() => removing = null">Keep it</button>
+        }
+        else
+        {
+            <button type="button" title="Take it out of the project; its pictures stay on disk" aria-label="Remove" @onclick="() => removing = session.Slug">🗑</button>
+        }
+    </header>
+    <textarea @key="session.Slug" class="si-description" rows="4" aria-label="Description" placeholder="Who or what it is, and what makes it recognisable"
+              value="@set.Description" @onchange="e => Images.SetDescription((string)e.Value!)"></textarea>
+    <details @key="@($"rules-{session.Slug}")">
+        <summary class="sp-hint">Rules of this item@(set.Rules.Length > 0 ? " (written)" : "")</summary>
+        <textarea class="si-description" rows="2" aria-label="Rules" placeholder="What must always hold" value="@set.Rules"
+                  @onchange="e => Images.SetRules((string)e.Value!)"></textarea>
+    </details>
+}
+
+@code {
+    /// <summary>Changes at every render of the parent.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private string? removing;
+}

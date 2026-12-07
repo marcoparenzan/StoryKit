@@ -3,8 +3,6 @@
 ## Known limits
 
 - Browser only; folders are chosen by writing their path.
-- A set made from a folder gets one reference picture per character; more are added by hand. A character whose folder
-  name differs from its file names keeps the long pose names.
 - The pictures of the source are not copied as approved poses: the poses start as missing.
 - No undo; rejected and replaced pictures can be taken back one at a time.
 - Pictures cannot be renamed, and a pose with pictures cannot be removed from the list.
@@ -21,3 +19,5 @@
   transparent backgrounds, pictures that are not square.
 - The owner's folder: reading it was designed on its structure, and tests use a copy of that shape.
 - Browsers other than Edge; narrow windows; large libraries.
+- Items made from a folder of pictures and the index sheet were removed on 2026-12-07; they are to be redone.
+- A removed item is brought back only by hand, from the copy of `project.yaml` in `.storyimages/history/`.

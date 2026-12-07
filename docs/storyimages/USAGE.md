@@ -31,26 +31,28 @@ money**; words and pictures are sent to the service.
 
 ## Using it
 
+The window, once in a project: on the left the **tree** (at the top **Project style**, then the items, each with those it
+holds); on the right the item selected above and its chat below. The line between the two can be dragged by its corner.
+
 The order of work: a project, its style, the items, their poses, the sprite sheets.
 
 | To | Do |
 |---|---|
 | Open or start a project | On the first page choose it, or write a name, **New project** |
-| Define the style | Description, rules and **＋ Picture** with images that show it, **Save** |
-| Set the sizes | **Pictures** (1024 × 1024), **Sprite sheet** (4096 × 4096) and **cell** (512 × 512), **Save** |
-| Add a character, background or thing | Name, kind, **Add** |
-| Add reference pictures | **＋ Picture** (face, body, a sheet of poses…); the role is changed in **Item…** |
-| Say which references are sent | **✓ sent** / **not sent** under each |
+| Define the style | **Project style**: description, rules and pictures that show it; saved when you leave a field |
+| Set the sizes | There too: **Pictures** (1024 × 1024), **Sprite sheet** (4096 × 4096) and **cell** (512 × 512) |
+| Add a character, background or thing | Write its name above the tree, **＋ Inside** or **＋ Beside** |
+| Change it | Name, kind, description and rules are above; drag it onto another item to move it; ↑ ↓ among brothers |
+| Remove it | 🗑 and confirm. Its pictures stay in its folder; what it holds goes up one level |
+| Add reference pictures | **＋ Picture**, **📋 Paste**, **⛶ Capture screen…**; the role is chosen under each |
+| Say which references are sent | **✓ sent** / **not sent** under each; ✕ takes one off, the file stays |
 | Make poses from a pose sheet | Add it as a reference with role **pose**, then ask in the chat |
 | Ask for poses | Write in the chat, Enter; then **Generate…** or **Generate all** |
 | Several pictures of a pose | In the confirmation, **Pictures for each** |
 | Look at a pose, keep or reject | Click its tile: **Approve**, **Reject**. A pose can keep several |
 | Revise one pose | In it, **Discuss in chat**: the chat is about that pose and sends its picture |
-| Make the sprite sheets | **Sprite sheets** in an item, or **Sprite sheets of all items** on the project page |
-| Paste or capture a picture | **Ctrl+V**, or **Capture screen…**; **use as reference** keeps it without sending |
+| Make the sprite sheets | **Sprite sheets** in an item, or **Sprite sheets of all items** in **Project style** |
 | Take the poses of another item | **Copy poses…** |
-| Items from pictures you already have | **From a folder…** |
-| All approved pictures on one page | **Index sheet** |
 
 ### What is sent for a picture
 
@@ -67,8 +69,9 @@ that the file changed size. They are made here, without any model.
 
 ## Files
 
-Every change is saved at once. No picture is deleted: rejected pictures and earlier sprite sheets are moved under
-`.storyimages/` in the item. See [FORMAT.md](FORMAT.md). An item changed by something else is not written over:
+Every change is saved at once, in `project.yaml`. No picture is deleted: rejected pictures and earlier sprite sheets are
+moved under `.storyimages/` in the item, and before an item is removed a copy of `project.yaml` is kept in
+`.storyimages/history/` of the project. See [FORMAT.md](FORMAT.md). An item changed by something else is not written over:
 **Read it again**. One item can be open in one window.
 
 Sprite sheets keep empty cells transparent; the pictures themselves keep their white background.
@@ -84,7 +87,7 @@ dotnet test --project tests/StoryImages.Tests
 In StoryWords press **🖼 For StoryImages…** on a branch and **Copy**. Here, in a project, press **From StoryWords…** and
 paste. For each entry choose **new item**, **update** an item you have, or **skip**; an item with the same name is proposed
 for update. Updating replaces the description and keeps pictures, references, poses and chat. The hierarchy is kept: a
-character of a group, a background of a world. By hand: **Add** on the project page, then **Item…** → **Inside**.
+character of a group, a background of a world.
 
 ## Pictures from the clipboard or the screen
 

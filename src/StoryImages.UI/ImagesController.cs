@@ -5,7 +5,7 @@ namespace StoryImages.UI;
 /// no picture file is ever deleted.
 /// </summary>
 public sealed partial class ImagesController(ImageLibrary library, SetAssistant assistant, IImageMaker maker, DocumentLocks? locks = null,
-    TimeProvider? time = null, string? font = null) : IDisposable, IDocumentOwner
+    TimeProvider? time = null) : IDisposable, IDocumentOwner
 {
     private readonly TimeProvider time = time ?? TimeProvider.System;
     private string? taken;
@@ -167,63 +167,7 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
         Report($"'{name}' was opened in another window: go on there.");
     }
 
-    // ───── from a folder made earlier, and similar sets ─────
-
-    /// <summary>Looks at a folder of pictures, without writing there; null with the reason in the message.</summary>
-    public FoundSource? Look(string folder)
-    {
-        FoundSource? found = null;
-        Try(() =>
-        {
-            if (!Path.IsPathFullyQualified(folder.Trim())) throw new ArgumentException("Write the full path of the folder.");
-            found = SourceFolder.Read(folder.Trim());
-            if (found.Characters.Count == 0) Report("No picture was found in that folder.", error: true);
-            else (Message, MessageIsError) = (null, false);
-        });
-        Notify();
-        return found;
-    }
-
-    /// <summary>Makes one set for each chosen character, copying its reference picture into it.</summary>
-    /// <param name="chosen">The characters with the picture that shows who each one is.</param>
-    public int CreateFrom(FoundSource source, IReadOnlyList<(FoundCharacter Character, string Reference)> chosen, string style, string rules)
-    {
-        // The earlier result is only read.
-        var inside = Path.TrimEndingDirectorySeparator(source.Folder) + Path.DirectorySeparatorChar;
-        if ((Library.Root + Path.DirectorySeparatorChar).StartsWith(inside, StringComparison.OrdinalIgnoreCase))
-        {
-            Report("The folder of the sets is inside the source folder: choose another one, so that the source is not touched.", error: true);
-            return 0;
-        }
-        var made = 0;
-        var problems = new List<string>();
-        foreach (var (character, reference) in chosen)
-        {
-            var done = Try(() =>
-            {
-                if (!character.Pictures.Contains(reference)) throw new IOException("The picture is not one of the character.");
-                var info = new FileInfo(reference);
-                if (info.Length > SetSession.MaxFileBytes) throw new IOException($"'{info.Name}' is too large.");
-                var bytes = File.ReadAllBytes(reference);
-                if (Pixels.Size(bytes) is null) throw new IOException($"'{info.Name}' is not a picture that can be read.");
-                var name = Title(character.Name);
-                var session = SetSession.Create(Library.NewFolder(name), new ImageSet
-                {
-                    Name = name, Style = Names.Clean(style).Trim(), Rules = Names.Clean(rules).Trim(), Poses = [.. character.Poses],
-                    Width = StoryProject.Open(Library.Root).Width, Height = StoryProject.Open(Library.Root).Height,
-                });
-                var file = session.Put("references", info.Name, bytes);
-                session.Save(session.Set with { References = [new Reference(Names.NewId("r"), file, ReferenceRole.Identity)] });
-            });
-            if (done) made++;
-            else problems.Add($"{character.Name}: {Message}");
-        }
-        Report(problems.Count == 0 ? $"Created {made} set(s) in {Library.Root}." : $"Created {made} set(s). {string.Join(" ", problems)}", problems.Count > 0);
-        return made;
-
-        static string Title(string folder) => string.Join(' ', folder.Split('-', '_', ' ').Where(w => w.Length > 0)
-            .Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
-    }
+    // ───── similar items ─────
 
     /// <summary>
     /// A new set of the same kind: style, rules, size and poses are copied, and the pictures of this one are taken as
@@ -374,22 +318,6 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
         if (!facts.White) found.Add("The background is not white at the corners.");
         if (facts.TouchesEdges.Count > 0) found.Add($"The drawing reaches the {string.Join(", ", facts.TouchesEdges)} edge: something may be cut off.");
         return found;
-    }
-
-    /// <summary>Writes a sheet with the approved pictures into the set and returns its path inside it.</summary>
-    public string? MakeIndexSheet()
-    {
-        string? file = null;
-        Do(session =>
-        {
-            var pictures = session.Set.Poses.SelectMany(pose => session.Set.Pictures.Where(p => p.Pose == pose && p.State == PictureState.Approved))
-                .Select(p => (p.Pose, Bytes: session.Content(p.File))).Where(p => p.Bytes is not null)
-                .Select(p => (p.Pose, p.Bytes!)).Take(200).ToList();
-            if (pictures.Count == 0) throw new IOException("There is no approved picture yet.");
-            file = session.Put("index", "index.png", Pixels.IndexSheet(session.Set.Name, pictures, font));
-            Message = $"Index sheet of {pictures.Count} picture(s): {session.PathOf(file)}";
-        });
-        return file;
     }
 
     public void Dispose()

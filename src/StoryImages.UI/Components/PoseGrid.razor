@@ -2,7 +2,7 @@
 @inject ImagesController Images
 @inject PictureStore Store
 
-<main class="si-grid">
+<div class="si-grid">
     @if (Images.Session is { } session)
     {
         var set = session.Set;
@@ -25,6 +25,7 @@
                                 @onclick="() => Images.ChangeReference(reference.Id, r => r with { Used = !r.Used })">
                             @(reference.Used ? "✓ sent" : "not sent")
                         </button>
+                        <button type="button" class="si-drop" title="Take it off; the file stays" aria-label="Remove the reference" @onclick="() => Images.RemoveReference(reference.Id)">✕</button>
                     </figure>
                 }
                 <label class="sp-file si-add">＋ Picture<InputFile OnChange="AddReferences" accept="image/png,image/jpeg,image/webp" multiple data-picture @key="inputs" /></label>
@@ -139,7 +140,7 @@
             <p class="sp-hint">No pose yet. Add one, or ask in the chat.</p>
         }
     }
-</main>
+</div>
 
 @code {
     /// <summary>Changes at every render of the parent, so that the grid is drawn again.</summary>
@@ -192,7 +193,7 @@
                 using var stream = file.OpenReadStream(SetSession.MaxFileBytes);
                 using var memory = new MemoryStream();
                 await stream.CopyToAsync(memory);
-                // The first one says who it is; the others are marked and can be changed in "Set…".
+                // The first one says who it is; the others are marked and can be changed under the picture.
                 Images.AddReference(file.Name, memory.ToArray(), Images.Set!.References.IsEmpty ? ReferenceRole.Identity : ReferenceRole.Body);
             }
             catch (IOException)

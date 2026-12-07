@@ -11,104 +11,62 @@
         @if (Images.Project is { } opened)
         {
             <button type="button" title="Back to the projects" @onclick="Images.LeaveProject">Projects</button>
-            <button type="button" title="Back to the items of the project" disabled="@(Images.Set is null)" @onclick="Images.Close">@opened.Name</button>
-        }
-        @if (Images.Set is { } set)
-        {
-            <button type="button" title="Name, tags, description, rules, size and reference pictures" @onclick="() => properties = true">Item…</button>
-            <button type="button" title="A sheet with the approved pictures" @onclick="Index">Index sheet</button>
             <span class="sp-spacer"></span>
-            <strong class="si-name">@set.Name</strong>
+            <strong class="si-name">@opened.Name</strong>
             <span class="sp-spacer"></span>
-        }
-        else
-        {
-            <span class="sp-spacer"></span>
-        }
-        @if (Images.Project is not null)
-        {
             <button type="button" title="Make items from what StoryWords copied" @onclick="() => pasting = true">From StoryWords…</button>
-            <button type="button" title="Make items from a folder of pictures made earlier" @onclick="() => importing = true">From a folder…</button>
         }
     </header>
 
-    @if (Images.Set is null)
+    @if (Images.Project is null)
     {
         <main class="si-welcome">
-            @if (Images.HeldElsewhere is { } held)
-            {
-                <section class="si-held" role="alert">
-                    <h2>“@Path.GetFileName(held)” is open in another window</h2>
-                    <div class="sp-row">
-                        <button type="button" class="primary" @onclick="() => Images.OpenHere()">Open it here</button>
-                        <button type="button" @onclick="Images.LeaveElsewhere">Cancel</button>
-                    </div>
-                </section>
-            }
-            @if (Images.Project is not { } project)
-            {
-                <section>
-                    <h2>Projects</h2>
-                    <ul class="sp-list">
-                        @foreach (var each in Images.Projects())
-                        {
-                            <li @key="each"><button type="button" @onclick="() => Images.OpenProject(each)"><strong>@Path.GetFileName(each)</strong></button></li>
-                        }
-                    </ul>
-                    <form @onsubmit="CreateProject">
-                        <input aria-label="Name of a new project" placeholder="Name of a new project" @bind="name" @bind:event="oninput" />
-                        <button type="submit" class="primary">New project</button>
-                    </form>
-                </section>
-            }
-            else
-            {
-                <ProjectPanel @key="Images.Library.Root" />
-                <section>
-                    <h2>Characters, backgrounds and things</h2>
-                    @{ var entries = Images.Library.List(); }
-                    @{ var tags = entries.SelectMany(e => e.Tags).Distinct().Order().ToList(); }
-                    @if (tags.Count > 0)
+            <section>
+                <h2>Projects</h2>
+                <ul class="sp-list">
+                    @foreach (var each in Images.Projects())
                     {
-                        <div class="si-tags" role="group" aria-label="Show the items with a tag">
-                            <button type="button" aria-pressed="@(tag is null ? "true" : "false")" @onclick="() => tag = null">all (@entries.Count)</button>
-                            @foreach (var each in tags)
-                            {
-                                <button type="button" @key="each" aria-pressed="@(tag == each ? "true" : "false")" @onclick="() => tag = each">@each (@entries.Count(e => e.Tags.Contains(each)))</button>
-                            }
-                        </div>
+                        <li @key="each"><button type="button" @onclick="() => Images.OpenProject(each)"><strong>@Path.GetFileName(each)</strong></button></li>
                     }
-                    <ul class="sp-list">
-                        @{ var all = tag is null || !tags.Contains(tag); }
-                        @foreach (var (entry, depth) in Images.Library.Tree().Where(e => all || e.Entry.Tags.Contains(tag!)))
-                        {
-                            <li @key="entry.Folder" style="padding-left: @(all ? depth * 20 : 0)px">
-                                <button type="button" data-item="@entry.Id" @onclick="() => Images.Open(entry.Folder)">
-                                    <strong>@entry.Title</strong> <small>@string.Join(" · ", entry.Tags)</small> <span>@entry.Pictures approved picture(s)</span>
-                                </button>
-                            </li>
-                        }
-                    </ul>
-                    <form @onsubmit="Create">
-                        <input aria-label="Name of a new item" placeholder="Name of a new character, background or thing" @bind="name" @bind:event="oninput" />
-                        <select aria-label="Kind" @bind="kind">
-                            <option value="personaggio">personaggio</option>
-                            <option value="sfondo">sfondo</option>
-                            <option value="oggetto">oggetto</option>
-                            <option value="altro">altro</option>
-                        </select>
-                        <button type="submit" class="primary">Add</button>
-                    </form>
-                    <button type="button" title="Sprite sheets of the approved pictures of every item" @onclick="() => Images.MakeSpriteSheets(all: true)">Sprite sheets of all items</button>
-                </section>
-            }
+                </ul>
+                <form @onsubmit="CreateProject">
+                    <input aria-label="Name of a new project" placeholder="Name of a new project" @bind="name" @bind:event="oninput" />
+                    <button type="submit" class="primary">New project</button>
+                </form>
+            </section>
         </main>
     }
     else
     {
         <div class="si-body">
-            <PoseGrid Revision="++revision" />
-            <ChatPane Revision="++revision" />
+            <ItemTree Revision="++revision" />
+            <main class="si-main">
+                @if (Images.HeldElsewhere is { } held)
+                {
+                    <section class="si-held" role="alert">
+                        <h2>“@Path.GetFileName(held)” is open in another window</h2>
+                        <div class="sp-row">
+                            <button type="button" class="primary" @onclick="() => Images.OpenHere()">Open it here</button>
+                            <button type="button" @onclick="Images.LeaveElsewhere">Cancel</button>
+                        </div>
+                    </section>
+                }
+                @if (Images.Session is { } shown)
+                {
+                    <div class="si-item">
+                        <ItemHeader Revision="++revision" />
+                        <PoseGrid @key="shown.Slug" Revision="++revision" />
+                    </div>
+                    <ChatPane @key="shown.Slug" Revision="++revision" />
+                }
+                else
+                {
+                    <div class="si-style">
+                        <ProjectPanel @key="Images.Library.Root" />
+                        <button type="button" title="Sprite sheets of the approved pictures of every item" @onclick="() => Images.MakeSpriteSheets(all: true)">Sprite sheets of all items</button>
+                    </div>
+                }
+            </main>
         </div>
     }
 
@@ -137,14 +95,6 @@
         <span>@(Images.MakerUnavailable is null ? Images.MakerName : "no image model")</span>
     </footer>
 
-    @if (properties && Images.Set is not null)
-    {
-        <SetDialog Close="() => properties = false" />
-    }
-    @if (importing)
-    {
-        <ImportDialog Close="() => importing = false" />
-    }
     @if (pasting)
     {
         <SpritesDialog Close="() => pasting = false" />
@@ -157,33 +107,14 @@
     {
         <MakeDialog />
     }
-    @if (sheet is not null && Images.Session is { } current)
-    {
-        <Modal Title="Index sheet" Wide="true" Close="() => sheet = null">
-            <ChildContent>
-                <p class="sp-hint">@current.PathOf(sheet)</p>
-                <img class="si-sheet" alt="Index sheet" src="@Store.Url(current.PathOf(sheet), small: false)" />
-            </ChildContent>
-            <Buttons>
-                <button type="button" @onclick="() => sheet = null">Close</button>
-            </Buttons>
-        </Modal>
-    }
 </div>
 
 @code {
-    /// <summary>The tag whose sets are listed; null lists all.</summary>
-    private string? tag;
-    private string kind = "personaggio";
-
-    [Inject] private PictureStore Store { get; set; } = default!;
-
     private ElementReference root;
     private IJSObjectReference? module;
     private IJSObjectReference? binding;
     private string name = "";
-    private string? sheet;
-    private bool properties, importing, pasting;
+    private bool pasting;
     private int revision;
 
     protected override void OnInitialized()
@@ -197,17 +128,10 @@
         StateHasChanged();
     });
 
-    private void Create()
-    {
-        if (Images.NewSet(name, kind)) name = "";
-    }
-
     private void CreateProject()
     {
         if (Images.NewProject(name)) name = "";
     }
-
-    private void Index() => sheet = Images.MakeIndexSheet();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

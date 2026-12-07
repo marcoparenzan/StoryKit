@@ -30,8 +30,7 @@ builder.Services.AddSingleton<PictureStore>();
 builder.Services.AddScoped(provider =>
 {
     var controller = new ImagesController(new ImageLibrary(folder), provider.GetRequiredService<SetAssistant>(),
-        provider.GetRequiredService<IImageMaker>(), provider.GetRequiredService<DocumentLocks>(),
-        font: Path.Combine(AppContext.BaseDirectory, "fonts", "DejaVuSans.ttf"));
+        provider.GetRequiredService<IImageMaker>(), provider.GetRequiredService<DocumentLocks>());
     if (project is { Length: > 0 }) controller.OpenProject(Path.Combine(folder, project));
     return controller;
 });
