@@ -54,6 +54,7 @@ The order of work: a project, its style, the items, their poses, the sprite shee
 | Make the sprite sheets | **Sprite sheets** in an item, or **Sprite sheets of all items** in **Project style** |
 | Take the poses of another item | **Copy poses…** |
 | Remove poses | Ask in the chat (“delete all the poses”), or **Remove pose** in one, or **Remove all…**. Pictures are put aside |
+| Take a picture the project already has | **🖼 From the project…** beside **References**: pictures made for any item and references of the others. They are copied |
 | Remove many references | Ask in the chat, or **Remove all…** beside **References**. The files stay |
 
 ### What is sent for a picture

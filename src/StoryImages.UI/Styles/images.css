@@ -126,6 +126,11 @@
     .si-crop-box { @apply pointer-events-none absolute border-2 border-dashed border-amber-400 bg-amber-300/20; }
 
     /* ───── dialogs ───── */
+    .si-pick { @apply flex flex-wrap gap-2 pb-2; }
+    .si-pick button { @apply flex w-28 flex-col items-center gap-0.5 rounded-xs border-2 border-line bg-white p-1 text-xs text-slate-600; }
+    .si-pick button[aria-pressed="true"] { @apply border-accent bg-accent/10; }
+    .si-pick img { @apply h-24 w-24 object-contain; }
+    .si-pick span { @apply w-full truncate; }
     .si-compare { @apply flex gap-3; }
     .si-large { @apply flex min-w-0 flex-1 flex-col items-center gap-1; }
     .si-large img { @apply max-h-[52vh] w-full rounded-xs border border-line bg-white object-contain; }

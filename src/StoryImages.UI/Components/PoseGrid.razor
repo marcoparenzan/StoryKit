@@ -46,6 +46,7 @@
                 <span class="si-take">
                     <button type="button" data-paste title="Take the picture in the clipboard">📋 Paste</button>
                     <button type="button" data-capture title="Choose a window or the screen and take a picture of it">⛶ Capture screen…</button>
+                    <button type="button" title="Take pictures the project already has" @onclick="() => picking = true">🖼 From the project…</button>
                 </span>
             </div>
             @if (Images.Project is { StyleImages.Length: > 0 } story)
@@ -61,6 +62,10 @@
                 <p class="sp-hint">Add the pictures that fix how the subject looks: they are sent with every picture to be made.</p>
             }
         </section>
+        @if (picking)
+        {
+            <PicturesDialog Close="() => picking = false" />
+        }
 
         <div class="si-toolbar">
             <h3>Poses</h3>
@@ -176,6 +181,7 @@
     private string pose = "";
     private int inputs;
     private bool copying;
+    private bool picking;
     /// <summary>What waits to be confirmed before it is removed.</summary>
     private string? sure;
     private string from = "";

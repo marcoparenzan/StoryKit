@@ -1,0 +1,56 @@
+@* The pictures the project already has, to take some of them as references of the open item. *@
+@inject ImagesController Images
+@inject PictureStore Store
+
+<Modal Title="From the project" Wide="true" Close="Close">
+    <ChildContent>
+        @if (found.Count == 0)
+        {
+            <p class="sp-hint">The project has no other picture yet.</p>
+        }
+        else
+        {
+            <p class="sp-hint">Click the pictures to take. Each one is copied among the references of <strong>@Images.Set?.Name</strong>.</p>
+            <div class="si-found">
+                @foreach (var item in found.GroupBy(p => p.Item))
+                {
+                    <h3 @key="item.Key">@item.Key</h3>
+                    <div class="si-pick">
+                        @foreach (var picture in item)
+                        {
+                            <button type="button" @key="picture.Path" aria-pressed="@(chosen.Contains(picture.Path) ? "true" : "false")"
+                                    title="@picture.Label" @onclick="() => Flip(picture.Path)">
+                                <img alt="@picture.Label" src="@Store.Url(picture.Path, small: true)" />
+                                <span>@picture.Label</span>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </ChildContent>
+    <Buttons>
+        <button type="button" @onclick="() => Close.InvokeAsync()">Cancel</button>
+        <button type="button" class="primary" disabled="@(chosen.Count == 0)" @onclick="Add">Add @chosen.Count reference(s)</button>
+    </Buttons>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback Close { get; set; }
+
+    private IReadOnlyList<ProjectPicture> found = [];
+    private readonly List<string> chosen = [];
+
+    protected override void OnInitialized() => found = Images.ProjectPictures();
+
+    private void Flip(string path)
+    {
+        if (!chosen.Remove(path)) chosen.Add(path);
+    }
+
+    private Task Add()
+    {
+        Images.AddReferencesFrom(chosen);
+        return Close.InvokeAsync();
+    }
+}

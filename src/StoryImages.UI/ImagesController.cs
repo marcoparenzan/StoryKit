@@ -282,6 +282,36 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
         session.Save(session.Set with { References = session.Set.References.Add(new Reference(Names.NewId("r"), file, role)) });
     });
 
+    /// <summary>
+    /// The pictures the project already has: those made for each item and the references of the other items.
+    /// </summary>
+    public IReadOnlyList<ProjectPicture> ProjectPictures()
+    {
+        var found = new List<ProjectPicture>();
+        if (Session is not { } session || !StoryProject.Exists(Library.Root)) return found;
+        foreach (var item in StoryProject.Open(Library.Root).Items)
+        {
+            var folder = Library.FolderOf(item.Id);
+            var open = string.Equals(folder, session.Folder, StringComparison.OrdinalIgnoreCase);
+            var files = item.Set.Pictures.Select(p => (p.File, Label: p.Pose))
+                .Concat(open ? [] : item.Set.References.Select(r => (r.File, Label: Path.GetFileNameWithoutExtension(r.File))));
+            found.AddRange(files.Select(f => new ProjectPicture(item.Set.Name, f.Label, Path.GetFullPath(Path.Combine(folder, f.File))))
+                .Where(p => File.Exists(p.Path)));
+        }
+        return found;
+    }
+
+    /// <summary>Copies pictures of the project among the references of the open item; one it already has is not added again.</summary>
+    public void AddReferencesFrom(IReadOnlyCollection<string> paths)
+    {
+        foreach (var picture in ProjectPictures().Where(p => paths.Contains(p.Path)))
+        {
+            var bytes = File.ReadAllBytes(picture.Path);
+            if (Set!.References.Any(r => Session!.Content(r.File) is { } held && held.AsSpan().SequenceEqual(bytes))) continue;
+            AddReference(Path.GetFileName(picture.Path), bytes, Set.References.IsEmpty ? ReferenceRole.Identity : ReferenceRole.Body);
+        }
+    }
+
     /// <summary>Uses a picture of the set as a reference for the next ones.</summary>
     public bool UseAsReference(string file, ReferenceRole role) =>
         Session?.Content(file) is { } bytes && AddReference(Path.GetFileName(file), bytes, role);
@@ -349,3 +379,6 @@ public sealed partial class ImagesController(ImageLibrary library, SetAssistant 
         locks?.Release(this);
     }
 }
+
+/// <summary>A picture of the project: the name of its item, what it is called there, and where it is.</summary>
+public sealed record ProjectPicture(string Item, string Label, string Path);

@@ -137,6 +137,24 @@ public class ControllerTests
     }
 
     [Fact]
+    public void A_picture_of_the_project_is_taken_as_a_reference_once()
+    {
+        var images = WithReference(out _, out _);
+        var made = images.Session!.AddCandidate("waves", Support.Picture(96, 96), 96, 96, "", null, DateTimeOffset.UnixEpoch);
+        Assert.Equal(["waves"], images.ProjectPictures().Select(p => p.Label));
+        Assert.True(images.NewSet("Other", "personaggio"), images.Message);
+
+        var found = images.ProjectPictures();
+        images.AddReferencesFrom([.. found.Select(p => p.Path)]);
+        images.AddReferencesFrom([.. found.Select(p => p.Path)]);
+
+        Assert.Equal(["waves", "face"], found.Select(p => p.Label));
+        Assert.Equal(2, images.Set!.References.Length);
+        Assert.Equal(ReferenceRole.Identity, images.Set.References[0].Role);
+        Assert.NotNull(made);
+    }
+
+    [Fact]
     public async Task The_pictures_of_the_style_are_not_shown_to_the_chat()
     {
         var images = WithReference(out var assistant, out _);
